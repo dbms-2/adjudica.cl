@@ -24,11 +24,13 @@ ARCHIVO = AQUI / "datos_locales" / "metricas.jsonl"
 
 SI_NO = ("si", "no")
 # Las mismas claves de PREGUNTAS y GLOSARIO en web/src/habita/datos.js (tests/test_metricas.py revisa que calcen).
-PREGUNTAS = ("cut", "necesidad", "sitio_familiar", "zona", "prioridad", "age", "family_size", "rsh_percent",
+PREGUNTAS = ("cut", "necesidad", "tipo_mejora", "sitio_familiar", "zona", "prioridad", "age", "family_size", "rsh_percent",
              "savings_uf", "savings_account_months", "monthly_income_uf", "owns_home")
 GLOSARIO = ("rsh", "uf", "ahorro", "cuenta", "serviu", "ep", "cobros", "cumple", "ds49", "ds1", "ds52", "ds27",
             "banco", "ds10", "sitio", "rural", "llamado", "allegado", "demanda", "vence")
-RUTAS = ("sitio_familiar", "otra_vivienda", "arriendo", "mejorar", "ninguna")
+# Las mismas de motor/rutas_catalogo.json, más «ninguna» (sin ruta sugerida o una ruta que no está en el catálogo).
+RUTAS = ("sitio_familiar", "otra_vivienda", "arriendo", "mejorar", "proyecto_nuevo", "mejoramiento", "ampliacion",
+         "adecuacion", "diagnostico_reconstruccion", "ninguna")
 RESULTADOS = ("ok", "inactiva", "rechazada", "error")
 MODOS_CHAT = ("respuesta_verificada", "elegibilidad", "seguimiento", "comuna", "fragmentos", "sin_respaldo",
               "rechazada", "otro")

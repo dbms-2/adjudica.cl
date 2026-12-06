@@ -71,7 +71,7 @@ class BandejaLlamadosTest(unittest.TestCase):
         casos = server.leer_casos()
         e = casos[0]['evaluacion']
         e['version'] = 'rutas-2'; e['situacion'].pop('zona'); casos[0]['situacion'].pop('zona')
-        e['rutas'] = [r for r in e['rutas'] if r['id'] != 'mejorar']
+        e['rutas'] = [r for r in e['rutas'] if r['id'] in ('sitio_familiar', 'otra_vivienda', 'arriendo')]
         server.guardar_casos(casos)
         c = self.bandeja()[0]
         self.assertEqual(sorted(c['llamados']), ['arriendo', 'otra_vivienda', 'sitio_familiar'])

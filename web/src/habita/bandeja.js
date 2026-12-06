@@ -1,5 +1,7 @@
 /* Lógica pura de la bandeja de la oficina: qué caso atender primero, cómo ordenar, filtrar y buscar, y los textos
-   de partida para la orientación. Sin React ni DOM: se prueba con `node --test web/src/habita/bandeja.test.js`. */
+   de partida para la orientación. Sin React ni DOM: se prueba con `node --test web/src/habita/bandeja.test.js`.
+   La necesidad y la tarea de gestión de cada expediente viven en `bandeja-datos.js` (y su `bandeja-datos.test.js`);
+   las dos se usan juntas en `bandeja.jsx`. */
 import { cuantoQueda, diasHasta, fechaLarga, llamadosDe, NOMBRE_RUTA, plano } from './datos.js'
 
 // Un llamado «cierra pronto» si quedan estos días o menos. Es un criterio de la oficina, no una regla del MINVU.
@@ -134,6 +136,11 @@ const CAMINO = {
   otra_vivienda: 'la opción de buscar otra vivienda',
   arriendo: 'la ayuda para pagar un arriendo',
   mejorar: 'la opción de mejorar o ampliar tu vivienda',
+  proyecto_nuevo: 'la opción de sumarte a un proyecto de viviendas nuevas',
+  mejoramiento: 'la opción de reparar tu vivienda',
+  ampliacion: 'la opción de ampliar tu vivienda',
+  adecuacion: 'la opción de adaptar tu vivienda para moverse mejor',
+  diagnostico_reconstruccion: 'una revisión técnica de los daños de tu vivienda',
 }
 export const LARGO_MOTIVO = 600
 export const plantillasMotivo = (c, rutaId = rutaEnJuego(c), hoy = new Date()) => {

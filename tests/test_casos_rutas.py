@@ -1,7 +1,7 @@
 """Pruebas de API aisladas: nunca leen o modifican la bandeja real ni llaman modelos."""
 import os
 os.environ['DEMO_NO_ENV'] = '1'
-for key in ('LLM_API_KEY', 'INKLING_API_KEY', 'VELUM_API_KEY'):
+for key in ('LLM_API_KEY', 'INKLING_API_KEY', 'VELUM_API_KEY', 'MISTRAL_API_KEY', 'ELEVENLABS_API_KEY'):
     os.environ.pop(key, None)
 import tempfile
 import unittest
@@ -13,7 +13,7 @@ from ayuda import entrar_oficina
 
 HOGAR = {'age':34, 'family_size':3, 'rsh_percent':40, 'savings_uf':12,
          'savings_account_months':14, 'monthly_income_uf':14, 'owns_home':False}
-SITUACION = {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'cuidados'}
+SITUACION = {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'cuidados', 'tipo_mejora':None}
 
 
 class CasosRutasTest(unittest.TestCase):
@@ -29,8 +29,8 @@ class CasosRutasTest(unittest.TestCase):
         server.CASOS = self.original
         self.tmp.cleanup()
 
-    def crear(self, situacion=SITUACION):
-        r = self.client.post('/api/casos', json={'cut':'13127', 'hogar':HOGAR, 'situacion':situacion,
+    def crear(self, situacion=SITUACION, hogar=HOGAR):
+        r = self.client.post('/api/casos', json={'cut':'13127', 'hogar':hogar, 'situacion':situacion,
             'contacto':{'nombre':'Familia ficticia', 'telefono':'900000000'}, 'autoriza':True})
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()['codigo']
@@ -176,3 +176,69 @@ class CasosRutasTest(unittest.TestCase):
     def test_situacion_invalida_no_se_guarda(self):
         r=self.client.post('/api/chequeo',json={**HOGAR,'situacion':{'necesidad':'invento'}})
         self.assertEqual(r.status_code,400)
+
+    def test_ampliacion_de_propietario_tiene_ruta_y_orientacion_consultable(self):
+        situacion = {'necesidad':'mejorar','tipo_mejora':'ampliar','prioridad':'cuidados'}
+        previa = self.client.post('/api/chequeo', json={**HOGAR,'owns_home':True,'situacion':situacion}).json()
+        self.assertEqual(previa['evaluacion']['sugerida'],'ampliacion')
+        self.assertTrue(any(p['status']=='no_cumple' and 'DS 49' in p['program'] for p in previa['programas']))
+        codigo = self.crear(situacion, hogar={**HOGAR, 'owns_home':True}); c = self.caso()
+        self.assertEqual(self.orientar(codigo,self.decision(c,ruta_id='ampliacion')).status_code,200)
+        r = self.client.post(f'/api/casos/{codigo}/consulta',json={'telefono4':'0000'}).json()
+        self.assertEqual(r['orientacion']['ruta_id'],'ampliacion')
+
+    def test_actualizar_alternativas_es_explicito_preserva_evidencia_y_exige_nueva_revision(self):
+        codigo = self.crear(); c = self.caso()
+        self.orientar(codigo,self.decision(c))
+        casos = server.leer_casos()
+        casos[0]['evaluacion']['version'] = 'rutas-1'
+        anterior = casos[0]['evaluacion']
+        orientacion_anterior = casos[0]['orientacion']
+        server.guardar_casos(casos)
+        c = self.caso()
+        self.assertTrue(c['evaluacion_actualizable'])
+        self.assertEqual(c['evaluacion'],anterior)  # Leer nunca migra ni inventa.
+        data = {'cut':'13127','revision':c['revision'],'evaluacion_id':anterior['id'],'responsable':'Funcionaria demo'}
+        r = self.client.post(f'/api/casos/{codigo}/evaluacion',json=data)
+        self.assertEqual(r.status_code,200,r.text)
+        actualizado = r.json()
+        self.assertEqual(actualizado['evaluacion']['version'],server.rutas.VERSION)
+        self.assertEqual(actualizado['evaluaciones_anteriores'][0]['evaluacion'],anterior)
+        self.assertEqual(actualizado['orientacion'],orientacion_anterior)
+        self.assertTrue(actualizado['orientacion_desactualizada'])
+        self.assertEqual(self.client.post(f'/api/casos/{codigo}/evaluacion',json=data).status_code,409)
+        consulta = self.client.post(f'/api/casos/{codigo}/consulta',json={'telefono4':'0000'}).json()
+        self.assertTrue(consulta['orientacion_desactualizada'])
+        self.assertEqual(self.orientar(codigo,self.decision(actualizado)).status_code,200)
+        self.assertFalse(self.caso().get('orientacion_desactualizada'))
+
+    def test_actualiza_caso_antiguo_de_mejoramiento_con_alternativas_ds27(self):
+        codigo = self.crear({'necesidad':'mejorar'})
+        casos = server.leer_casos(); casos[0]['evaluacion']['version']='rutas-1'
+        server.guardar_casos(casos); c = self.caso()
+        data = {'cut':'13127','revision':c['revision'],'evaluacion_id':c['evaluacion']['id'],'responsable':'Oficina'}
+        r = self.client.post(f'/api/casos/{codigo}/evaluacion',json=data)
+        self.assertEqual(r.status_code,200,r.text)
+        posibles = {x['id'] for x in r.json()['evaluacion']['rutas'] if x['estado']!='no_aplica'}
+        self.assertEqual(posibles,{'mejorar','mejoramiento','ampliacion','adecuacion'})  # la general y las tres específicas
+
+    def test_actualizacion_rechaza_datos_incompletos_otra_comuna_y_evidencia_distinta(self):
+        codigo = self.crear(); c = self.caso()
+        data = {'cut':'13127','revision':0,'evaluacion_id':c['evaluacion']['id'],'responsable':'Oficina'}
+        antes = server.CASOS.read_text()
+        # Otra comuna: lo rechaza la sesión del funcionario (403), antes de mirar el expediente.
+        for cambio, status in [({'cut':'13101'},403), ({'evaluacion_id':'otra'},409), ({'revision':True},409)]:
+            with self.subTest(cambio=cambio):
+                r = self.client.post(f'/api/casos/{codigo}/evaluacion', json={**data, **cambio})
+                self.assertEqual(r.status_code,status)
+                self.assertEqual(server.CASOS.read_text(),antes)
+        # Sin sesión no se actualiza nada; con sesión, quien firma es la cuenta y no el formulario.
+        sin_sesion = TestClient(server.app)
+        self.assertEqual(sin_sesion.post(f'/api/casos/{codigo}/evaluacion', json=data).status_code,401)
+        self.assertEqual(server.CASOS.read_text(),antes)
+        with patch.object(server, 'OFICINA_SIN_SESION', True):   # bandeja abierta de emergencia: ahí sí se exige el nombre
+            self.assertEqual(sin_sesion.post(f'/api/casos/{codigo}/evaluacion', json={**data,'responsable':''}).status_code,400)
+        sin_sesion.close()
+        r = self.client.post(f'/api/casos/{codigo}/evaluacion', json={**data,'responsable':'Otra persona'})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()['evaluaciones_anteriores'][0]['responsable'],server.OFICINA['nombre'])

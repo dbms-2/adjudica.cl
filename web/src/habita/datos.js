@@ -10,7 +10,7 @@ export const HILO = 'habita-' + Math.random().toString(36).slice(2, 8)
 
 export const NAV = {
   vecino: [['v-diag', 'Mi diagnóstico']],
-  muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos'], ['m-metricas', 'Uso en vivo']],
+  muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Escenario hipotético'], ['m-proy', 'Contexto de proyectos'], ['m-metricas', 'Uso en vivo']],
 }
 export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('v-caso', 'm-login')
 
@@ -63,8 +63,13 @@ export const PREGUNTAS = [
     por: 'Si envías tu caso, llega a la Oficina de Vivienda de tu comuna, que es la que te orienta.' },
   { k: 'necesidad', c: 'Qué necesitas', ns: 1, t: '¿Qué necesita resolver tu familia?',
     a: 'Elige lo más importante para ti hoy.',
-    op: [['independencia', 'Tener una vivienda independiente (comprar o construir)'], ['mejorar', 'Mejorar o ampliar la vivienda donde vivo'], ['arriendo', 'Ayuda para pagar un arriendo']],
+    op: [['independencia', 'Tener una vivienda independiente (comprar o construir)'], ['mejorar', 'Reparar, ampliar o adaptar la vivienda donde vivo'], ['arriendo', 'Ayuda para pagar un arriendo']],
     por: 'Con esto comparamos los caminos posibles. Si cumples los requisitos de un subsidio se revisa aparte.' },
+  /* solo se pregunta a quien quiere intervenir su vivienda; «No lo sé todavía» deja que la oficina lo precise */
+  { k: 'tipo_mejora', c: 'Cambio en la vivienda', ns: 1, extra: 1, t: '¿Qué necesitas cambiar en tu vivienda?',
+    a: 'Elige lo principal. Si no lo sabes, elige «No lo sé todavía»: la oficina te ayuda a verlo.',
+    op: [['reparar', 'Reparar daños o instalaciones'], ['ampliar', 'Ampliar porque falta espacio'], ['adaptar', 'Adaptar para moverse con mayor facilidad'], ['reconstruir', 'Evaluar daños graves o reconstrucción']],
+    por: 'Cada cambio se revisa de forma distinta. Decir que hay daños graves no define por sí solo un subsidio.' },
   /* el campo se sigue llamando `sitio_familiar` (así lo espera el servidor): «propio» = terreno a nombre de quien postula,
      «si» = terreno de un familiar, «no» = no hay terreno */
   { k: 'sitio_familiar', c: 'Terreno', ns: 1, extra: 1, t: '¿Tienes un terreno donde quizás se pueda construir?',
@@ -100,9 +105,11 @@ export const PREGUNTAS = [
 ]
 
 // Las preguntas que le tocan a este hogar, en orden. El terreno solo se pregunta si se busca una vivienda
-// independiente; si se quiere mejorar la vivienda, algunas preguntas se explican de otra forma (`mejorar`).
+// independiente y el tipo de mejora, si se quiere intervenir la vivienda; en ese caso, además, algunas preguntas
+// se explican de otra forma (`mejorar`).
 export const preguntasPara = hogar => PREGUNTAS
-  .filter(p => p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia')
+  .filter(p => (p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia') &&
+    (p.k !== 'tipo_mejora' || hogar.necesidad === 'mejorar'))
   .map(p => (hogar.necesidad === 'mejorar' && p.mejorar ? { ...p, ...p.mejorar } : p))
 
 // La evaluación trae cada texto dos veces: el técnico (oficina) y el del bloque `vecino` («tú», sin jerga).
@@ -140,8 +147,9 @@ export const leerNumero = (p, texto) => {
 
 // La necesidad, el terreno, la zona y las preferencias no son requisitos del subsidio: van aparte, en `situacion`.
 export const separarRespuestas = respuestas => {
-  const { cut, necesidad, sitio_familiar, zona, prioridad, ...hogar } = respuestas
+  const { cut, necesidad, tipo_mejora, sitio_familiar, zona, prioridad, ...hogar } = respuestas
   return { cut, hogar, situacion: { necesidad: necesidad ?? null,
+    tipo_mejora: necesidad === 'mejorar' ? tipo_mejora ?? null : null,
     sitio_familiar: necesidad === 'independencia' ? sitio_familiar ?? null : null,
     zona: zona ?? null, prioridad: prioridad ?? null } }
 }
@@ -162,6 +170,7 @@ export const limpiarRespuestas = respuestas => {
   if (!respuestas || typeof respuestas !== 'object') return h
   for (const p of PREGUNTAS) if (Object.hasOwn(respuestas, p.k) && respuestaValida(p, respuestas[p.k])) h[p.k] = respuestas[p.k]
   if (h.necesidad !== 'independencia') delete h.sitio_familiar
+  if (h.necesidad !== 'mejorar') delete h.tipo_mejora
   return h
 }
 
@@ -216,7 +225,17 @@ export const NOMBRE_RUTA = {
   otra_vivienda: ['Buscar otra vivienda', 'Evaluar otra vivienda'],
   arriendo: ['Ayuda para pagar un arriendo', 'Evaluar apoyo de arriendo'],
   mejorar: ['Mejorar o ampliar tu vivienda', 'Evaluar mejoramiento o ampliación de la vivienda'],
+  proyecto_nuevo: ['Sumarte a un proyecto de viviendas nuevas', 'Evaluar un proyecto en terreno nuevo'],
+  mejoramiento: ['Reparar tu vivienda', 'Evaluar reparación de la vivienda'],
+  ampliacion: ['Ampliar tu vivienda', 'Evaluar ampliación de la vivienda'],
+  adecuacion: ['Adaptar tu vivienda para moverse mejor', 'Evaluar adaptación y accesibilidad'],
+  diagnostico_reconstruccion: ['Revisar daños graves en tu vivienda', 'Evaluar daños graves y posible reconstrucción'],
 }
+
+// Reparar, ampliar y adaptar comparten los requisitos y los llamados de mejoramiento: los programas evaluados dicen
+// `ruta: 'mejorar'` (el mismo grupo que `rutas.grupo` en el servidor). Cualquier otra ruta es su propio grupo.
+const GRUPO_RUTA = { mejoramiento: 'mejorar', ampliacion: 'mejorar', adecuacion: 'mejorar' }
+export const grupoRuta = id => GRUPO_RUTA[id] || id
 
 /* llamados abiertos: el servidor manda, por ruta, los llamados en que hoy se puede postular */
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']

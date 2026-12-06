@@ -29,12 +29,15 @@ ok "caso imposible no se guarda" "$(curl -s -H "$AUT" "$U/api/casos?cut=13127")"
 SEIS='{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false'
 R="$(curl -s -X POST $U/api/chequeo -d "$SEIS}")"
 ok "chequeo sin contexto: seis programas" "$R" '"total": 6'
-ok "chequeo con cuatro rutas" "$R" '"version": "rutas-3".*"id": "mejorar"'
+ok "chequeo con el catálogo unificado" "$R" '"version": "rutas-4".*"id": "mejorar".*"id": "proyecto_nuevo".*"id": "diagnostico_reconstruccion"'
 ok "chequeo trae llamados por ruta" "$R" '"llamados": {"sitio_familiar": \[.*"otra_vivienda": \[.*"arriendo": \[.*"mejorar": \['
 no "chequeo sin contexto no evalúa mejoramiento" "$R" '"key": "ds27_\|"key": "ds10_\|"key": "ds49_sitio_propio"'
 R="$(curl -s -X POST $U/api/chequeo -d '{"age":52,"family_size":3,"rsh_percent":50,"savings_uf":6,"owns_home":true,"situacion":{"necesidad":"mejorar","zona":"urbana"}}')"
 ok "mejorar: sugiere la ruta mejorar" "$R" '"sugerida": "mejorar"'
 ok "mejorar: cumple el DS 27" "$R" '"key": "ds27_mejoramiento", "ruta": "mejorar", "program": "[^"]*", "status": "cumple_requisitos_basicos"'
+R="$(curl -s -X POST $U/api/chequeo -d '{"age":52,"family_size":3,"rsh_percent":50,"savings_uf":6,"owns_home":true,"situacion":{"necesidad":"mejorar","tipo_mejora":"ampliar","zona":"urbana"}}')"
+ok "ampliar: sugiere la alternativa de ampliación, con el DS 27 evaluado en ella" "$R" '"id": "ampliacion".*"programas": \[{"key": "ds27_mejoramiento".*"sugerida": "ampliacion", "destacadas": \["ampliacion"\]'
+ok "ampliar: llamados de mejoramiento en la alternativa" "$R" '"llamados": {.*"ampliacion": \['
 R="$(curl -s -X POST $U/api/chequeo -d '{"age":72,"family_size":1,"rsh_percent":40,"savings_uf":0,"owns_home":true,"situacion":{"necesidad":"mejorar","zona":"rural"}}')"
 ok "rural: DS 10 sin ahorro desde los 60" "$R" '"key": "ds10_mejoramiento", "ruta": "mejorar", "program": "[^"]*", "status": "cumple_requisitos_basicos"'
 ok "rural: nombra la Entidad de Gestión Rural" "$R" '"zona": "rural".*Entidad de Gestión Rural'
@@ -90,6 +93,18 @@ ok "orientacion aprobada" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/orient
 R="$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')"
 ok "consulta con orientacion" "$R" '"siguiente_paso": "Llamar a la oficina el lunes"'
 no "consulta sin datos de contacto" "$R" '"telefono"\|"notas"\|"Prueba"'
+# Flujo municipal: antecedentes revisados y siguiente paso. Modifica el expediente: exige la sesión del funcionario.
+CASO="$(curl -s -H "$AUT" "$U/api/casos?cut=13127" | "$PY" -c 'import sys,json; c=json.load(sys.stdin)["casos"][0]; t=c["trabajo"]; print(json.dumps({"cut":"13127","revision":c["revision"],"evaluacion_id":c["evaluacion"]["id"],"ruta_id":t["ruta_id"],"verificaciones":t["opciones"][t["ruta_id"]],"accion":"pedir_antecedentes","responsable":"Otra persona","asignado_a":"Oficina de Vivienda","siguiente_paso":"Lleva los documentos del terreno","motivo":"Falta revisar la propiedad"}))')"
+ok "gestión sin sesión" "$(curl -s -X POST "$U/api/casos/$COD/gestion" -d "$CASO")" 'Inicia sesión'
+ok "actualizar alternativas sin sesión" "$(curl -s -X POST "$U/api/casos/$COD/evaluacion" -d "$CASO")" 'Inicia sesión'
+ok "gestión de otra comuna" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/gestion" -d "$(echo "$CASO" | sed 's/"cut": "13127"/"cut": "13101"/')")" 'solo puede ver los casos de su comuna'
+R="$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/gestion" -d "$CASO")"
+ok "gestión guardada: espera antecedentes y firma la sesión" "$R" '"responsable": "Funcionaria demo".*"estado": "esperando_antecedentes"'
+ok "gestión repetida con revisión vieja" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/gestion" -d "$CASO")" 'El caso cambió'
+R="$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')"
+ok "consulta con el paso de la gestión" "$R" '"gestion": {"estado": "esperando_antecedentes".*"siguiente_paso": "Lleva los documentos del terreno"'
+no "consulta sin evidencia interna" "$R" '"evidencia"\|"historial_gestion"\|"telefono"'
+ok "render de la bandeja: expedientes nuevos y antiguos" "$("$PY" pruebas/render_bandeja.py 2>&1)" 'render de la bandeja: todo ok'
 if [ ! -d ../../datos/vivienda ]; then echo "--    motor territorial: omitido, necesita los datos crudos (no están en este repositorio)"
 elif "$PY" territorio/probar_motor.py >/dev/null 2>&1; then echo "ok    motor territorial"; else echo "FALLA motor territorial"; F=1; fi
 exit ${F:-0}
