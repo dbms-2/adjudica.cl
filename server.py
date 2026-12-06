@@ -304,6 +304,29 @@ def clasificar_caso(programas):
     return "no_cumple", "No cumple los requisitos básicos de ningún programa cargado."
 
 
+# Lo que lee la familia al consultar su caso: el mismo resultado de la bandeja, dicho en «tú».
+TITULO_FAMILIA = {"listo": "Cumples lo básico", "falta_dato": "Falta un dato",
+                  "falta_poco": "Te falta ahorro o antigüedad en la cuenta", "no_cumple": "Hoy no cumples lo básico"}
+
+
+def detalle_familia(detalle):
+    return (str(detalle or "").replace("Cumple lo básico en:", "Cumples lo básico en:")
+            .replace("No cumple los requisitos básicos de ningún programa cargado.",
+                     "Hoy no cumples los requisitos básicos de los programas que revisamos."))
+
+
+def orientacion_familia(o):
+    """La orientación de la oficina, con el nombre de la ruta y lo pendiente en las palabras del vecino.
+    Salen de la evaluación guardada con esa revisión; un expediente antiguo conserva el texto técnico."""
+    salida = {k: o.get(k) for k in ("decision", "ruta", "ruta_id", "motivo", "siguiente_paso", "fecha",
+                                    "version_reglas", "pendientes", "fuentes")}
+    rutas_vistas = (o.get("evaluacion") or {}).get("rutas") or []
+    vecino = next((r.get("vecino") for r in rutas_vistas if r.get("id") == o.get("ruta_id")), None) or {}
+    salida["ruta"] = vecino.get("nombre") or salida["ruta"]
+    salida["pendientes"] = vecino.get("pendientes") or salida["pendientes"]
+    return salida
+
+
 def texto_limpio(valor, largo):
     return re.sub(r"\s+", " ", RUT_RE.sub("[RUT omitido]", str(valor or ""))).strip()[:largo]
 
@@ -466,10 +489,10 @@ async def api_caso_consulta(codigo: str, request: Request):
             # Si la oficina ya dejó su orientación, «aún no te contacta» confundiría a la familia.
             "estado": ("Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
                        else ESTADO_FAMILIA.get(caso.get("estado", "recibido"))),
-            "preliminar": {"titulo": caso["titulo"], "detalle": caso["detalle"], "programas": caso["programas"],
+            "preliminar": {"titulo": TITULO_FAMILIA.get(caso.get("lista"), caso["titulo"]),
+                           "detalle": detalle_familia(caso["detalle"]), "programas": caso["programas"],
                            "version_reglas": caso.get("version_reglas"), "evaluacion": caso["evaluacion"]},
-            "orientacion": {k: o.get(k) for k in ("decision", "ruta", "ruta_id", "motivo", "siguiente_paso", "fecha", "version_reglas", "pendientes", "fuentes")}
-            if o else None,
+            "orientacion": orientacion_familia(o) if o else None,
             "aviso": "Esta es una orientación de la Oficina de Vivienda, no la adjudicación de un subsidio. "
                      "La postulación y la selección las hace el SERVIU en cada llamado."}
 

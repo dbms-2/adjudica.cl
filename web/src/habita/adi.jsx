@@ -38,7 +38,8 @@ const corto = nombre => nombre.split(',')[0]
 
 // Recomendación para el vecino según su resultado: una idea principal y, si hay, un «además».
 export function recomendarVecino(r) {
-  if (r?.evaluacion) return `${r.evaluacion.resumen} Es una orientación preliminar. Envía tu caso para que la oficina revise contigo las condiciones y el siguiente paso.`
+  // El resumen escrito para la familia; un resultado antiguo sin bloque `vecino` cae al resumen técnico.
+  if (r?.evaluacion) return `${r.evaluacion.vecino?.resumen || r.evaluacion.resumen} Es una orientación preliminar: no asegura un subsidio. Envía tu caso para que la Oficina de Vivienda revise contigo los requisitos y te diga qué hacer después.`
   const ps = r?.programas || []
   const si = ps.filter(p => p.status === 'cumple_requisitos_basicos')
   const duda = ps.filter(p => p.status === 'falta_dato')

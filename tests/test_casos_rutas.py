@@ -129,6 +129,45 @@ class CasosRutasTest(unittest.TestCase):
         self.assertEqual(r.status_code,200)
         self.assertIsNone(r.json()['preliminar']['evaluacion']['situacion']['necesidad'])
 
+    def antiguo(self):
+        """Deja el expediente como lo guardaba «rutas-1»: sin textos para la familia y con su id original."""
+        import hashlib, json
+        codigo = self.crear(); raw = server.leer_casos()
+        e = raw[0]['evaluacion']
+        e.pop('vecino'); e.pop('id'); e['version'] = 'rutas-1'
+        for r in e['rutas']:
+            r.pop('vecino')
+        e['id'] = hashlib.sha256(json.dumps(e, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
+        server.guardar_casos(raw)
+        return codigo, e
+
+    def test_el_vecino_recibe_sus_textos_y_la_oficina_los_tecnicos(self):
+        e = self.client.post('/api/chequeo', json={**HOGAR,'situacion':SITUACION}).json()['evaluacion']
+        self.assertTrue(e['vecino']['resumen'].startswith('Te sugerimos partir por el terreno de tu familia'))
+        self.assertEqual(e['resumen'], 'Comenzar por el sitio familiar para explorar mantener sus redes.')
+        codigo = self.crear(); c = self.caso()
+        self.assertEqual(self.orientar(codigo, self.decision(c)).status_code, 200)
+        self.assertEqual(server.leer_casos()[0]['orientacion']['ruta'], 'Evaluar una solución en sitio familiar')
+        r = self.client.post(f'/api/casos/{codigo}/consulta', json={'telefono4':'0000'}).json()
+        self.assertEqual(r['orientacion']['ruta'], 'Construir en el terreno de tu familia')
+        self.assertEqual(r['orientacion']['pendientes'], c['evaluacion']['rutas'][0]['vecino']['pendientes'])
+        self.assertEqual(r['preliminar']['titulo'], 'Cumples lo básico')
+        self.assertTrue(r['preliminar']['detalle'].startswith('Cumples lo básico en:'))
+
+    def test_expediente_rutas_1_sin_textos_de_vecino_sigue_funcionando(self):
+        codigo, antigua = self.antiguo()
+        c = self.caso()
+        self.assertEqual(c['evaluacion'], antigua)          # no se recalcula ni se le agregan textos
+        self.assertEqual(c['evaluacion']['version'], 'rutas-1')
+        self.assertEqual(self.orientar(codigo, self.decision(c)).status_code, 200)   # su id sigue valiendo
+        guardado = server.leer_casos()[0]
+        self.assertEqual(guardado['orientacion']['evaluacion_id'], antigua['id'])
+        self.assertEqual(guardado['revisiones'][0]['evaluacion'], antigua)
+        r = self.client.post(f'/api/casos/{codigo}/consulta', json={'telefono4':'0000'}).json()
+        self.assertEqual(r['preliminar']['evaluacion'], antigua)
+        self.assertEqual(r['orientacion']['ruta'], 'Evaluar una solución en sitio familiar')   # cae al texto técnico
+        self.assertEqual(r['orientacion']['pendientes'], antigua['rutas'][0]['pendientes'])
+
     def test_situacion_invalida_no_se_guarda(self):
         r=self.client.post('/api/chequeo',json={**HOGAR,'situacion':{'necesidad':'invento'}})
         self.assertEqual(r.status_code,400)

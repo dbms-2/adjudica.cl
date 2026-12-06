@@ -157,7 +157,8 @@ function Revision({ c, responsable, alOrientar }) {
   const [ruta, setRuta] = useState(inicial)
   const decision = ruta && ruta === e?.sugerida ? 'aprobada' : 'modificada'
   // El paso se escribe para la familia, no es la tarea interna de la oficina (`c.accion`).
-  const [paso, setPaso] = useState(o?.siguiente_paso || opciones.find(r => r.id === inicial)?.siguiente_paso || '')
+  const sugerido = opciones.find(r => r.id === inicial)
+  const [paso, setPaso] = useState(o?.siguiente_paso || sugerido?.vecino?.siguiente_paso || sugerido?.siguiente_paso || '')
   const [motivo, setMotivo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')

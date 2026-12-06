@@ -86,7 +86,7 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
               <details open={!o}>
                 <summary>Diagnóstico preliminar: {caso.preliminar?.titulo}</summary>
                 <p>{caso.preliminar?.detalle}</p>
-                <Rutas evaluacion={caso.preliminar?.evaluacion} />
+                <Rutas evaluacion={caso.preliminar?.evaluacion} vecino />
               </details>
               <p className="aviso">{caso.aviso}</p>
             </div>
@@ -280,9 +280,9 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
           {preguntasPara(hogar).map(p => <span key={p.k}>{p.c}: <b>{valTxt(p, hogar)}</b></span>)}
           <button type="button" id="cambiar" onClick={alCambiar}>Cambiar una respuesta</button>
         </div>
-        <Rutas evaluacion={r.evaluacion} />
+        <Rutas evaluacion={r.evaluacion} vecino />
         <details>
-        <summary>Ver chequeo de requisitos básicos: {si.length} de {ps.length} programas cumplen lo revisado</summary>
+        <summary>Ver el detalle por subsidio: con lo que nos contaste, cumples lo básico en {si.length} de {ps.length}</summary>
         <div className="rejilla" id="rutas" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
           {ps.map(p => {
             const [t, c] = ETI[p.status]

@@ -50,15 +50,15 @@ export const PREGUNTAS = [
   { k: 'necesidad', c: 'Qué necesitas', ns: 1, t: '¿Qué necesita resolver tu familia?',
     a: 'Elige lo más importante para ti hoy.',
     op: [['independencia', 'Tener una vivienda independiente'], ['mejorar', 'Mejorar o ampliar donde vivimos'], ['arriendo', 'Ayuda para pagar un arriendo']],
-    por: 'La necesidad nos ayuda a comparar caminos; cumplir requisitos de un subsidio es una revisión distinta.' },
-  { k: 'sitio_familiar', c: 'Posible sitio familiar', ns: 1, t: '¿Hay un terreno familiar donde podrían evaluar construir?',
-    a: 'Puede ser el sitio donde viven familiares. Decir que sí no acredita propiedad ni permiso para construir.',
-    op: [['si', 'Sí, hay un posible sitio'], ['no', 'No']],
-    por: 'La oficina deberá revisar los derechos sobre el terreno y si es factible construir.' },
+    por: 'Con esto comparamos los caminos posibles. Si cumples los requisitos de un subsidio se revisa aparte.' },
+  { k: 'sitio_familiar', c: 'Terreno de la familia', ns: 1, t: '¿Tu familia tiene un terreno donde quizás se pueda construir?',
+    a: 'Puede ser el terreno donde viven tus familiares. Decir que sí no prueba de quién es el terreno ni que haya permiso para construir.',
+    op: [['si', 'Sí, hay un terreno'], ['no', 'No']],
+    por: 'La oficina tendrá que revisar de quién es el terreno y si se puede construir ahí.' },
   { k: 'prioridad', c: 'Cerca de tu barrio', ns: 1, t: '¿Qué te importa mantener cerca de tu vivienda?',
-    a: 'Elige tu prioridad principal. Esto orienta la conversación con la oficina.',
+    a: 'Elige lo más importante para ti. Sirve para conversar con la oficina.',
     op: [['cuidados', 'Familia o personas que nos cuidan'], ['colegio', 'Colegio'], ['trabajo', 'Trabajo'], ['flexible', 'Podemos evaluar otro barrio']],
-    por: 'Tu preferencia ayuda a ordenar las alternativas; no cambia los requisitos de los subsidios.' },
+    por: 'Con tu respuesta ordenamos los caminos. No cambia los requisitos de los subsidios.' },
   { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años',
     por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
   { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
@@ -76,6 +76,10 @@ export const PREGUNTAS = [
 ]
 
 export const preguntasPara = hogar => PREGUNTAS.filter(p => p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia')
+
+// La evaluación trae cada texto dos veces: el técnico (oficina) y el del bloque `vecino` («tú», sin jerga).
+// Esto deja a la vista los del vecino. Un expediente antiguo («rutas-1») no los trae: se ve el texto técnico.
+export const paraVecino = e => e && { ...e, ...e.vecino, rutas: (e.rutas || []).map(r => ({ ...r, ...r.vecino })) }
 
 // La necesidad y las preferencias no son requisitos del subsidio.
 export const separarRespuestas = respuestas => {
@@ -99,7 +103,7 @@ export const valTxt = (p, hogar) => {
   return p.op ? (p.op.find(o => o[0] === v) || [0, v])[1] : fmt(v) + ' ' + p.u
 }
 
-export const ETI = { cumple_requisitos_basicos: ['Cumples lo básico revisado', 'ok'], no_cumple: ['Hoy no cumples', 'no'], falta_dato: ['Falta un dato', 'ojo2'] }
+export const ETI = { cumple_requisitos_basicos: ['Cumples lo básico', 'ok'], no_cumple: ['Hoy no cumples', 'no'], falta_dato: ['Falta un dato', 'ojo2'] }
 export const TERM = p => (/DS 49/.test(p) ? 'ds49' : /DS 52/.test(p) ? 'ds52' : 'ds1')
 export const ORDEN = { cumple_requisitos_basicos: 0, falta_dato: 1, no_cumple: 2 }
 

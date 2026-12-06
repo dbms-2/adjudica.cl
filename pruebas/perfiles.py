@@ -119,14 +119,15 @@ def main():
         return 0
     filas = [dict(nombre=n, hogar=hg, espera_cumple=sorted(c), espera_lista=l, espera_tono=t, porque=pq, **evaluar(hg))
              for n, hg, c, l, t, pq in PERFILES]
-    # Desde «rutas-1» el vecino ve el resumen de rutas (evaluacion.resumen) y no la recomendación por programa.
+    # Desde «rutas-1» el vecino ve el resumen de rutas y no la recomendación por programa; desde «rutas-2»
+    # es el resumen escrito para la familia (evaluacion.vecino.resumen), no el técnico de la oficina.
     # Aquí se comprueban las dos: la que se muestra hoy y la rama por programa, que queda como respaldo.
     visibles = recomendaciones([f["respuesta"] for f in filas])
     respaldo = recomendaciones([{k: v for k, v in f["respuesta"].items() if k != "evaluacion"} for f in filas])
     for f, texto, visible in zip(filas, respaldo, visibles):
         f["asistente"] = texto
         f["asistente_visible"] = visible
-        f["visible_ok"] = visible is None or visible.startswith(f["respuesta"]["evaluacion"]["resumen"])
+        f["visible_ok"] = visible is None or visible.startswith(f["respuesta"]["evaluacion"]["vecino"]["resumen"])
         f["cumple"] = sorted(k for k, p in f["programas"].items() if p["status"] == "cumple_requisitos_basicos")
         f["tono"] = next((k for k, frase in TONOS.items() if texto and frase in texto), None)
         f["ok"] = (f["cumple"] == f["espera_cumple"] and f["lista"] == f["espera_lista"]
