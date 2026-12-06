@@ -65,7 +65,7 @@ export const PREGUNTAS = [
     por: 'Con tu respuesta ordenamos los caminos. No cambia los requisitos de los subsidios.' },
   { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años', min: 1, max: 120, entero: 1,
     por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
-  { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
+  { k: 'family_size', c: 'Personas', t: '¿Cuántas personas postularían contigo, contándote?', a: 'Cuenta solo a quienes se irían a vivir contigo a la nueva vivienda: por ejemplo tus hijos o tu pareja, si tienes. Si hoy vives con tus abuelos, tus padres u otros familiares y ellos no se irían contigo, no los cuentes. Si postulas por tu cuenta, elige «Solo yo».', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
     por: 'Algunos programas exigen postular con un grupo familiar.' },
   { k: 'rsh_percent', c: 'Tramo del registro social', ns: 1, corta: 1, t: '¿En qué tramo del Registro Social de Hogares está tu hogar?', a: 'Lo ves gratis en registrosocial.gob.cl o en tu municipalidad. Si no lo sabes, elige «No lo sé todavía» y seguimos igual.', g: 'rsh', op: [[40, '40 %'], [50, '50 %'], [60, '60 %'], [70, '70 %'], [80, '80 %'], [90, '90 %'], [100, '100 %']],
     por: 'Cada programa tiene un tramo máximo: por ejemplo, el DS 49 llega hasta el 40 % y el arriendo hasta el 70 %.' },
@@ -75,7 +75,7 @@ export const PREGUNTAS = [
     por: 'El subsidio para sectores medios (DS 1) pide que la cuenta tenga al menos 12 meses.' },
   { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo. Si lo sabes en pesos, divídelo por el valor de la UF del día, que publican el SII y el Banco Central.', g: 'uf', tipo: 'num', u: 'UF al mes', min: 0, max: 1000,
     por: 'El subsidio de arriendo pide un ingreso dentro de un rango, para que el arriendo se pueda pagar.' },
-  { k: 'owns_home', c: 'Vivienda propia', t: '¿Tú o tu pareja son dueños de una vivienda?', a: 'Cuenta también si la propiedad está a nombre de tu cónyuge o conviviente.', op: [[false, 'No'], [true, 'Sí']],
+  { k: 'owns_home', c: 'Vivienda propia', t: '¿Tienes una vivienda a tu nombre?', a: 'Responde «Sí» si tú, o alguna de las personas que postulan contigo, es dueño de una vivienda. La casa de tus abuelos, tus padres u otro familiar donde vives hoy no cuenta si ellos no postulan contigo.', op: [[false, 'No'], [true, 'Sí']],
     por: 'Los subsidios para comprar o construir son para quienes todavía no tienen vivienda. El de arriendo no lo exige.' },
 ]
 

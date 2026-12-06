@@ -16,7 +16,7 @@ class Household:
     age: Optional[int] = None
     rsh_percent: Optional[int] = None        # tramo RSH: 40, 50, 60, 70, 80, 90, 100
     savings_uf: Optional[float] = None
-    owns_home: Optional[bool] = None         # postulante, cónyuge o conviviente
+    owns_home: Optional[bool] = None         # postulante o cualquier integrante del grupo familiar que postula con él
     family_size: Optional[int] = None        # 1 = persona sola
     monthly_income_uf: Optional[float] = None
     has_disability: bool = False
@@ -76,7 +76,7 @@ def check(h: Household, key: str) -> dict:
     if p["min_savings_uf"] and need(h.savings_uf, "¿Cuántas UF tiene en su cuenta de ahorro para la vivienda?"):
         if h.savings_uf < p["min_savings_uf"]:
             fails.append(f"Ahorro mínimo de {p['min_savings_uf']} UF (le faltan {p['min_savings_uf'] - h.savings_uf:g} UF)")
-    if not key.startswith("ds52") and need(h.owns_home, "¿Usted, su cónyuge o conviviente son dueños de una vivienda?"):
+    if not key.startswith("ds52") and need(h.owns_home, "¿Usted o alguna de las personas que postulan con usted es dueño de una vivienda?"):
         if h.owns_home:
             fails.append("No ser propietario de una vivienda (postulante, cónyuge o conviviente)")
     if p.get("requires_family") and need(h.family_size, "¿Cuántas personas componen su grupo familiar?"):

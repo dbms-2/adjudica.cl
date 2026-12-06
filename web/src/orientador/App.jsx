@@ -251,7 +251,7 @@ export default function App() {
                 {(info?.comunas || []).map(c => <option key={c.cut} value={c.cut}>{c.comuna}</option>)}
               </select>
               <div className="checks">
-                <label><input {...casilla('owns_home')} /> Alguien del hogar es dueño de una vivienda</label>
+                <label><input {...casilla('owns_home')} /> Quien postula, o alguien que postula con él, es dueño de una vivienda</label>
                 <label><input {...casilla('has_disability')} /> Persona con discapacidad</label>
                 <label><input {...casilla('foreigner_without_permanent_residence')} /> Extranjero sin residencia definitiva</label>
               </div>
