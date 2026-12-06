@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { ETAPAS_GUIA, ETI, GLOSARIO, ORDEN, PREGUNTAS, TERM, valTxt } from './datos.js'
+import { ETAPAS_GUIA, ETI, GLOSARIO, ORDEN, preguntasPara, TERM, valTxt } from './datos.js'
+import { Rutas, Pendientes } from './rutas.jsx'
 
 // El «?» junto a cada palabra técnica abre el asistente con la pregunta del glosario.
 export const AyudaCtx = createContext(() => {})
@@ -19,7 +20,7 @@ export function Intro({ comuna }) {
       <div>
         <p className="ojo">Oficina de Vivienda{comuna ? ` · ${comuna}` : ''}</p>
         <h1>Tu camino a la vivienda, explicado en simple.</h1>
-        <p className="bajada">Responde ocho preguntas, una a la vez. Te decimos a qué subsidio puedes postular, qué te falta y cómo seguir. Si quieres, envías tu caso y la Oficina de Vivienda te contacta.</p>
+        <p className="bajada">Cuéntanos qué necesitas y responde unas preguntas sobre tu hogar, una a la vez. Te mostramos qué caminos revisar y qué falta comprobar. Si quieres, envías tu caso a la Oficina de Vivienda.</p>
         <ul className="garantias"><li>Toma unos 5 minutos</li><li>No pedimos RUT ni claves</li><li>Es gratuito</li></ul>
       </div>
       <div className="a-mano">
@@ -75,6 +76,7 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
                   {o.ruta && <h3>{o.ruta}</h3>}
                   <p>{o.motivo}</p>
                   <p className="sig-paso"><b>Tu siguiente paso:</b> {o.siguiente_paso}</p>
+                  <Pendientes items={o.pendientes} />
                   <p className="nota">Revisado el {new Date(o.fecha).toLocaleDateString('es-CL')} con las reglas {o.version_reglas}.</p>
                 </div>
               ) : (
@@ -83,6 +85,7 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
               <details open={!o}>
                 <summary>Diagnóstico preliminar: {caso.preliminar?.titulo}</summary>
                 <p>{caso.preliminar?.detalle}</p>
+                <Rutas evaluacion={caso.preliminar?.evaluacion} />
               </details>
               <p className="aviso">{caso.aviso}</p>
             </div>
@@ -111,7 +114,8 @@ export function Guia({ etapa }) {
 // Una pregunta a la vez. Se monta de nuevo cada vez que se «pinta» un paso (key en el padre),
 // así el campo numérico parte con el valor guardado y recibe el foco.
 export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
-  const p = PREGUNTAS[pasoN], v = hogar[p.k], ult = pasoN === PREGUNTAS.length - 1
+  const preguntas = preguntasPara(hogar)
+  const p = preguntas[pasoN], v = hogar[p.k], ult = pasoN === preguntas.length - 1
   const [valor, setValor] = useState(v == null ? '' : String(v))
   const campo = useRef(null)
   // En la primera pregunta no saltamos: así el vecino ve primero la explicación de arriba.
@@ -130,11 +134,11 @@ export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
 
   return (
     <div className="paso" id="paso">
-      <div className="progreso" role="img" aria-label={`Pregunta ${pasoN + 1} de ${PREGUNTAS.length}`}>
-        {PREGUNTAS.map((_, i) => <i key={i} className={i < pasoN ? 'h' : i === pasoN ? 'a' : ''}></i>)}
+      <div className="progreso" role="img" aria-label={`Pregunta ${pasoN + 1} de ${preguntas.length}`}>
+        {preguntas.map((_, i) => <i key={i} className={i < pasoN ? 'h' : i === pasoN ? 'a' : ''}></i>)}
       </div>
       <div className="cuerpo">
-        <p className="nota" style={{ margin: '0 0 10px' }}>Pregunta {pasoN + 1} de {PREGUNTAS.length}</p>
+        <p className="nota" style={{ margin: '0 0 10px' }}>Pregunta {pasoN + 1} de {preguntas.length}</p>
         <label htmlFor="campo">{p.t}{p.g && <Ayuda t={p.g} />}</label>
         <p className="ayuda">{p.a}</p>
         {p.tipo === 'comuna' ? (
@@ -175,7 +179,7 @@ export function Respuestas({ pasoN, hogar, alElegir }) {
     <aside className="resp" aria-label="Tus respuestas">
       <h3>Tus respuestas</h3>
       <ol id="respuestas">
-        {PREGUNTAS.map((p, i) => (
+        {preguntasPara(hogar).map((p, i) => (
           <li key={p.k}>
             <button type="button" disabled={hogar[p.k] === undefined && i !== pasoN} aria-current={i === pasoN ? 'step' : undefined} onClick={() => alElegir(i)}>
               <span>{p.c}</span><b>{valTxt(p, hogar) || '—'}</b>
@@ -265,20 +269,19 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
       <div className="seccion cuerpo">
         <p className="ojo">Tu resultado</p>
         <h2 id="res-titulo">
-          {si.length
-            ? <>Puedes postular a {si.length} {si.length === 1 ? 'programa' : 'programas'}.<Ayuda t="cumple" /></>
-            : duda.length ? 'Nos falta un dato para darte una respuesta.' : 'Hoy no cumples los requisitos, pero hay un camino.'}
+          Caminos para revisar con tu oficina
         </h2>
         <p className="sub" id="res-sub">
-          {si.length ? 'Estos son los que calzan con lo que nos contaste, y lo que le falta a los demás.'
-            : duda.length ? 'Con ese dato podemos decirte si cumples. Abajo te mostramos cuál es y dónde conseguirlo.'
-              : 'Mira qué le falta a cada programa: muchas veces es solo ahorro o antigüedad de la cuenta.'}
+          Tu necesidad y tus preferencias orientan esta comparación. Una persona de la oficina revisará contigo los requisitos y lo que falta comprobar.
         </p>
         <div className="recap" id="res-recap">
-          {PREGUNTAS.map(p => <span key={p.k}>{p.c}: <b>{valTxt(p, hogar)}</b></span>)}
+          {preguntasPara(hogar).map(p => <span key={p.k}>{p.c}: <b>{valTxt(p, hogar)}</b></span>)}
           <button type="button" id="cambiar" onClick={alCambiar}>Cambiar una respuesta</button>
         </div>
-        <div className="rejilla" id="rutas" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))' }}>
+        <Rutas evaluacion={r.evaluacion} />
+        <details>
+        <summary>Ver chequeo de requisitos básicos: {si.length} de {ps.length} programas cumplen lo revisado</summary>
+        <div className="rejilla" id="rutas" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
           {ps.map(p => {
             const [t, c] = ETI[p.status]
             return (
@@ -297,6 +300,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
           })}
         </div>
         <p className="aviso" style={{ marginTop: 16 }} id="res-aviso">{r.resumen?.aviso}</p>
+        </details>
         <div className="ahora-que" id="ahora-que">
           <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO).map(x => <li key={x}>{x}</li>)}</ol></div>
           <div>

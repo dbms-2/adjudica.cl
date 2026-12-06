@@ -45,6 +45,7 @@ import catastro  # noqa: E402
 import plazos  # noqa: E402
 import retrieval as R  # noqa: E402
 import rules  # noqa: E402
+import rutas  # noqa: E402
 
 DATOS = AQUI / "datos_demo"
 CHUNKS = R.load_chunks(str(DATOS / "chunks.jsonl"))
@@ -151,7 +152,7 @@ def chequear(datos):
     h = rules.Household(**hogar)
     resultados = rules.check_all(h)
     cumple = [r for r in resultados if r["status"] == "cumple_requisitos_basicos"]
-    return {"programas": resultados, "resumen": {
+    return {"programas": resultados, "evaluacion": rutas.evaluar(datos.get("situacion"), resultados), "resumen": {
         "cumple": len(cumple), "total": len(resultados),
         "aviso": "Cumplir los requisitos básicos no asegura el subsidio: la selección depende del puntaje y de los cupos de cada llamado."},
         "comuna": comuna(datos.get("cut"))}
@@ -299,7 +300,13 @@ def guardar_casos(casos):
 
 
 def ahora():
-    return datetime.now().isoformat(timespec="minutes")
+    return datetime.now().isoformat(timespec="microseconds")
+
+
+def con_evaluacion(caso):
+    """Compatibilidad con expedientes antiguos: no inventar respuestas ni rehacer decisiones."""
+    return {**caso, "revision": caso.get("revision", 0),
+            "evaluacion": caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])}
 
 
 def clasificar_caso(programas):
@@ -341,9 +348,9 @@ async def api_caso_nuevo(request: Request):
     if datos.get("autoriza") is not True:
         raise ValueError("falta tu autorización para que la oficina te contacte")
     hogar = {k: v for k, v in (datos.get("hogar") or {}).items() if k in CAMPOS}
-    # Se guarda lo justo para explicar el resultado: programa, estado, razones, fuente y fecha de la ficha.
-    programas = [{k: p[k] for k in ("program", "status", "fails", "missing", "source", "valid_as_of")}
-                 for p in chequear({**hogar, "cut": cut})["programas"]]
+    # Conservar el mismo resultado que vio el vecino, incluidas las notas sobre los llamados.
+    resultado = chequear({**hogar, "cut": cut, "situacion": datos.get("situacion")})
+    programas, evaluacion = resultado["programas"], resultado["evaluacion"]
     lista, detalle = clasificar_caso(programas)
     with CANDADO_CASOS:
         casos = leer_casos()
@@ -355,7 +362,8 @@ async def api_caso_nuevo(request: Request):
                 "comuna": c["comuna"], "hogar": hogar, "programas": programas, "lista": lista,
                 "titulo": LISTAS_CASO[lista][0], "detalle": detalle, "accion": LISTAS_CASO[lista][1],
                 "contacto": {"nombre": nombre, "telefono": telefono, "correo": correo}, "estado": "recibido",
-                "version_reglas": VERSION_REGLAS, "notas": []}
+                "version_reglas": VERSION_REGLAS, "notas": [], "revision": 0, "revisiones": [],
+                "situacion": evaluacion["situacion"], "evaluacion": evaluacion}
         casos.append(caso)
         guardar_casos(casos)
     return {"codigo": codigo, "recibido": caso["recibido"], "comuna": c["comuna"]}
@@ -366,7 +374,7 @@ def api_casos(cut: Optional[str] = None):
     """Casos de una comuna, del más nuevo al más antiguo. Trae el contacto de la familia: en un producto
     real esta ruta exige que el funcionario inicie sesión."""
     cut = solo_digitos(cut)
-    return {"casos": [x for x in leer_casos() if x["cut"] == cut][::-1]}
+    return {"casos": [con_evaluacion(x) for x in leer_casos() if x["cut"] == cut][::-1]}
 
 
 @api.post("/casos/{codigo}")
@@ -407,7 +415,7 @@ async def api_caso_orientacion(codigo: str, request: Request):
     datos = await cuerpo_json(request)
     cut = solo_digitos(str(datos.get("cut", "")))
     decision = str(datos.get("decision") or "").strip()
-    ruta = texto_limpio(datos.get("ruta"), 120)
+    ruta_id = datos.get("ruta_id")
     motivo = texto_limpio(datos.get("motivo"), 600)
     paso = texto_limpio(datos.get("siguiente_paso"), 300)
     responsable = texto_limpio(datos.get("responsable"), 60)
@@ -424,11 +432,32 @@ async def api_caso_orientacion(codigo: str, request: Request):
         caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
         if not caso:
             raise ValueError("no hay un caso con ese código en esta comuna")
+        evaluacion = con_evaluacion(caso)["evaluacion"]
+        if datos.get("evaluacion_id") != evaluacion["id"]:
+            return Json({"error": "La evaluación cambió. Actualiza la bandeja antes de revisar."}, status_code=409)
+        revision = caso.get("revision", 0)
+        if type(datos.get("revision")) is not int or datos["revision"] != revision:
+            return Json({"error": "Otra revisión ya fue guardada. Actualiza la bandeja."}, status_code=409)
+        ruta = next((r for r in evaluacion["rutas"] if r["id"] == ruta_id), None)
+        if not ruta or ruta["estado"] == "no_aplica":
+            raise ValueError("elige una ruta evaluada que corresponda al caso")
+        if decision == "aprobada" and ruta_id != evaluacion["sugerida"]:
+            raise ValueError("para elegir otra ruta debes modificar la orientación y explicar el motivo")
         anterior = caso.get("orientacion")
-        caso["orientacion"] = {"decision": decision, "ruta": ruta, "motivo": motivo, "siguiente_paso": paso,
+        caso["evaluacion"] = evaluacion
+        caso["revision"] = revision + 1
+        caso["orientacion"] = {"decision": decision, "ruta": ruta["nombre"], "ruta_id": ruta_id,
+                               "motivo": motivo, "siguiente_paso": paso,
+                               "pendientes": ruta["pendientes"], "fuentes": ruta["fuentes"],
+                               "evaluacion": evaluacion, "evaluacion_id": evaluacion["id"],
+                               "revision": caso["revision"],
                                "responsable": responsable, "fecha": ahora(),
                                "version_reglas": caso.get("version_reglas", VERSION_REGLAS)}
-        texto = f"Orientación {decision}" + (f" ({ruta})" if ruta else "") + f": {motivo}"
+        historial = caso.setdefault("revisiones", [])
+        if anterior and not historial:
+            historial.append(anterior)
+        historial.append(caso["orientacion"])
+        texto = f"Orientación {decision} ({ruta['nombre']}): {motivo}"
         if anterior:
             texto += f" Reemplaza la orientación del {anterior['fecha'][:10]}."
         caso.setdefault("notas", []).append({"fecha": ahora(), "tipo": "orientacion", "texto": texto,
@@ -451,14 +480,15 @@ async def api_caso_consulta(codigo: str, request: Request):
     caso = next((x for x in leer_casos() if x["codigo"] == codigo), None)
     if not caso or not caso["contacto"]["telefono"].endswith(digitos):
         raise ValueError("no encontramos un caso con ese código y ese teléfono")
+    caso = con_evaluacion(caso)
     o = caso.get("orientacion")
     return {"codigo": caso["codigo"], "recibido": caso["recibido"], "comuna": caso["comuna"],
             # Si la oficina ya dejó su orientación, «aún no te contacta» confundiría a la familia.
             "estado": ("Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
                        else ESTADO_FAMILIA.get(caso.get("estado", "recibido"))),
             "preliminar": {"titulo": caso["titulo"], "detalle": caso["detalle"], "programas": caso["programas"],
-                           "version_reglas": caso.get("version_reglas")},
-            "orientacion": {k: o[k] for k in ("decision", "ruta", "motivo", "siguiente_paso", "fecha", "version_reglas")}
+                           "version_reglas": caso.get("version_reglas"), "evaluacion": caso["evaluacion"]},
+            "orientacion": {k: o.get(k) for k in ("decision", "ruta", "ruta_id", "motivo", "siguiente_paso", "fecha", "version_reglas", "pendientes", "fuentes")}
             if o else None,
             "aviso": "Esta es una orientación de la Oficina de Vivienda, no la adjudicación de un subsidio. "
                      "La postulación y la selección las hace el SERVIU en cada llamado."}

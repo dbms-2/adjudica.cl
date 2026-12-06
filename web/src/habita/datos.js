@@ -47,6 +47,18 @@ export const GLOSARIO = {
 export const PREGUNTAS = [
   { k: 'cut', c: 'Comuna', t: '¿En qué comuna vives?', a: 'La comuna donde vive hoy tu familia.', tipo: 'comuna',
     por: 'Si envías tu caso, llega a la Oficina de Vivienda de tu comuna, que es la que te orienta.' },
+  { k: 'necesidad', c: 'Qué necesitas', ns: 1, t: '¿Qué necesita resolver tu familia?',
+    a: 'Elige lo más importante para ti hoy.',
+    op: [['independencia', 'Tener una vivienda independiente'], ['mejorar', 'Mejorar o ampliar donde vivimos'], ['arriendo', 'Ayuda para pagar un arriendo']],
+    por: 'La necesidad nos ayuda a comparar caminos; cumplir requisitos de un subsidio es una revisión distinta.' },
+  { k: 'sitio_familiar', c: 'Posible sitio familiar', ns: 1, t: '¿Hay un terreno familiar donde podrían evaluar construir?',
+    a: 'Puede ser el sitio donde viven familiares. Decir que sí no acredita propiedad ni permiso para construir.',
+    op: [['si', 'Sí, hay un posible sitio'], ['no', 'No']],
+    por: 'La oficina deberá revisar los derechos sobre el terreno y si es factible construir.' },
+  { k: 'prioridad', c: 'Cerca de tu barrio', ns: 1, t: '¿Qué te importa mantener cerca de tu vivienda?',
+    a: 'Elige tu prioridad principal. Esto orienta la conversación con la oficina.',
+    op: [['cuidados', 'Familia o personas que nos cuidan'], ['colegio', 'Colegio'], ['trabajo', 'Trabajo'], ['flexible', 'Podemos evaluar otro barrio']],
+    por: 'Tu preferencia ayuda a ordenar las alternativas; no cambia los requisitos de los subsidios.' },
   { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años',
     por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
   { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
@@ -63,10 +75,19 @@ export const PREGUNTAS = [
     por: 'Los subsidios para comprar o construir son para quienes todavía no tienen vivienda. El de arriendo no lo exige.' },
 ]
 
+export const preguntasPara = hogar => PREGUNTAS.filter(p => p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia')
+
+// La necesidad y las preferencias no son requisitos del subsidio.
+export const separarRespuestas = respuestas => {
+  const { cut, necesidad, sitio_familiar, prioridad, ...hogar } = respuestas
+  return { cut, hogar, situacion: { necesidad: necesidad ?? null,
+    sitio_familiar: necesidad === 'independencia' ? sitio_familiar ?? null : null, prioridad: prioridad ?? null } }
+}
+
 /* vecino: las tres etapas del recorrido, siempre visibles arriba del formulario */
 export const ETAPAS_GUIA = [
-  ['Responde', '8 preguntas sobre tu hogar'],
-  ['Mira tu resultado', 'Qué puedes postular y qué te falta'],
+  ['Responde', 'Tu necesidad y los datos de tu hogar'],
+  ['Mira tu resultado', 'Qué caminos revisar con la oficina'],
   ['Envía tu caso', 'Opcional: la oficina te contacta'],
 ]
 
@@ -78,7 +99,7 @@ export const valTxt = (p, hogar) => {
   return p.op ? (p.op.find(o => o[0] === v) || [0, v])[1] : fmt(v) + ' ' + p.u
 }
 
-export const ETI = { cumple_requisitos_basicos: ['Puedes postular', 'ok'], no_cumple: ['Hoy no cumples', 'no'], falta_dato: ['Falta un dato', 'ojo2'] }
+export const ETI = { cumple_requisitos_basicos: ['Cumples lo básico revisado', 'ok'], no_cumple: ['Hoy no cumples', 'no'], falta_dato: ['Falta un dato', 'ojo2'] }
 export const TERM = p => (/DS 49/.test(p) ? 'ds49' : /DS 52/.test(p) ? 'ds52' : 'ds1')
 export const ORDEN = { cumple_requisitos_basicos: 0, falta_dato: 1, no_cumple: 2 }
 
