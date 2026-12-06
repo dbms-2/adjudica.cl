@@ -99,7 +99,7 @@ PROGRAMS = {
         "max_rsh": 90, "min_savings_uf": 1, "needs_permanent_residence": True,
         "note": "Solo materiales, sin mano de obra. La postulación de este llamado va del 09-11-2026 al 09-12-2026. "
                 "El ahorro de 1 UF sirve para techumbre, baño o pisos; los cierres perimetrales piden 2 UF. No revisamos "
-                "aquí: ser jefa o jefe de hogar, tener una única vivienda y vivir en ella, que esté en una localidad urbana "
+                "aquí: ser dueño de la vivienda, tener una única vivienda y vivir en ella, que esté en una localidad urbana "
                 "de más de 5.000 habitantes, con avalúo fiscal de hasta 2.000 UF y al menos 10 años de antigüedad, y no "
                 "haber recibido el DS 255 o el DS 27 en los últimos 10 años.",
     },

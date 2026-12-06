@@ -45,13 +45,19 @@ def leer(archivo=None):
     return validos
 
 
-def abiertos(hoy=None, rutas=(), archivo=None):
+def abiertos(hoy=None, rutas=(), archivo=None, zona=None, grupos=True):
     """{ruta_id: [llamados abiertos hoy, del que cierra antes al que cierra después]}.
-    Cada id de `rutas` aparece siempre, con lista vacía si no tiene llamados. `hoy` se fija en las pruebas."""
+    Cada id de `rutas` aparece siempre, con lista vacía si no tiene llamados. `hoy` se fija en las pruebas.
+    Con `zona` ("rural" o "urbana") se omiten los llamados marcados para la otra zona; con `grupos=False`,
+    los marcados `solo_grupos` (cortes para comités con proyecto ya armado: no sirven a quien parte solo)."""
     dia = fecha(hoy) or date.today()
     salida = {r: [] for r in rutas}
     for x in sorted(leer(archivo), key=lambda x: (x["cierra"], x["nombre"])):
         abre, cierra = fecha(x.get("abre")), fecha(x["cierra"])
+        if x.get("zona") and zona and x["zona"] != zona:
+            continue
+        if x.get("solo_grupos") and not grupos:
+            continue
         if (abre is None or abre <= dia) and dia <= cierra:
             item = {c: x.get(c) for c in CAMPOS_SALIDA}
             item["dias"] = (cierra - dia).days   # días que faltan para el cierre; 0 = cierra hoy

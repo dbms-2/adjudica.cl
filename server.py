@@ -372,7 +372,8 @@ async def api_chequeo(request: Request):
     r = chequear(validar_hogar(datos))
     e = r["evaluacion"]  # se firma lo mismo que ve el vecino: el resumen en «tú» más el cierre de adi.jsx
     # Los llamados van en la raíz y no dentro de `evaluacion`: cambian con el calendario y no deben mover su id.
-    return {**r, "llamados": llamados.abiertos(hoy, [ruta["id"] for ruta in e["rutas"]]),
+    return {**r, "llamados": llamados.abiertos(hoy, [ruta["id"] for ruta in e["rutas"]],
+                                               zona=(e.get("situacion") or {}).get("zona"), grupos=False),
             "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
 
 

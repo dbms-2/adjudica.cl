@@ -100,7 +100,7 @@ class ProgramasNuevosTest(unittest.TestCase):
                          ['Ahorro mínimo de 1 UF (le faltan 0.5 UF)'])
         self.assertEqual(estado('ds27_banco_materiales', age=40, owns_home=False, rsh_percent=70, savings_uf=2), NO)
         nota = rules.PROGRAMS['ds27_banco_materiales']['note']
-        for parte in ('09-12-2026', '2 UF', '2.000 UF', '10 años', 'jefa o jefe de hogar'):
+        for parte in ('09-12-2026', '2 UF', '2.000 UF', '10 años', 'ser dueño de la vivienda'):
             self.assertIn(parte, nota)
 
     def test_ds10_sitio_del_residente(self):
@@ -562,3 +562,23 @@ class ExpedientesAnterioresTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LlamadosPorCaso(unittest.TestCase):
+    """Al vecino solo se le muestran llamados que puede usar: de su zona y con postulación individual."""
+
+    def test_filtra_por_zona_y_grupos(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            archivo = Path(tmp) / 'llamados.json'
+            archivo.write_text(json.dumps([
+                {'nombre': 'Rural', 'ruta': 'mejorar', 'abre': None, 'cierra': '2026-12-20', 'zona': 'rural'},
+                {'nombre': 'Urbano', 'ruta': 'mejorar', 'abre': None, 'cierra': '2026-12-21', 'zona': 'urbana'},
+                {'nombre': 'Comités', 'ruta': 'mejorar', 'abre': None, 'cierra': '2026-12-22', 'solo_grupos': True},
+                {'nombre': 'Todos', 'ruta': 'mejorar', 'abre': None, 'cierra': '2026-12-23'}]), encoding='utf-8')
+            nombres = lambda **k: [x['nombre'] for x in llamados.abiertos('2026-12-06', ('mejorar',), archivo, **k)['mejorar']]
+            self.assertEqual(nombres(), ['Rural', 'Urbano', 'Comités', 'Todos'])
+            self.assertEqual(nombres(zona='rural', grupos=False), ['Rural', 'Todos'])
+            self.assertEqual(nombres(zona='urbana'), ['Urbano', 'Comités', 'Todos'])
+            self.assertEqual(nombres(grupos=False), ['Rural', 'Urbano', 'Todos'])   # zona sin declarar: no se oculta nada por zona

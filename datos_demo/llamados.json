@@ -9,7 +9,9 @@
     "alcance": "Todo el país. Postulación individual (una persona con su familia).",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-regular-subsidio-de-arriendo-2026/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado y con resultados publicados. No hay fecha oficial publicada para el llamado 2027."
+    "nota": "Cerrado y con resultados publicados. No hay fecha oficial publicada para el llamado 2027.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds27-cap2-mejoramiento-2026",
@@ -21,7 +23,9 @@
     "alcance": "Todo el país, en ciudades o pueblos de más de 5.000 habitantes. Individual o en grupo (10 a 70 familias), siempre a través de una entidad patrocinante.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-nacional-en-condiciones-especiales-ano-2026-proyectos-para-la-vivienda-capitulo-ii-d-s-27/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado: el ingreso de postulaciones terminó el 2 de septiembre de 2026 a las 14:00. La familia no postula sola: lo hace una entidad patrocinante. No hay fecha oficial para el llamado 2027."
+    "nota": "Cerrado: el ingreso de postulaciones terminó el 2 de septiembre de 2026 a las 14:00. La familia no postula sola: lo hace una entidad patrocinante. No hay fecha oficial para el llamado 2027.",
+    "solo_grupos": false,
+    "zona": "urbana"
   },
   {
     "id": "ds52-arriendo-mayores-discapacidad-2026",
@@ -33,7 +37,9 @@
     "alcance": "Todo el país. Postulación individual: personas de 60 años o más, o mayores de 18 con discapacidad inscrita en el Registro Nacional de la Discapacidad.",
     "url": "https://www.minvu.gob.cl/postulacion/subsidio-de-arriendo-para-personas-mayores-y-personas-con-discapacidad-llamado-de-2026/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado. No hay fecha oficial publicada para el próximo llamado."
+    "nota": "Cerrado. No hay fecha oficial publicada para el próximo llamado.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds1-2026-llamado2-tramo1",
@@ -45,7 +51,9 @@
     "alcance": "Todo el país. Postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/segundo-llamado-nacional-2026-para-postular-al-subsidio-para-sectores-medios-d-s-1/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado. La página oficial lo marca CERRADO y aún no muestra resultados. No hay fecha oficial publicada para el próximo llamado."
+    "nota": "Cerrado. La página oficial lo marca CERRADO y aún no muestra resultados. No hay fecha oficial publicada para el próximo llamado.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds1-2026-llamado2-tramo2",
@@ -57,7 +65,9 @@
     "alcance": "Todo el país. Postulación individual o en grupo.",
     "url": "https://www.minvu.gob.cl/postulacion/segundo-llamado-nacional-2026-para-postular-al-subsidio-para-sectores-medios-d-s-1/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado. La página oficial lo marca CERRADO y aún no muestra resultados. No hay fecha oficial publicada para el próximo llamado."
+    "nota": "Cerrado. La página oficial lo marca CERRADO y aún no muestra resultados. No hay fecha oficial publicada para el próximo llamado.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds1-2026-llamado2-tramo3",
@@ -69,7 +79,9 @@
     "alcance": "Todo el país. Postulación individual o en grupo.",
     "url": "https://www.minvu.gob.cl/postulacion/segundo-llamado-nacional-2026-para-postular-al-subsidio-para-sectores-medios-d-s-1/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado. La página oficial lo marca CERRADO y aún no muestra resultados. No hay fecha oficial publicada para el próximo llamado."
+    "nota": "Cerrado. La página oficial lo marca CERRADO y aún no muestra resultados. No hay fecha oficial publicada para el próximo llamado.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds1-2026-tramo4",
@@ -81,7 +93,9 @@
     "alcance": "Todo el país. Postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-nacional-en-condiciones-especiales-para-el-tramo-4-subsidio-de-sectores-medios-d-s-1/",
     "consultada": "2026-12-06",
-    "nota": "Cerrado. La página oficial lo marca CERRADO. No hay fecha oficial para un nuevo llamado."
+    "nota": "Cerrado. La página oficial lo marca CERRADO. No hay fecha oficial para un nuevo llamado.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds27-banco-materiales-casas-deptos-2026",
@@ -93,7 +107,9 @@
     "alcance": "Todo el país, en ciudades o pueblos de más de 5.000 habitantes. Postulación individual y en línea con ClaveÚnica; postula la persona dueña de la vivienda. No requiere comité ni entidad.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-nacional-en-condiciones-especiales-ano-2026-en-modalidad-banco-de-materiales-para-casas-y-departamentos-d-s-27/",
     "consultada": "2026-12-06",
-    "nota": "Abierto hasta el 9 de diciembre de 2026. Solo materiales (techo, baño, cierre o piso), no paga mano de obra. Pide Registro Social de Hogares entre el 40 % y el 90 %, vivienda con avalúo fiscal de hasta 2.000 UF y construida hasta 2016, y un ahorro de 1 o 2 UF que queda bloqueado como garantía. Ojo con el depósito: la resolución del llamado dice que debe estar en la cuenta el día anterior al cierre; ChileAtiende dice hasta el 9 de diciembre a las 14:00. Conviene depositar a más tardar el 8."
+    "nota": "Abierto hasta el 9 de diciembre de 2026. Solo materiales (techo, baño, cierre o piso), no paga mano de obra. Pide Registro Social de Hogares entre el 40 % y el 90 %, vivienda con avalúo fiscal de hasta 2.000 UF y construida hasta 2016, y un ahorro de 1 o 2 UF que queda bloqueado como garantía. Ojo con el depósito: la resolución del llamado dice que debe estar en la cuenta el día anterior al cierre; ChileAtiende dice hasta el 9 de diciembre a las 14:00. Conviene depositar a más tardar el 8.",
+    "solo_grupos": false,
+    "zona": "urbana"
   },
   {
     "id": "ds49-grupos-adquisicion-suelo-2026",
@@ -105,7 +121,9 @@
     "alcance": "Comunas y polígonos que define el llamado. Solo para grupos organizados; no hay postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-a-grupos-organizados-a-proceso-de-seleccion-en-condiciones-especiales-para-el-otorgamiento-de-subsidios-del-programa-habitacional-ds49-v-y-u-de-2011-en-la-alternativa-de-postulacion-colec/",
     "consultada": "2026-12-06",
-    "nota": "Segundo y último cierre: 10 de diciembre de 2026. La fecha se postergó desde el 19 de noviembre por la Res. Ex. 1.873, publicada en el Diario Oficial el 27 de noviembre de 2026. La página no indica fecha de apertura."
+    "nota": "Segundo y último cierre: 10 de diciembre de 2026. La fecha se postergó desde el 19 de noviembre por la Res. Ex. 1.873, publicada en el Diario Oficial el 27 de noviembre de 2026. La página no indica fecha de apertura.",
+    "solo_grupos": true,
+    "zona": null
   },
   {
     "id": "ds49-nuevos-terrenos-nacional-2026",
@@ -117,7 +135,9 @@
     "alcance": "Todas las regiones. Solo para comités (grupos de 10 a 160 familias) con entidad patrocinante; no hay postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-en-condiciones-especiales-del-ds49-para-construccion-en-nuevos-terrenos-para-todas-las-regiones-del-pais-2026/",
     "consultada": "2026-12-06",
-    "nota": "El 10 de diciembre de 2026 es el último corte de selección del año: a esa fecha el proyecto del comité ya debe estar calificado por el SERVIU. No es una fecha para que una familia se inscriba por su cuenta. La página no indica fecha de apertura."
+    "nota": "El 10 de diciembre de 2026 es el último corte de selección del año: a esa fecha el proyecto del comité ya debe estar calificado por el SERVIU. No es una fecha para que una familia se inscriba por su cuenta. La página no indica fecha de apertura.",
+    "solo_grupos": true,
+    "zona": null
   },
   {
     "id": "ds49-nuevos-terrenos-vocacion-rural-2026",
@@ -129,7 +149,9 @@
     "alcance": "Comunas con vocación rural de las regiones Metropolitana, O'Higgins y Maule. Solo para comités con entidad patrocinante; no hay postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-en-condiciones-especiales-del-ds49-para-construccion-en-nuevos-terrenos-para-comunas-con-vocacion-rural-de-las-regiones-metropolitana-de-santiago-del-libertador-bernardo-ohiggins-y/",
     "consultada": "2026-12-06",
-    "nota": "Último corte de selección: 10 de diciembre de 2026 a las 18:00. El proyecto debe estar calificado por el SERVIU a esa fecha. La página no indica fecha de apertura."
+    "nota": "Último corte de selección: 10 de diciembre de 2026 a las 18:00. El proyecto debe estar calificado por el SERVIU a esa fecha. La página no indica fecha de apertura.",
+    "solo_grupos": true,
+    "zona": "rural"
   },
   {
     "id": "ds49-suelo-publico-2026",
@@ -141,7 +163,9 @@
     "alcance": "Regiones y comunas que indica el llamado. Solo para comités con entidad patrocinante; no hay postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-en-condiciones-especiales-del-ds49-para-construccion-en-nuevos-terrenos-sobre-suelo-publico-en-las-regiones-que-indica/",
     "consultada": "2026-12-06",
-    "nota": "Último corte de selección: 10 de diciembre de 2026 a las 18:00, o antes si se agotan los recursos de la región. El proyecto debe estar calificado por el SERVIU a esa fecha. La página no indica fecha de apertura."
+    "nota": "Último corte de selección: 10 de diciembre de 2026 a las 18:00, o antes si se agotan los recursos de la región. El proyecto debe estar calificado por el SERVIU a esa fecha. La página no indica fecha de apertura.",
+    "solo_grupos": true,
+    "zona": null
   },
   {
     "id": "ds10-sitio-residente-san-juan-de-la-costa-2026",
@@ -153,7 +177,9 @@
     "alcance": "Solo familias indígenas que viven en la comuna de San Juan de la Costa, Región de Los Lagos. Postulación individual o en grupo, siempre con una Entidad de Gestión Rural (o equipo técnico con convenio con el SERVIU).",
     "url": "https://www.diariooficial.interior.gob.cl/publicaciones/2026/12/04/44616/01/2910686.pdf",
     "consultada": "2026-12-06",
-    "nota": "Llamado regional (Res. Ex. 71 de la SEREMI de Los Lagos), publicado en el Diario Oficial el 4 de diciembre de 2026. Se abre «al tercer día corrido desde su publicación»: la fecha de apertura (7 de diciembre) es un cálculo nuestro, no está escrita en la resolución. Cierra el 14 de diciembre. El proyecto ya debe estar calificado por el SERVIU. Registro Social de Hogares hasta el 70 %; este llamado exime a las familias del ahorro mínimo (lo entera el MINVU). No aparece en el listado de postulaciones de minvu.gob.cl."
+    "nota": "Llamado regional (Res. Ex. 71 de la SEREMI de Los Lagos), publicado en el Diario Oficial el 4 de diciembre de 2026. Se abre «al tercer día corrido desde su publicación»: la fecha de apertura (7 de diciembre) es un cálculo nuestro, no está escrita en la resolución. Cierra el 14 de diciembre. El proyecto ya debe estar calificado por el SERVIU. Registro Social de Hogares hasta el 70 %; este llamado exime a las familias del ahorro mínimo (lo entera el MINVU). No aparece en el listado de postulaciones de minvu.gob.cl.",
+    "solo_grupos": false,
+    "zona": "rural"
   },
   {
     "id": "ds49-dos-fases-autoconstruccion-industrializacion-2026",
@@ -165,7 +191,9 @@
     "alcance": "Todo el país (recursos sin distribuir por región). Solo para grupos con entidad patrocinante; no hay postulación individual.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-en-condiciones-especiales-del-ds49-para-proyectos-de-construccion-en-nuevos-terrenos-con-autoconstruccion-asistida-e-industrializacion-2026/",
     "consultada": "2026-12-06",
-    "nota": "Último corte de selección: 15 de diciembre de 2026. El proyecto debe estar calificado por el SERVIU a esa fecha. La página no indica fecha de apertura."
+    "nota": "Último corte de selección: 15 de diciembre de 2026. El proyecto debe estar calificado por el SERVIU a esa fecha. La página no indica fecha de apertura.",
+    "solo_grupos": true,
+    "zona": null
   },
   {
     "id": "ds49-sitio-propio-densificacion-2026",
@@ -177,7 +205,9 @@
     "alcance": "15 regiones (la tabla de recursos no incluye Antofagasta). Individual o en grupo (2 a 160 familias), siempre con una entidad patrocinante; en casos individuales también puede asesorar un profesional independiente.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-en-condiciones-especiales-del-ds49-para-construccion-en-sitio-propio-densificacion-predial-y-pequeno-condominio-incluyendo-el-procedimiento-de-autoconstruccion-asistida-2026/",
     "consultada": "2026-12-06",
-    "nota": "El 15 de diciembre de 2026 es el último corte de selección del año: a esa fecha el proyecto ya debe estar aprobado («calificado») por el SERVIU, lo que toma tiempo. Quien parte hoy de cero difícilmente alcanza este corte. Se selecciona por orden de calificación hasta agotar los recursos de cada región. Individual: Registro Social de Hogares hasta el 50 % en sitio propio y hasta el 40 % en densificación; ahorro de 10 UF. La página no indica fecha de apertura."
+    "nota": "El 15 de diciembre de 2026 es el último corte de selección del año: a esa fecha el proyecto ya debe estar aprobado («calificado») por el SERVIU, lo que toma tiempo. Quien parte hoy de cero difícilmente alcanza este corte. Se selecciona por orden de calificación hasta agotar los recursos de cada región. Individual: Registro Social de Hogares hasta el 50 % en sitio propio y hasta el 40 % en densificación; ahorro de 10 UF. La página no indica fecha de apertura.",
+    "solo_grupos": false,
+    "zona": null
   },
   {
     "id": "ds10-titulo1-asociacion-territorial-2026-mejoramiento",
@@ -189,7 +219,9 @@
     "alcance": "Todas las regiones, solo en localidades rurales o de menos de 5.000 habitantes que estén dentro de un territorio definido por la SEREMI. Solo en grupo, con una Entidad de Gestión Rural; no hay postulación individual.",
     "url": "https://www.diariooficial.interior.gob.cl/publicaciones/2026/09/08/44545/01/2865107.pdf",
     "consultada": "2026-12-06",
-    "nota": "Es el mismo llamado que el de vivienda rural nueva en asociación territorial. Último cierre: 21 de diciembre de 2026 (Res. Ex. 1.029, modificada por la Res. Ex. 1.372; texto releído hoy en el Diario Oficial). A esa fecha el expediente del grupo debe estar «Aprobado». No aparece en el listado de postulaciones de minvu.gob.cl."
+    "nota": "Es el mismo llamado que el de vivienda rural nueva en asociación territorial. Último cierre: 21 de diciembre de 2026 (Res. Ex. 1.029, modificada por la Res. Ex. 1.372; texto releído hoy en el Diario Oficial). A esa fecha el expediente del grupo debe estar «Aprobado». No aparece en el listado de postulaciones de minvu.gob.cl.",
+    "solo_grupos": true,
+    "zona": "rural"
   },
   {
     "id": "ds10-titulo1-asociacion-territorial-2026-vivienda-nueva",
@@ -201,7 +233,9 @@
     "alcance": "Todas las regiones, solo en localidades rurales o de menos de 5.000 habitantes que estén dentro de un territorio definido por la SEREMI. Solo en grupo, con una Entidad de Gestión Rural; no hay postulación individual.",
     "url": "https://www.diariooficial.interior.gob.cl/publicaciones/2026/09/08/44545/01/2865107.pdf",
     "consultada": "2026-12-06",
-    "nota": "Último cierre: 21 de diciembre de 2026 (Res. Ex. 1.029, modificada por la Res. Ex. 1.372; texto releído hoy en el Diario Oficial). A esa fecha el expediente del grupo debe estar «Aprobado». No aparece en el listado de postulaciones de minvu.gob.cl. La resolución no escribe una fecha de apertura (abrió 20 días hábiles después del 21 de julio de 2026). No se verificó si el llamado admite la tipología «sitio del residente» dentro de vivienda nueva: confirmar con el SERVIU."
+    "nota": "Último cierre: 21 de diciembre de 2026 (Res. Ex. 1.029, modificada por la Res. Ex. 1.372; texto releído hoy en el Diario Oficial). A esa fecha el expediente del grupo debe estar «Aprobado». No aparece en el listado de postulaciones de minvu.gob.cl. La resolución no escribe una fecha de apertura (abrió 20 días hábiles después del 21 de julio de 2026). No se verificó si el llamado admite la tipología «sitio del residente» dentro de vivienda nueva: confirmar con el SERVIU.",
+    "solo_grupos": true,
+    "zona": "rural"
   },
   {
     "id": "ds10-ecobarrio-rural-2026",
@@ -213,7 +247,9 @@
     "alcance": "Todas las regiones, en localidades rurales o de menos de 5.000 habitantes. Solo en grupo, con Entidad de Gestión Rural; no hay postulación individual.",
     "url": "https://www.diariooficial.interior.gob.cl/publicaciones/2026/07/17/44501/01/2838836.pdf",
     "consultada": "2026-12-06",
-    "nota": "Cierre único: 28 de diciembre de 2026 (Res. Ex. 1.028; texto releído hoy en el Diario Oficial). La Res. Ex. 1.551, publicada el 15 de octubre de 2026, lo extendió a todas las regiones. No aparece en el listado de postulaciones de minvu.gob.cl."
+    "nota": "Cierre único: 28 de diciembre de 2026 (Res. Ex. 1.028; texto releído hoy en el Diario Oficial). La Res. Ex. 1.551, publicada el 15 de octubre de 2026, lo extendió a todas las regiones. No aparece en el listado de postulaciones de minvu.gob.cl.",
+    "solo_grupos": true,
+    "zona": "rural"
   },
   {
     "id": "ds27-poligonos-2026",
@@ -225,6 +261,8 @@
     "alcance": "Solo viviendas dentro de los barrios (polígonos) que lista el llamado, en varias regiones. Individual o en grupo (10 a 70 familias), siempre a través de una entidad patrocinante.",
     "url": "https://www.minvu.gob.cl/postulacion/llamado-poligonos-2026-mejoramiento-de-viviendas-equipamiento-comunitario-y-condominios-en-territorios-priorizados/",
     "consultada": "2026-12-06",
-    "nota": "Atención: el 28 de diciembre de 2026 es el cierre de la etapa en que el SERVIU revisa y califica los proyectos, no un plazo para inscribirse. La página no publica la fecha en que termina el ingreso de postulaciones, así que no se pudo confirmar que hoy se reciban postulaciones nuevas: preguntar a la entidad patrocinante o al SERVIU. En este llamado: Registro Social de Hogares hasta el 70 % si es individual, ahorro de 1 UF y avalúo fiscal de hasta 1.375 UF."
+    "nota": "Atención: el 28 de diciembre de 2026 es el cierre de la etapa en que el SERVIU revisa y califica los proyectos, no un plazo para inscribirse. La página no publica la fecha en que termina el ingreso de postulaciones, así que no se pudo confirmar que hoy se reciban postulaciones nuevas: preguntar a la entidad patrocinante o al SERVIU. En este llamado: Registro Social de Hogares hasta el 70 % si es individual, ahorro de 1 UF y avalúo fiscal de hasta 1.375 UF.",
+    "solo_grupos": false,
+    "zona": null
   }
 ]
