@@ -203,7 +203,7 @@ def api_comunas():
     lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),
                    key=lambda c: c["comuna"])
     return {"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS),
-            "documentos": M.DOCUMENTOS, "voz": M.VOZ, "asistente": M.NOMBRE}
+            "documentos": M.DOCUMENTOS, "voz": M.VOZ, "habla": M.HABLA, "asistente": M.NOMBRE}
 
 
 @api.get("/plazos")
@@ -477,6 +477,21 @@ async def api_voz(request: Request):
         return {"texto": await run_in_threadpool(M.transcribir, str(datos.get("audio") or ""))}
     except M.ModeloNoDisponible as exc:
         return Json({"error": f"no pudimos transcribir el audio: {exc}"}, status_code=502)
+
+
+# ---------- lectura en voz alta (ElevenLabs) ----------
+@api.post("/habla")
+async def api_habla(request: Request):
+    """Lee en voz alta un mensaje del asistente y devuelve un MP3. Hasta 900 caracteres por lectura y un
+    presupuesto diario global; el audio no se guarda en disco."""
+    datos = await cuerpo_json(request)
+    if not M.HABLA:
+        return Json({"error": "la lectura en voz alta no está activa en este servidor"}, status_code=503)
+    try:
+        audio = await run_in_threadpool(M.hablar, datos.get("texto"))
+    except M.ModeloNoDisponible as exc:
+        return Json({"error": f"no pudimos leer el mensaje: {exc}"}, status_code=502)
+    return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)

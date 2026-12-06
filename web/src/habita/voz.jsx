@@ -7,7 +7,7 @@ import { getJson, postJson } from '../lib/api.js'
 
 const MAX_SEG = 60
 const AVISO = 'Tu voz se envía a un servicio externo (Mistral) solo para convertirla en texto. No se guarda. ¿Usar el micrófono?'
-let activo // se pregunta una sola vez si el servidor tiene el dictado
+let activo // se pregunta una sola vez qué tiene activo el servidor (dictado, lectura en voz alta)
 
 const comoDataUrl = blob => new Promise((ok, mal) => {
   const lector = new FileReader()
@@ -25,8 +25,8 @@ export function BotonVoz({ alTexto, alError }) {
   useEffect(() => {
     let vivo = true
     const puede = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder)
-    activo ||= getJson('/api/comunas').then(r => Boolean(r?.voz)).catch(() => false)
-    activo.then(si => { if (vivo) setDisponible(si && puede) })
+    activo ||= getJson('/api/comunas').then(r => r || {}).catch(() => ({}))
+    activo.then(r => { if (vivo) setDisponible(Boolean(r.voz) && puede) })
     return () => { vivo = false; clearTimeout(corte.current); grabadora.current?.stream.getTracks().forEach(t => t.stop()) }
   }, [])
   if (!disponible) return null
@@ -90,5 +90,57 @@ export function BotonVoz({ alTexto, alError }) {
             </svg>}
       </button>
     </>
+  )
+}
+
+// Lectura en voz alta (ElevenLabs): un botón «Escuchar» en cada mensaje del asistente.
+// Solo suena si la persona lo pide; nunca se reproduce solo. Un mensaje a la vez.
+let sonando = null // { audio, soltar } del mensaje que se está oyendo
+
+export function Escuchar({ texto }) {
+  const [disponible, setDisponible] = useState(false)
+  const [estado, setEstado] = useState('listo') // listo | cargando | sonando | error
+  const url = useRef(null), vivo = useRef(true)
+
+  useEffect(() => {
+    vivo.current = true
+    activo ||= getJson('/api/comunas').then(r => r || {}).catch(() => ({}))
+    activo.then(r => { if (vivo.current) setDisponible(Boolean(r.habla)) })
+    return () => { vivo.current = false; if (url.current) URL.revokeObjectURL(url.current) }
+  }, [])
+  if (!disponible || !texto) return null
+
+  const parar = () => { sonando?.audio.pause(); sonando?.soltar(); sonando = null }
+  const pulsar = async () => {
+    if (estado === 'sonando') return parar()
+    if (estado === 'cargando') return
+    parar()
+    try {
+      if (!url.current) {
+        setEstado('cargando')
+        const r = await fetch('/api/habla', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) })
+        if (!r.ok) throw new Error('sin audio')
+        url.current = URL.createObjectURL(await r.blob())
+      }
+      const audio = new Audio(url.current)
+      const soltar = () => { if (vivo.current) setEstado('listo') }
+      audio.onended = () => { sonando = null; soltar() }
+      sonando = { audio, soltar }
+      await audio.play()
+      if (vivo.current) setEstado('sonando')
+    } catch {
+      sonando = null
+      if (vivo.current) setEstado('error')
+    }
+  }
+  const etiqueta = { listo: 'Escuchar', cargando: 'Preparando el audio…', sonando: 'Detener', error: 'No se pudo leer en voz alta' }[estado]
+  return (
+    <button type="button" className={`escuchar ${estado}`} onClick={pulsar} disabled={estado === 'cargando'} aria-pressed={estado === 'sonando'}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {estado === 'sonando' ? <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />
+          : <><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a4 4 0 0 1 0 6" /></>}
+      </svg>
+      {etiqueta}
+    </button>
   )
 }

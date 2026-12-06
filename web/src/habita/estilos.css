@@ -341,3 +341,7 @@ footer > span{max-width:calc(100% - 96px)}
 .voz-aviso{position:absolute;left:0;right:0;bottom:calc(100% + 8px);background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.14);display:flex;flex-wrap:wrap;gap:8px;z-index:5;font-size:14px}
 .voz-aviso p{margin:0;flex-basis:100%;line-height:1.4}.voz-aviso .btn{font-size:14px;padding:8px 14px}
 @media(prefers-reduced-motion:reduce){.voz.grabando{animation:none}}
+/* lectura en voz alta (voz.jsx) */
+.escuchar{display:flex;align-items:center;gap:6px;margin-top:8px;border:0;background:transparent;color:var(--azul);font:inherit;font-size:13px;font-weight:500;cursor:pointer;padding:2px 0}
+.escuchar svg{width:16px;height:16px;flex:none}.escuchar:disabled{opacity:.6;cursor:progress}.escuchar.error{color:var(--suave);cursor:default}
+.escuchar:focus-visible{outline:3px solid var(--foco);outline-offset:2px;border-radius:4px}

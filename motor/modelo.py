@@ -5,6 +5,8 @@ Proveedor según la llave que exista (en el entorno o en el .env de la raíz; nu
   LLM_API_KEY / INKLING_API_KEY / VELUM_API_KEY -> cualquier API compatible con OpenAI (por defecto, Inkling)
 
 Variables opcionales: LLM_BASE_URL, LLM_MODEL, OCR_MODEL, VOZ_MODEL, ASISTENTE_NOMBRE.
+  ELEVENLABS_API_KEY                -> ElevenLabs: el asistente lee sus respuestas en voz alta (/api/habla)
+                                       opcionales ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, HABLA_PRESUPUESTO
 Con DEMO_NO_ENV=1 se ignora el .env (lo usan las pruebas para correr sin modelo).
 
 El modelo nunca decide elegibilidad: redacta sobre fragmentos oficiales (su salida pasa por answer.verify)
@@ -13,6 +15,7 @@ y transcribe documentos (cada dato leído se comprueba contra el texto transcrit
 import json
 import os
 import re
+import threading
 import urllib.error
 import urllib.request
 import uuid
@@ -242,3 +245,56 @@ def transcribir(data_uri):
     except (urllib.error.URLError, TimeoutError) as exc:
         raise ModeloNoDisponible(f"sin conexión con el proveedor ({type(exc).__name__})") from None
     return re.sub(r"\s+", " ", RUT_RE.sub("[RUT omitido]", str(texto))).strip()[:500]
+
+
+# ---------- habla: leer en voz alta las respuestas del asistente (ElevenLabs) ----------
+LLAVE_HABLA = conf("ELEVENLABS_API_KEY")
+HABLA = bool(LLAVE_HABLA)
+HABLA_URL = conf("ELEVENLABS_BASE_URL", "https://api.elevenlabs.io/v1")
+HABLA_VOZ = conf("ELEVENLABS_VOICE_ID", "EXAVITQu4vr4xnSDxMaL")       # «Sarah», voz de fábrica con español verificado
+HABLA_MODEL = conf("ELEVENLABS_MODEL", "eleven_multilingual_v2")
+MAX_HABLA = 900                                                       # caracteres por lectura: lo que mide una respuesta
+HABLA_PRESUPUESTO = int(conf("HABLA_PRESUPUESTO", "60000") or 0)      # caracteres por día para todo el servidor
+_habla = {"dia": "", "usados": 0, "cache": {}}
+_habla_candado = threading.Lock()
+# Siglas que una voz lee mal si se dejan tal cual.
+LECTURA = [(r"\bUF\b", "U F"), (r"\bDS\s*(\d+)", r"decreto supremo \1"), (r"\bRSH\b", "Registro Social de Hogares"),
+           (r"\bSERVIU\b", "Serviú"), (r"\bMINVU\b", "Minvu"), (r"\bOIRS\b", "oficina de informaciones"), (r"[«»*_#]", "")]
+
+
+def hablar(texto):
+    """Devuelve un MP3 con el texto leído en voz alta. El audio se pide a ElevenLabs y no se guarda en disco.
+
+    Para que nadie use el servidor como sintetizador gratis: tope de caracteres por lectura, presupuesto
+    diario global y caché en memoria (la misma respuesta leída dos veces se cobra una)."""
+    if not HABLA:
+        raise ModeloNoDisponible("la lectura en voz alta necesita ELEVENLABS_API_KEY")
+    texto = re.sub(r"\s+", " ", RUT_RE.sub("", str(texto or ""))).strip()[:MAX_HABLA]
+    if len(texto) < 2:
+        raise ValueError("no hay texto para leer")
+    for patron, cambio in LECTURA:
+        texto = re.sub(patron, cambio, texto)
+    hoy = date.today().isoformat()
+    with _habla_candado:
+        if _habla["dia"] != hoy:
+            _habla.update(dia=hoy, usados=0)
+        if texto in _habla["cache"]:
+            return _habla["cache"][texto]
+        if _habla["usados"] + len(texto) > HABLA_PRESUPUESTO:
+            raise ModeloNoDisponible("se agotó la lectura en voz alta por hoy")
+        _habla["usados"] += len(texto)
+    req = urllib.request.Request(f"{HABLA_URL}/text-to-speech/{HABLA_VOZ}?output_format=mp3_44100_64", method="POST",
+                                 data=json.dumps({"text": texto, "model_id": HABLA_MODEL}).encode(),
+                                 headers={"xi-api-key": LLAVE_HABLA, "Content-Type": "application/json", "Accept": "audio/mpeg"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            audio = resp.read()
+    except urllib.error.HTTPError as exc:
+        raise ModeloNoDisponible(f"el proveedor de voz respondió {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise ModeloNoDisponible(f"sin conexión con el proveedor de voz ({type(exc).__name__})") from None
+    with _habla_candado:
+        if len(_habla["cache"]) >= 200:
+            _habla["cache"].pop(next(iter(_habla["cache"])))
+        _habla["cache"][texto] = audio
+    return audio

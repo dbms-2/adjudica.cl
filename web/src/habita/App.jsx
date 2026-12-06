@@ -6,7 +6,7 @@ import {
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
-import { BotonVoz } from './voz.jsx'
+import { BotonVoz, Escuchar } from './voz.jsx'
 
 export default function App() {
   /* ---------- navegación y comuna ---------- */
@@ -404,6 +404,7 @@ export default function App() {
                 <div className={'msj ' + m.quien + (m.recomienda ? ' recomienda' : '')}>
                   {m.recomienda && <b className="etq">Recomendación de Adi</b>}
                   {m.texto}
+                  {m.quien === 'el' && <Escuchar texto={m.texto} />}
                   {m.oficial && (
                     <cite>Explicación en simple de la Oficina de Vivienda. <a href="#" onClick={e => { e.preventDefault(); oficial(m.oficial) }}>Ver el texto oficial</a></cite>
                   )}
