@@ -1,7 +1,7 @@
 # 04 · Qué dicen los estudios y los organismos de control sobre por qué cuesta obtener y usar un subsidio
 
 Fecha: 2026-12-06. Frente: centros de estudios, organismos de control, academia e internacionales.
-PDF leídos: `/Users/bchavez/Hack-infra-futuro/datos/vivienda/estudios/` (70 PDF, con `FUENTES.md`).
+PDF leídos: `(repositorio de investigación del equipo)/datos/vivienda/estudios/` (70 PDF, con `FUENTES.md`).
 
 ## Lo esencial
 

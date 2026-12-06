@@ -4,7 +4,7 @@ Escrito para: el equipo de 4. Fecha: 6 de diciembre de 2026. Rama `mejora/produc
 Es un análisis, no un texto de venta. Todo lo marcado **[supuesto]** no tiene respaldo en un archivo del repositorio.
 «Medido hoy» significa que lo ejecuté el 6-dic-2026 contra este código con un archivo de casos temporal y sin llaves de modelo.
 
-Abreviaturas de las fuentes del equipo (en `/Users/bchavez/Hack-infra-futuro/docs/`):
+Abreviaturas de las fuentes del equipo (en `(repositorio de investigación del equipo)/docs/`):
 `inv-02` … `inv-07` = `investigacion/vivienda/0X-*.md`; `AyR` = `analisis-y-requerimientos.md`; `caminos` = `docs/caminos-requisitos.md` de este repositorio.
 
 ---

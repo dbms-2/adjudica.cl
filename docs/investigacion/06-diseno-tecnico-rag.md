@@ -247,7 +247,7 @@ Para que no falle: corpus congelado, BM25 en memoria, respuestas de la demo en c
 
 ```
 uv venv -p 3.12 .venv && uv pip install rank_bm25 fastembed numpy   # más anthropic u openai
-python build_corpus.py /Users/bchavez/Hack-infra-futuro/datos/vivienda/rag chunks.jsonl
+python build_corpus.py (repositorio de investigación del equipo)/datos/vivienda/rag chunks.jsonl
 python eval_retrieval.py            # solo BM25
 python eval_retrieval.py --dense    # con embeddings
 python rules.py
