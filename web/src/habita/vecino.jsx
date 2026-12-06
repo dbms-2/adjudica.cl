@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, llamadosDe, NOMBRE_RUTA, ORDEN, paraVecino, preguntasPara, TERM, valTxt } from './datos.js'
 import { LeerDocumento } from './documento.jsx'
 import { ConversorUF } from './uf.jsx'
+import { BotonGuia } from './guia.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
 
 // El «?» junto a cada palabra técnica abre el asistente con la pregunta del glosario.
@@ -348,6 +349,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
             <button type="button" id="cambiar" onClick={alCambiar}>Cambiar una respuesta</button>
           </div>
         </section>
+        <BotonGuia r={r} hogar={hogar} comuna={comuna} enviado={enviado} />
         <div className="ahora-que" id="ahora-que">
           <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(hayLlamado ? [PASO_LLAMADO, ...pasos.filter(x => !/postulación está abierta/.test(x))] : pasos).map(x => <li key={x}>{x}</li>)}</ol></div>
           <div>
