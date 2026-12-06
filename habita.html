@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HABITA+ · Prototipo de interfaces</title>
+<style>
+/* Dirección: sobrio y amplio. Una sola tinta, un solo azul institucional, mucho aire, tipografía grande.
+   Cada pantalla responde una pregunta y toda palabra técnica tiene un «?» que abre al asistente. */
+:root{--fondo:#f5f5f7;--hoja:#fff;--tinta:#1d1d1f;--suave:#6e6e73;--linea:#d2d2d7;--azul:#0a58ad;--azul-claro:#e8f0fa;
+ --verde:#1a7f4b;--verde-claro:#e4f4ea;--ambar:#9a5b00;--ambar-claro:#fdf1d8;--rojo:#b3261e;--rojo-claro:#fbe6e4;
+ --r:18px;--fuente:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fondo);color:var(--tinta);font-family:var(--fuente);font-size:17px;line-height:1.47;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+:is(a,button,select,input,[tabindex]):focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+/* barra */
+.franja{background:var(--tinta);color:#f5f5f7;font-size:12.5px;padding:6px 22px;display:flex;gap:18px;justify-content:space-between;flex-wrap:wrap}
+.franja b{font-weight:600}
+.acc{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap}
+.acc button{border:1px solid #6e6e73;background:transparent;color:#f5f5f7;border-radius:6px;padding:1px 8px;font-size:12.5px;cursor:pointer}
+.acc button[aria-pressed="true"]{background:#f5f5f7;color:#1d1d1f}
+body.contraste{--suave:#3a3a3c;--linea:#1d1d1f;--azul:#003f8a;--fondo:#fff}
+body.contraste .tarjeta,body.contraste .ruta,body.contraste .paso,body.contraste .tabla{border:1.5px solid #1d1d1f}
+header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--linea)}
+.barra{max-width:1180px;margin:auto;padding:10px 22px;display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;letter-spacing:-.02em}
+.escudo{width:30px;height:34px;border-radius:5px 5px 14px 14px;background:var(--azul);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700}
+.marca small{display:block;font-weight:400;font-size:12px;color:var(--suave);letter-spacing:0}
+.rol{margin-left:auto;display:flex;background:#e8e8ed;border-radius:999px;padding:3px}
+.rol button{border:0;background:transparent;padding:7px 16px;border-radius:999px;font-size:14px;cursor:pointer}
+.rol button[aria-pressed="true"]{background:#fff;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+select{border:1px solid var(--linea);border-radius:10px;padding:7px 10px;background:#fff;font-size:14px}
+nav{max-width:1180px;margin:auto;padding:0 22px;display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:transparent;padding:10px 14px;font-size:14.5px;color:var(--suave);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button[aria-current="page"]{color:var(--tinta);font-weight:600;border-bottom-color:var(--tinta)}
+main{max-width:1180px;margin:auto;padding:0 22px 140px}
+/* tipografía */
+.hero{text-align:center;padding:84px 0 56px}
+.ojo{font-size:14px;font-weight:600;color:var(--azul);letter-spacing:.02em;margin:0 0 10px}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.03em;font-weight:700;margin:0 auto;max-width:17ch}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;letter-spacing:-.025em;font-weight:700;margin:0 0 8px}
+h3{font-size:21px;line-height:1.2;letter-spacing:-.015em;font-weight:600;margin:0 0 6px}
+.bajada{font-size:clamp(19px,2.2vw,24px);line-height:1.35;color:var(--suave);max-width:34em;margin:18px auto 0}
+.seccion{padding:44px 0 10px}
+.seccion>.sub{color:var(--suave);font-size:19px;max-width:40em;margin:0 0 26px}
+.nota{font-size:13.5px;color:var(--suave)}
+/* piezas */
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--azul);color:#fff;padding:13px 26px;font-size:17px;font-weight:500;cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.1)} .btn.sec{background:transparent;color:var(--azul);padding:13px 14px}
+.btn.gris{background:#e8e8ed;color:var(--tinta)}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.tarjeta{background:var(--hoja);border-radius:var(--r);padding:26px 26px 24px}
+.tarjeta .n{font-size:13px;font-weight:600;color:var(--azul);margin-bottom:8px}
+.tarjeta p{margin:0;color:var(--suave);font-size:16px}
+.dato b{display:block;font-size:44px;line-height:1;letter-spacing:-.03em;font-weight:700;font-variant-numeric:tabular-nums}
+.dato span{display:block;margin-top:8px;font-size:15px;color:var(--suave)}
+.dato em{display:block;font-style:normal;font-size:13px;margin-top:8px}
+.sello{display:inline-block;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 11px;background:#e8e8ed;color:var(--suave)}
+.sello.ok{background:var(--verde-claro);color:var(--verde)} .sello.ojo2{background:var(--ambar-claro);color:var(--ambar)} .sello.no{background:var(--rojo-claro);color:var(--rojo)} .sello.az{background:var(--azul-claro);color:var(--azul)}
+.q{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;border:1.5px solid var(--azul);color:var(--azul);background:transparent;font-size:12px;font-weight:700;cursor:pointer;padding:0;margin-left:5px;vertical-align:middle;line-height:1}
+.q:hover{background:var(--azul);color:#fff}
+.aviso{background:var(--ambar-claro);color:#5c3600;border-radius:14px;padding:12px 18px;font-size:14.5px}
+.gratis{background:var(--verde-claro);color:#0f4f2e;border-radius:14px;padding:14px 18px;font-size:15.5px}
+/* diagnóstico */
+.paso{max-width:640px;margin:36px auto 0;background:var(--hoja);border-radius:24px;padding:38px 38px 30px}
+.progreso{height:4px;background:#e8e8ed;border-radius:4px;overflow:hidden;margin-bottom:26px}
+.progreso i{display:block;height:100%;background:var(--azul);transition:width .3s}
+.paso label{display:block;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-bottom:8px}
+.paso .ayuda{color:var(--suave);font-size:16px;margin:0 0 20px}
+.paso input[type=number]{width:100%;font-size:30px;font-weight:600;border:1.5px solid var(--linea);border-radius:14px;padding:14px 18px}
+.opciones{display:grid;gap:10px}
+.opciones button{text-align:left;border:1.5px solid var(--linea);background:#fff;border-radius:14px;padding:14px 18px;cursor:pointer;font-size:17px}
+.opciones button:hover{border-color:var(--azul)} .opciones button[aria-pressed="true"]{border-color:var(--azul);background:var(--azul-claro);font-weight:600}
+.pie-paso{display:flex;justify-content:space-between;align-items:center;margin-top:26px}
+.ruta{background:var(--hoja);border-radius:var(--r);padding:24px 26px;display:grid;gap:8px}
+.ruta ul{margin:4px 0 0;padding-left:20px;color:var(--suave);font-size:15.5px}
+.ruta a{color:var(--azul);font-size:14px}
+/* seguimiento */
+.linea{list-style:none;margin:20px 0 0;padding:0}
+.linea li{position:relative;padding:0 0 26px 38px}
+.linea li::before{content:"";position:absolute;left:9px;top:22px;bottom:0;width:2px;background:var(--linea)}
+.linea li:last-child::before{display:none}
+.linea i{position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;border:2px solid var(--linea);background:#fff}
+.linea li.hecho i{background:var(--verde);border-color:var(--verde)} .linea li.ahora i{border-color:var(--azul);box-shadow:0 0 0 5px var(--azul-claro)}
+.linea b{display:block} .linea span{color:var(--suave);font-size:15px}
+/* tablas y tablero */
+.tabla{background:var(--hoja);border-radius:var(--r);overflow:auto;max-height:520px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{position:sticky;top:0;background:var(--hoja);text-align:left;font-size:12.5px;font-weight:600;color:var(--suave);padding:14px 16px;border-bottom:1px solid var(--linea);white-space:nowrap}
+td{padding:13px 16px;border-bottom:1px solid #ececf0;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.filtros button{border:0;border-radius:999px;background:var(--hoja);padding:9px 16px;font-size:14.5px;cursor:pointer}
+.filtros button[aria-pressed="true"]{background:var(--tinta);color:#fff}
+.filtros b{font-variant-numeric:tabular-nums;margin-left:6px;opacity:.7}
+.tablero{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.col{background:#ebebf0;border-radius:var(--r);padding:12px}
+.col h3{font-size:14px;margin:4px 6px 10px;display:flex;justify-content:space-between}
+.ficha{background:#fff;border-radius:12px;padding:12px 14px;margin-bottom:8px;font-size:14px}
+.ficha b{display:block;font-size:15px;line-height:1.25} .ficha span{color:var(--suave)}
+/* simulador */
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.sim .tarjeta label{display:flex;justify-content:space-between;font-size:15px;margin-top:16px}
+.sim input[type=range]{width:100%;accent-color:var(--azul)}
+.sim input[type=number]{width:110px;border:1px solid var(--linea);border-radius:8px;padding:4px 8px;font-size:15px;text-align:right}
+.comparar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.comparar div{border-radius:14px;padding:18px;background:var(--fondo)} .comparar div.mejor{background:var(--azul-claro)}
+.comparar b{font-size:46px;letter-spacing:-.03em;line-height:1;display:block;font-variant-numeric:tabular-nums}
+.barra-h{height:10px;border-radius:10px;background:#e8e8ed;overflow:hidden;margin-top:6px} .barra-h i{display:block;height:100%;background:var(--azul)}
+/* asistente */
+#abrir{position:fixed;right:22px;bottom:22px;z-index:60;box-shadow:0 8px 28px rgba(0,0,0,.2)}
+#asistente{position:fixed;right:22px;bottom:22px;z-index:70;width:min(420px,calc(100vw - 24px));height:min(640px,calc(100vh - 44px));background:#fff;border-radius:24px;box-shadow:0 18px 60px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+#asistente header{position:static;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#fff}
+#asistente header b{font-size:16px} #cerrar{border:0;background:#e8e8ed;border-radius:50%;width:30px;height:30px;cursor:pointer}
+#hilo{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;background:var(--fondo)}
+.msj{max-width:88%;padding:11px 15px;border-radius:18px;font-size:15.5px;line-height:1.4}
+.msj.yo{align-self:flex-end;background:var(--azul);color:#fff;border-bottom-right-radius:5px}
+.msj.el{align-self:flex-start;background:#fff;border-bottom-left-radius:5px}
+.msj.el cite{display:block;font-style:normal;font-size:13px;color:var(--suave);border-left:3px solid var(--linea);padding-left:9px;margin-top:8px}
+.msj.el a{color:var(--azul);font-size:13px}
+.sugeridas{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0}
+.sugeridas button{border:1px solid var(--linea);background:#fff;border-radius:999px;padding:6px 12px;font-size:13.5px;cursor:pointer}
+#asistente form{display:flex;gap:8px;padding:12px 14px 14px}
+#asistente input{flex:1;border:1.5px solid var(--linea);border-radius:999px;padding:11px 16px;font-size:15.5px}
+footer{max-width:1180px;margin:auto;padding:0 22px 110px;color:var(--suave);font-size:13px;display:grid;gap:6px}
+footer div{border-top:1px solid var(--linea);padding-top:16px;display:flex;gap:8px 22px;flex-wrap:wrap}
+@media(max-width:820px){.sim{grid-template-columns:1fr}.hero{padding:52px 0 36px}.paso{padding:26px 22px}.tablero{grid-template-columns:repeat(5,240px)}.rol{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="franja"><span><b>Prototipo de interfaces.</b> Las cifras de la comuna son reales; los casos y hogares son de ejemplo.</span><span class="acc"><span>Transparencia activa</span><span>Solicitud de información</span><span>Ley de Lobby</span><button type="button" id="a-menos" aria-label="Reducir el tamaño del texto">A−</button><button type="button" id="a-mas" aria-label="Aumentar el tamaño del texto">A+</button><button type="button" id="a-con" aria-pressed="false">Alto contraste</button></span></div>
+<header>
+  <div class="barra">
+    <div class="marca"><span class="escudo" aria-hidden="true">H</span><span>HABITA+<small id="muni">Municipalidad</small></span></div>
+    <div class="rol" role="group" aria-label="Quién usa el sistema"><button type="button" data-rol="vecino">Soy vecino</button><button type="button" data-rol="muni">Soy funcionario</button></div>
+    <label class="nota" for="cut">Comuna</label><select id="cut"></select>
+  </div>
+  <nav id="nav" aria-label="Secciones"></nav>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- ================= VECINO ================= -->
+<section id="v-inicio" hidden>
+  <div class="hero">
+    <p class="ojo">Oficina de Vivienda</p>
+    <h1>Tu camino a la vivienda, explicado en simple.</h1>
+    <p class="bajada">Responde siete preguntas y te decimos a qué subsidio puedes postular, qué te falta y cuál es el siguiente paso. Sin letra chica.</p>
+    <p style="margin-top:30px"><button class="btn" data-ir="v-diag">Empezar mi diagnóstico</button><button class="btn sec" data-ir="v-seg">Ya tengo un código de seguimiento ›</button></p>
+  </div>
+  <div class="rejilla">
+    <div class="tarjeta"><div class="n">1 · Cuéntanos de tu hogar</div><h3>Siete preguntas</h3><p>Edad, familia, ahorro y tu tramo del registro social. No pedimos RUT ni claves.</p></div>
+    <div class="tarjeta"><div class="n">2 · Recibe tu ruta</div><h3>Qué puedes postular y qué te falta</h3><p>Con las reglas oficiales de cada programa y el enlace a la fuente.</p></div>
+    <div class="tarjeta"><div class="n">3 · Sigue tu trámite</div><h3>Un código, sin intermediarios</h3><p>Mira en qué etapa va tu caso y quién lo tiene en este momento.</p></div>
+  </div>
+  <p class="gratis" style="margin-top:16px"><b>Este trámite es gratuito.</b> Nadie puede cobrarte por inscribirte, por postular ni por «asegurar un cupo». Si alguien te pide dinero, avisa a la Oficina de Vivienda. <button class="q" data-t="cobros" aria-label="Explícame por qué es gratuito">?</button></p>
+</section>
+
+<section id="v-diag" hidden>
+  <div class="paso" id="paso"></div>
+  <div id="resultado" hidden>
+    <div class="seccion"><p class="ojo">Tu resultado</p><h2 id="res-titulo"></h2><p class="sub" id="res-sub"></p>
+      <div class="rejilla" id="rutas" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
+      <p class="aviso" style="margin-top:16px" id="res-aviso"></p>
+      <p style="margin-top:20px"><button class="btn" id="enviar">Enviar mi caso a la Oficina de Vivienda</button><button class="btn sec" id="otra">Responder de nuevo</button></p>
+      <p class="nota" id="enviado" hidden></p></div>
+  </div>
+</section>
+
+<section id="v-seg" hidden>
+  <div class="seccion"><p class="ojo">Seguimiento</p><h2>¿En qué va mi trámite?</h2><p class="sub">Escribe el código que te entregó la Oficina de Vivienda. El código no contiene tu RUT ni tu nombre.</p>
+    <p><select id="codigo" aria-label="Código de seguimiento"></select></p>
+    <div class="rejilla" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)" id="seg-cuerpo"></div></div>
+</section>
+
+<!-- ================= MUNICIPIO ================= -->
+<section id="m-resumen" hidden>
+  <div class="seccion"><p class="ojo">Centro de comando habitacional</p><h2 id="m-titulo"></h2><p class="sub" id="m-sub"></p>
+    <div class="rejilla" id="m-cifras"></div></div>
+  <div class="seccion"><h2>Qué mirar primero</h2><p class="sub">Conclusiones que salen de reglas fijas sobre datos públicos. Cada una dice de dónde viene.</p><div class="rejilla" id="m-hallazgos" style="grid-template-columns:repeat(auto-fit,minmax(330px,1fr))"></div></div>
+</section>
+
+<section id="m-casos" hidden>
+  <div class="seccion"><p class="ojo">Bandeja de casos</p><h2>A quién contactar hoy</h2><p class="sub">Cada hogar llega clasificado: qué programa le corresponde, qué le falta y qué hacer. El sistema ordena; la decisión es del equipo.</p>
+    <div class="filtros" id="c-filtros"></div><p class="nota" id="c-texto" style="margin:0 0 12px"></p>
+    <div class="tabla"><table><thead><tr><th>Caso</th><th>Sector</th><th>Situación del hogar</th><th>Programa</th><th>Qué le falta o qué pasa</th><th>Siguiente paso</th></tr></thead><tbody id="c-filas"></tbody></table></div>
+    <p class="aviso" style="margin-top:14px"><b>Hogares de ejemplo.</b> Ninguno corresponde a una familia real; la distribución por sector sí sigue los datos del Censo 2024.</p></div>
+</section>
+
+<section id="m-sim" hidden>
+  <div class="seccion"><p class="ojo">Simulador</p><h2>El mismo presupuesto, ¿cuántas familias?</h2><p class="sub">Compara mandar todo a construcción en terreno nuevo con repartirlo entre instrumentos según la necesidad real de la comuna.</p>
+    <div class="sim"><div class="tarjeta" id="sim-controles"></div><div class="tarjeta" id="sim-resultado"></div></div>
+    <p class="aviso" style="margin-top:14px"><b>Los costos por solución son editables y aún no están verificados.</b> Los valores iniciales vienen del documento del equipo; hay que contrastarlos con la Circular N° 5 antes de presentar. El subsidio de arriendo es una solución temporal: no equivale a una vivienda definitiva.</p></div>
+</section>
+
+<section id="m-proy" hidden>
+  <div class="seccion"><p class="ojo">Proyectos</p><h2>Dónde está detenido cada proyecto</h2><p class="sub" id="p-sub"></p>
+    <div class="tablero" id="tablero"></div>
+    <p class="nota" style="margin-top:12px">Estado de obra según el geoportal del MINVU. Las etapas previas (terreno, factibilidad sanitaria, calificación, permiso) no son públicas: para mostrarlas hace falta que el municipio las registre.</p></div>
+</section>
+</main>
+
+<footer><div><span>Oficina de Vivienda · lunes a viernes, 8:30 a 14:00</span><span>OIRS</span><span>Transparencia activa</span><span>Accesibilidad</span></div><span>HABITA+ es un prototipo de hackathon. No reemplaza la postulación oficial ni la evaluación del SERVIU. Reglas de los programas leídas en ChileAtiende entre el 9 de octubre y el 3 de diciembre de 2026.</span></footer>
+
+<button class="btn" id="abrir" type="button">¿No entendiste algo? Pregunta</button>
+<aside id="asistente" hidden aria-label="Asistente">
+  <header><b>Asistente de la Oficina de Vivienda</b><button id="cerrar" type="button" aria-label="Cerrar">✕</button></header>
+  <div id="hilo" aria-live="polite"></div>
+  <div class="sugeridas" id="sugeridas"></div>
+  <form id="f"><input id="pregunta" placeholder="Escribe tu duda con tus palabras" autocomplete="off" aria-label="Tu pregunta"><button class="btn" style="padding:10px 18px">Enviar</button></form>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => n == null ? "s/d" : Number(n).toLocaleString("es-CL");
+const dec = v => v == null ? "s/d" : Number(v).toLocaleString("es-CL", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api = (ruta, cuerpo) => fetch(ruta, cuerpo ? {method: "POST", body: JSON.stringify(cuerpo)} : undefined).then(r => r.json());
+const HILO = "habita-" + Math.random().toString(36).slice(2, 8);
+const NAV = {vecino: [["v-inicio", "Inicio"], ["v-diag", "Mi diagnóstico"], ["v-seg", "Seguimiento"]],
+             muni: [["m-resumen", "Mi comuna"], ["m-casos", "Bandeja de casos"], ["m-sim", "Simulador"], ["m-proy", "Proyectos"]]};
+let rol = "vecino", vista = "v-inicio", comuna = null, catastro = null, lista = null;
+
+/* ---------- glosario: explicaciones en simple, escritas por el equipo (revisar antes de publicar) ---------- */
+const GLOSARIO = {
+  rsh: ["¿Qué es el tramo del Registro Social de Hogares?", "Es un porcentaje (40 %, 50 %… hasta 100 %) que indica cuán vulnerable es tu hogar comparado con el resto del país. Mientras más bajo, más apoyo del Estado te corresponde. Lo ves gratis en registrosocial.gob.cl o en tu municipalidad."],
+  uf: ["¿Qué es una UF?", "La Unidad de Fomento es una medida en pesos que sube un poco cada día con la inflación. Los subsidios y el ahorro se expresan en UF para que no pierdan valor. Tu banco te muestra cuántas UF tienes en tu libreta de ahorro para la vivienda."],
+  ahorro: ["¿Por qué me piden ahorro?", "Casi todos los subsidios exigen un ahorro mínimo en una cuenta de ahorro para la vivienda a tu nombre. Es tu aporte. Algunos programas además piden que la cuenta tenga al menos 12 meses."],
+  cuenta: ["¿Qué es la antigüedad de la cuenta?", "Son los meses que han pasado desde que abriste tu cuenta de ahorro para la vivienda. Algunos programas exigen 12 meses o más, aunque ya tengas el dinero."],
+  serviu: ["¿Qué es el SERVIU?", "El Servicio de Vivienda y Urbanización es el organismo regional del Ministerio de Vivienda que revisa las postulaciones, entrega los subsidios y los paga. La municipalidad te orienta; quien selecciona es el SERVIU."],
+  ep: ["¿Qué es una entidad patrocinante?", "Es la organización autorizada que acompaña a un comité o a una familia: arma el proyecto, lo presenta al SERVIU y supervisa la obra. Puede ser la propia municipalidad. No puede cobrarle a las familias."],
+  cobros: ["¿Por qué es gratuito?", "Postular a un subsidio no tiene costo y la entidad patrocinante no puede cobrarle a las familias: su pago viene del Estado. Si alguien pide dinero por inscribirte o «asegurar un cupo», es una señal de estafa."],
+  cumple: ["¿Qué significa «cumples los requisitos básicos»?", "Que con lo que nos contaste puedes postular. No significa que ganaste: después el SERVIU ordena a los postulantes por puntaje y hay menos cupos que familias."],
+  ds49: ["¿Qué es el DS 49?", "Es el subsidio para familias de mayor vulnerabilidad (hasta el tramo 40 %). Casi no usa crédito hipotecario: el Estado financia la mayor parte de la vivienda. Normalmente se postula en grupo, a través de un comité."],
+  ds1: ["¿Qué es el DS 1?", "Es el subsidio para sectores medios. El Estado pone una parte, tú pones tu ahorro y el resto se cubre con un crédito hipotecario. Tiene tres tramos según el valor de la vivienda."],
+  ds52: ["¿Qué es el subsidio de arriendo?", "El DS 52 te ayuda a pagar una parte del arriendo cada mes por un tiempo. No es una vivienda propia, pero se puede usar rápido y es compatible con seguir ahorrando."],
+  ds27: ["¿Qué es el DS 27?", "Es el programa para mejorar o ampliar una vivienda que ya existe: por ejemplo, agregar un dormitorio cuando la familia vive hacinada."],
+  allegado: ["¿Qué es un hogar allegado?", "Una familia que vive en la casa de otra porque no tiene vivienda propia: por ejemplo, en una pieza o al fondo del sitio de sus padres."],
+  demanda: ["¿Qué es «hogares con perfil»?", "Es una estimación de cuántos hogares de la comuna tienen una necesidad y un tramo que calzan con un programa. Sirve para decidir dónde difundir; no es una lista de familias que califican."],
+  vence: ["¿Un subsidio ganado se vence?", "Sí. El certificado tiene un plazo de vigencia (21 meses en los programas principales). Si no se usa a tiempo se puede perder, aunque en algunos casos se puede pedir un nuevo plazo."],
+};
+
+/* ---------- navegación ---------- */
+function pintarNav() {
+  $("nav").innerHTML = NAV[rol].map(([id, t]) => `<button type="button" data-ir="${id}" ${id === vista ? 'aria-current="page"' : ""}>${t}</button>`).join("");
+  document.querySelectorAll(".rol button").forEach(b => b.setAttribute("aria-pressed", b.dataset.rol === rol));
+}
+function ir(id) {
+  vista = id; rol = id[0] === "v" ? "vecino" : "muni";
+  document.querySelectorAll("main>section").forEach(s => s.hidden = s.id !== id);
+  pintarNav(); history.replaceState(null, "", "#" + id); scrollTo(0, 0);
+  ({"v-diag": iniciarDiag, "v-seg": pintarSeg, "m-resumen": pintarResumen, "m-casos": pintarCasos, "m-sim": pintarSim, "m-proy": pintarProy}[id] || (() => {}))();
+  sugerir();
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-ir]"); if (a) return ir(a.dataset.ir);
+  const r = e.target.closest("[data-rol]"); if (r) return ir(r.dataset.rol === "vecino" ? "v-inicio" : "m-resumen");
+  const q = e.target.closest("[data-t]"); if (q) { abrir(); preguntar(GLOSARIO[q.dataset.t][0]); }
+});
+const ayuda = t => `<button class="q" type="button" data-t="${t}" aria-label="${esc(GLOSARIO[t][0])}">?</button>`;
+
+/* ---------- vecino: diagnóstico ---------- */
+const PREGUNTAS = [
+  {k: "age", t: "¿Qué edad tienes?", a: "La persona que postula debe ser mayor de 18 años.", tipo: "num", u: "años"},
+  {k: "family_size", t: "¿Cuántas personas viven contigo, contándote?", a: "Tu grupo familiar: quienes postularían contigo.", op: [[1, "Solo yo"], [2, "2 personas"], [3, "3 personas"], [4, "4 personas"], [5, "5 o más"]]},
+  {k: "rsh_percent", t: "¿En qué tramo del Registro Social de Hogares está tu hogar?", a: "Si no lo sabes, pulsa el signo de pregunta y te explicamos dónde verlo.", g: "rsh", op: [[40, "40 %"], [50, "50 %"], [60, "60 %"], [70, "70 %"], [80, "80 %"], [90, "90 %"], [100, "100 %"]]},
+  {k: "savings_uf", t: "¿Cuánto tienes ahorrado para la vivienda, en UF?", a: "Lo que hay en tu cuenta de ahorro para la vivienda. Si no tienes, escribe 0.", g: "uf", tipo: "num", u: "UF"},
+  {k: "savings_account_months", t: "¿Hace cuántos meses abriste esa cuenta?", a: "Si no tienes cuenta, escribe 0.", g: "cuenta", tipo: "num", u: "meses"},
+  {k: "monthly_income_uf", t: "¿Cuánto es el ingreso mensual de tu familia, en UF?", a: "La suma de lo que reciben al mes todos los que postulan contigo.", g: "uf", tipo: "num", u: "UF al mes"},
+  {k: "owns_home", t: "¿Tú o tu pareja son dueños de una vivienda?", a: "", op: [[false, "No"], [true, "Sí"]]},
+];
+let hogar = {}, pasoN = 0;
+function iniciarDiag() { if ($("resultado").hidden && !Object.keys(hogar).length) { pasoN = 0; } pintarPaso(); }
+function pintarPaso() {
+  $("resultado").hidden = true; $("paso").hidden = false;
+  const p = PREGUNTAS[pasoN], v = hogar[p.k];
+  $("paso").innerHTML = `<div class="progreso"><i style="width:${(pasoN + 1) / PREGUNTAS.length * 100}%"></i></div>
+    <p class="nota" style="margin:0 0 10px">Pregunta ${pasoN + 1} de ${PREGUNTAS.length}</p>
+    <label for="campo">${p.t}${p.g ? ayuda(p.g) : ""}</label><p class="ayuda">${p.a}</p>
+    ${p.op ? `<div class="opciones">${p.op.map(([val, txt]) => `<button type="button" data-v="${val}" aria-pressed="${String(v) === String(val)}">${txt}</button>`).join("")}</div>`
+           : `<input type="number" id="campo" min="0" inputmode="decimal" value="${v ?? ""}" placeholder="${p.u}">`}
+    <div class="pie-paso"><button class="btn gris" type="button" id="atras" ${pasoN ? "" : "hidden"}>Atrás</button><span></span><button class="btn" type="button" id="sig">${pasoN === PREGUNTAS.length - 1 ? "Ver mi resultado" : "Continuar"}</button></div>`;
+  $("paso").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { hogar[p.k] = b.dataset.v === "true" ? true : b.dataset.v === "false" ? false : Number(b.dataset.v); avanzar(); });
+  const c = $("campo"); if (c) { c.focus(); c.onkeydown = e => { if (e.key === "Enter") $("sig").click(); }; }
+  $("sig").onclick = () => { if (c) { if (c.value === "") return c.focus(); hogar[p.k] = Number(c.value); } else if (hogar[p.k] === undefined) return; avanzar(); };
+  if ($("atras")) $("atras").onclick = () => { pasoN--; pintarPaso(); };
+}
+function avanzar() { if (pasoN < PREGUNTAS.length - 1) { pasoN++; pintarPaso(); } else resultado(); }
+const ETI = {cumple_requisitos_basicos: ["Puedes postular", "ok"], no_cumple: ["Hoy no cumples", "no"], falta_dato: ["Falta un dato", "ojo2"]};
+const TERM = p => /DS 49/.test(p) ? "ds49" : /DS 52/.test(p) ? "ds52" : "ds1";
+async function resultado() {
+  $("paso").hidden = true;
+  const r = await api("/api/chequeo", {...hogar, cut: $("cut").value});
+  const si = r.programas.filter(p => p.status === "cumple_requisitos_basicos");
+  $("res-titulo").innerHTML = si.length ? `Puedes postular a ${si.length} ${si.length === 1 ? "programa" : "programas"}.${ayuda("cumple")}` : "Hoy no cumples los requisitos, pero hay un camino.";
+  $("res-sub").textContent = si.length ? "Estos son los que calzan con lo que nos contaste, y lo que le falta a los demás." : "Mira qué le falta a cada programa: muchas veces es solo ahorro o antigüedad de la cuenta.";
+  $("rutas").innerHTML = r.programas.map(p => { const [t, c] = ETI[p.status]; return `<div class="ruta"><span><span class="sello ${c}">${t}</span></span>
+    <h3>${esc(p.program)}${ayuda(TERM(p.program))}</h3>
+    ${p.fails.length ? `<ul>${p.fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : p.status === "falta_dato" ? `<ul>${p.missing.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : `<p class="nota" style="margin:0">Cumples los requisitos básicos.</p>`}
+    ${p.note ? `<p class="nota" style="margin:0">${esc(p.note)}</p>` : ""}
+    <a href="${esc(p.source)}" target="_blank" rel="noopener">Ver la ficha oficial (leída el ${esc(p.valid_as_of)})</a></div>`; }).join("");
+  $("res-aviso").textContent = r.resumen.aviso;
+  $("resultado").hidden = false; $("enviado").hidden = true;
+  sugerir(["¿Qué significa «cumples los requisitos básicos»?", "¿Qué es una UF?", "¿Un subsidio ganado se vence?"]);
+}
+$("otra").onclick = () => { hogar = {}; pasoN = 0; pintarPaso(); };
+$("enviar").onclick = () => { const c = "HAB-" + $("cut").value.slice(-3) + "-" + Math.floor(1000 + Math.random() * 9000);
+  $("enviado").hidden = false; $("enviado").innerHTML = `<b>Listo (simulado).</b> Tu código de seguimiento sería <b>${c}</b>. En el producto real el caso llegaría a la bandeja de la Oficina de Vivienda.`; };
+
+/* ---------- vecino: seguimiento (casos de ejemplo) ---------- */
+const ETAPAS = ["Caso recibido por la Oficina de Vivienda", "Terreno identificado", "Factibilidad de agua y alcantarillado", "Proyecto calificado por el SERVIU", "Permiso de la Dirección de Obras", "Obra en construcción", "Entrega de la vivienda"];
+const CASOS = {"HAB-127-4182": {n: "Comité de ejemplo A", e: 3, dias: 41, quien: "SERVIU", ep: "Entidad Patrocinante Municipal"},
+               "HAB-127-7730": {n: "Comité de ejemplo B", e: 4, dias: 112, quien: "Dirección de Obras Municipales", ep: "Entidad Patrocinante Municipal"},
+               "HAB-127-2209": {n: "Postulación individual de ejemplo", e: 0, dias: 3, quien: "Oficina de Vivienda", ep: "Sin entidad: postulación individual"}};
+function pintarSeg() {
+  if (!$("codigo").options.length) { $("codigo").innerHTML = Object.keys(CASOS).map(c => `<option>${c}</option>`).join(""); $("codigo").onchange = pintarSeg; }
+  const c = CASOS[$("codigo").value];
+  $("seg-cuerpo").innerHTML = `<div class="tarjeta"><span class="sello az">Ejemplo</span><h3 style="margin-top:10px">${c.n}</h3>
+    <p>Hoy tu caso está en manos de <b style="color:var(--tinta)">${c.quien}</b>, hace ${c.dias} días.${c.dias > 90 ? " Es más de lo habitual: la Oficina de Vivienda ya fue avisada." : ""}</p>
+    <ol class="linea">${ETAPAS.map((t, i) => `<li class="${i < c.e ? "hecho" : i === c.e ? "ahora" : ""}"><i></i><b>${t}</b><span>${i < c.e ? "Listo" : i === c.e ? "En curso" : "Pendiente"}</span></li>`).join("")}</ol></div>
+    <div style="display:grid;gap:16px;align-content:start"><div class="tarjeta"><div class="n">Quién te acompaña</div><h3>${c.ep}${ayuda("ep")}</h3><p>Es la única organización autorizada para representarte en este trámite.</p></div>
+    <p class="gratis"><b>Recuerda: es gratuito.</b> Nadie puede cobrarte por avanzar tu caso.${ayuda("cobros")}</p>
+    <div class="tarjeta"><div class="n">¿Dudas con una etapa?</div><p>Pregúntale al asistente qué significa cada paso y cuánto suele demorar.</p><p style="margin-top:12px"><button class="btn gris" type="button" id="seg-pregunta">Preguntar</button></p></div></div>`;
+  $("seg-pregunta").onclick = () => { abrir(); preguntar("¿Qué es el SERVIU?"); };
+}
+
+/* ---------- municipio ---------- */
+async function cargarComuna() {
+  comuna = await api("/api/municipio?cut=" + $("cut").value); catastro = null; lista = null;
+  $("muni").textContent = "Municipalidad de " + comuna.comuna;
+}
+const pc = v => v == null ? "s/d" : dec(v) + " %";
+function pintarResumen() {
+  const r = comuna.resumen, i = comuna.indicadores, m = comuna.medianas, d = comuna.demanda;
+  $("m-titulo").textContent = comuna.comuna + ", hoy";
+  $("m-sub").textContent = `${fmt(r.hogares_censo)} hogares en ${r.unidades_vecinales} unidades vecinales. Datos públicos del MINVU, el Censo 2024 y el Registro Social de Hogares.`;
+  const C = (n, t, e, g) => `<div class="tarjeta dato"><b>${n}</b><span>${t}${g ? ayuda(g) : ""}</span>${e ? `<em>${e}</em>` : ""}</div>`;
+  const cmp = (v, med, bajoEsMejor) => v == null || med == null ? "" : `<span class="sello ${(v > med) === bajoEsMejor ? "no" : "ok"}">${(v > med) === bajoEsMejor ? "Peor" : "Mejor"} que la mediana regional (${dec(med)})</span>`;
+  $("m-cifras").innerHTML = C(fmt(r.deficit), "hogares sin vivienda adecuada", cmp(i.deficit_pct, m.deficit_pct, true))
+    + C(fmt(d.ds49), "hogares con perfil para vivienda vulnerable", "", "demanda")
+    + C(dec(i.ds49_por_1000), "subsidios DS 49 al año por cada 1.000 hogares vulnerables", cmp(i.ds49_por_1000, m.ds49_por_1000, false), "ds49")
+    + C(pc(i.ds52_uso_pct), "de quienes ganaron arriendo llegaron a usarlo", cmp(i.ds52_uso_pct, m.ds52_uso_pct, false), "ds52");
+  const G = {alta: ["Urgente", "no"], media: ["Atención", "ojo2"], info: ["Dato", "az"]};
+  $("m-hallazgos").innerHTML = comuna.hallazgos.map(h => `<div class="ruta"><span><span class="sello ${G[h.gravedad][1]}">${G[h.gravedad][0]}</span></span><h3>${esc(h.titulo)}</h3>
+    <p style="margin:0;color:var(--suave);font-size:15.5px">${esc(h.texto)}</p><p style="margin:0;font-weight:600;font-size:15.5px">${esc(h.accion)}</p>
+    <details class="nota"><summary>De dónde sale</summary>${esc(h.regla)}. Fuente: ${esc(h.fuente)}.</details></div>`).join("");
+}
+async function pintarCasos() {
+  if (!catastro) catastro = await api("/api/catastro?cut=" + $("cut").value);
+  lista = lista || catastro.listas.find(l => l.hogares).id;
+  const L = catastro.listas.find(l => l.id === lista);
+  $("c-filtros").innerHTML = catastro.listas.map(l => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === lista}">${esc(l.titulo)}<b>${fmt(l.hogares)}</b></button>`).join("");
+  $("c-filtros").querySelectorAll("button").forEach(b => b.onclick = () => { lista = b.dataset.l; pintarCasos(); });
+  $("c-texto").textContent = L.texto;
+  const hs = catastro.hogares.filter(h => h.lista === lista).sort((a, b) => (a.dias ?? 1e9) - (b.dias ?? 1e9)).slice(0, 60);
+  $("c-filas").innerHTML = hs.map(h => `<tr><td style="white-space:nowrap;font-variant-numeric:tabular-nums">${h.id}</td><td>${esc(catastro.unidades[h.uv]?.nombre || "")}</td>
+    <td>${esc(catastro.necesidades[h.nec].split(" (")[0])} · tramo ${h.tramo} % · ${h.n} ${h.n === 1 ? "persona" : "personas"}</td><td>${esc(h.rec_nombre)}</td><td>${esc(h.detalle)}</td><td>${esc(h.accion)}</td></tr>`).join("");
+}
+/* simulador: costos por solución en UF (iniciales del documento del equipo, sin verificar) */
+const INST = [{id: "nuevo", t: "Vivienda en terreno nuevo (DS 49)", uf: 1256, dem: d => d.ds49},
+              {id: "micro", t: "Micro radicación en sitio familiar (DS 49)", uf: 915, dem: (d, u) => u.allegados},
+              {id: "mejora", t: "Ampliación o mejoramiento (DS 27)", uf: 215, dem: d => d.ds27},
+              {id: "arriendo", t: "Subsidio de arriendo (DS 52)", uf: 190, dem: d => d.ds52}];
+let sim = {pres: 250000, mix: {nuevo: 40, micro: 30, mejora: 20, arriendo: 10}};
+async function pintarSim() {
+  if (!catastro) catastro = await api("/api/catastro?cut=" + $("cut").value);
+  const alleg = Object.values(catastro.unidades).reduce((a, u) => a + u.allegados, 0);
+  const total = Object.values(sim.mix).reduce((a, b) => a + b, 0) || 1;
+  $("sim-controles").innerHTML = `<h3>Presupuesto disponible</h3><label>Total en UF<input type="number" id="s-pres" step="10000" min="0" value="${sim.pres}"></label>
+    <h3 style="margin-top:26px">Cómo repartirlo</h3>` + INST.map(i => `<label>${i.t}<span><b>${Math.round(sim.mix[i.id] / total * 100)} %</b></span></label>
+    <input type="range" min="0" max="100" value="${sim.mix[i.id]}" data-m="${i.id}" aria-label="Porcentaje para ${i.t}">
+    <label class="nota" style="margin-top:2px">Costo por solución (UF)<input type="number" data-uf="${i.id}" min="1" value="${i.uf}"></label>`).join("");
+  const todoNuevo = Math.floor(sim.pres / INST[0].uf);
+  let mixto = 0; const filas = INST.map(i => { const plata = sim.pres * sim.mix[i.id] / total, puede = Math.floor(plata / i.uf), dem = Math.round(i.dem(comuna.demanda, {allegados: alleg})), n = Math.min(puede, dem); mixto += n; return {i, n, puede, dem}; });
+  $("sim-resultado").innerHTML = `<h3>Familias atendidas</h3><div class="comparar"><div><span class="nota">Todo a terreno nuevo</span><b>${fmt(todoNuevo)}</b></div><div class="mejor"><span class="nota">Repartido según necesidad</span><b>${fmt(mixto)}</b></div></div>
+    <p style="margin:14px 0 4px;font-weight:600">${mixto > todoNuevo ? `${fmt(mixto - todoNuevo)} familias más con el mismo presupuesto.` : "Con este reparto no se atiende a más familias."}</p>`
+    + filas.map(f => `<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:15px"><span>${f.i.t}</span><b>${fmt(f.n)}</b></div><div class="barra-h"><i style="width:${mixto ? f.n / mixto * 100 : 0}%"></i></div>
+      <span class="nota">${f.puede > f.dem ? `Tope: la comuna tiene unos ${fmt(f.dem)} hogares con este perfil.` : `De unos ${fmt(f.dem)} hogares con este perfil.`}</span></div>`).join("");
+  $("s-pres").onchange = e => { sim.pres = Number(e.target.value) || 0; pintarSim(); };
+  document.querySelectorAll("[data-m]").forEach(r => r.onchange = () => { sim.mix[r.dataset.m] = Number(r.value); pintarSim(); });
+  document.querySelectorAll("[data-uf]").forEach(r => r.onchange = () => { INST.find(i => i.id === r.dataset.uf).uf = Math.max(1, Number(r.value)); pintarSim(); });
+}
+function pintarProy() {
+  const COLS = [["Sin inicio", /sin inicio/i], ["Con dificultades", /dificult/i], ["Avanza normalmente", /normal/i], ["Terminado", /terminad/i], ["Sin información", /.*/]];
+  const ps = [...comuna.proyectos], grupos = COLS.map(([t, re]) => { const g = ps.filter(p => !p._u && re.test(p.estado)); g.forEach(p => p._u = 1); return [t, g]; });
+  ps.forEach(p => delete p._u);
+  $("p-sub").textContent = `${comuna.proyectos.length} proyectos con subsidio en ${comuna.comuna}, según su estado de obra.`;
+  $("tablero").innerHTML = grupos.map(([t, g]) => `<div class="col"><h3><span>${t}</span><span>${g.length}</span></h3>${g.slice(0, 8).map(p => `<div class="ficha"><b>${esc(p.nombre)}</b><span>${esc(p.programa)} · ${fmt(p.viviendas)} viviendas · ${p.anio}</span></div>`).join("") || `<p class="nota" style="margin:6px">Ninguno</p>`}${g.length > 8 ? `<p class="nota" style="margin:6px">y ${g.length - 8} más</p>` : ""}</div>`).join("");
+}
+
+/* ---------- asistente ---------- */
+const SUG = {v: ["¿Qué es el tramo del Registro Social de Hogares?", "¿Qué es una UF?", "¿Por qué es gratuito?"], m: ["¿Qué es «hogares con perfil»?", "¿Qué es una entidad patrocinante?", "¿Un subsidio ganado se vence?"]};
+function sugerir(l) { $("sugeridas").innerHTML = (l || SUG[vista[0]]).map(s => `<button type="button">${esc(s)}</button>`).join(""); $("sugeridas").querySelectorAll("button").forEach(b => b.onclick = () => preguntar(b.textContent)); }
+function abrir() { $("asistente").hidden = false; $("abrir").hidden = true; if (!$("hilo").children.length) decir("el", "Hola. Puedo explicarte en simple cualquier palabra o paso de esta página. No pido RUT ni claves."); $("pregunta").focus(); }
+$("abrir").onclick = abrir; $("cerrar").onclick = () => { $("asistente").hidden = true; $("abrir").hidden = false; };
+function decir(quien, html) { const d = document.createElement("div"); d.className = "msj " + quien; d.innerHTML = html; $("hilo").append(d); $("hilo").scrollTop = 1e6; return d; }
+const plano = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+async function preguntar(q) {
+  q = q.trim(); if (!q) return; decir("yo", esc(q)); $("pregunta").value = "";
+  const g = Object.values(GLOSARIO).find(([t]) => plano(t) === plano(q));
+  if (g) return decir("el", esc(g[1]) + `<cite>Explicación en simple de la Oficina de Vivienda. <a href="#" data-of="${esc(q)}">Ver el texto oficial</a></cite>`).querySelector("a").onclick = e => { e.preventDefault(); oficial(q); };
+  oficial(q);
+}
+async function oficial(q) {
+  const m = decir("el", "Buscando en los textos oficiales…");
+  try { const r = await api("/api/chat", {q, hilo: HILO, cut: $("cut").value});
+    m.innerHTML = esc(r.texto || "No encontré una respuesta en los documentos cargados.") + (r.fuentes || []).slice(0, 2).map(f => `<cite>«${esc((f.quote || "").slice(0, 220))}${(f.quote || "").length > 220 ? "…" : ""}»<br>${esc(f.doc)}, ${esc(f.article || "")} · <a href="${esc(f.url)}" target="_blank" rel="noopener">ver fuente</a></cite>`).join("");
+  } catch { m.textContent = "No pude conectarme con el servidor. Intenta de nuevo."; }
+  $("hilo").scrollTop = 1e6;
+}
+$("f").onsubmit = e => { e.preventDefault(); preguntar($("pregunta").value); };
+
+/* ---------- accesibilidad: tamaño de texto y contraste ---------- */
+let zoom = 1;
+const escalar = d => { zoom = Math.min(1.3, Math.max(0.9, zoom + d)); document.body.style.zoom = zoom; };
+$("a-mas").onclick = () => escalar(0.1); $("a-menos").onclick = () => escalar(-0.1);
+$("a-con").onclick = e => e.currentTarget.setAttribute("aria-pressed", document.body.classList.toggle("contraste"));
+
+/* ---------- inicio ---------- */
+(async () => {
+  const c = await api("/api/comunas");
+  $("cut").innerHTML = c.comunas.map(x => `<option value="${x.cut}">${esc(x.comuna)}</option>`).join("");
+  $("cut").value = new URLSearchParams(location.search).get("cut") || "13127";
+  $("cut").onchange = async () => { await cargarComuna(); ir(vista); };
+  await cargarComuna();
+  const h = location.hash.slice(1); ir(document.getElementById(h) ? h : "v-inicio");
+})();
+</script>
+</body>
+</html>

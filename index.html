@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orientador de subsidios de vivienda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Public+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papel:#f4eee1; --hoja:#fbf8f0; --tinta:#1d2b24; --suave:#5d6a61; --linea:#d9cfb9;
+  --verde:#1f5c43; --verde-claro:#dcebdd; --teja:#b8472a; --teja-claro:#f6ddd2; --ocre:#a8780f; --ocre-claro:#f5e8c4;
+  --serif:"Fraunces",Georgia,"Times New Roman",serif; --sans:"Public Sans","Helvetica Neue",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--papel);color:var(--tinta);font-family:var(--sans);font-size:16px;line-height:1.5;
+  background-image:repeating-linear-gradient(0deg,transparent 0 31px,rgba(31,92,67,.07) 31px 32px)}
+a{color:var(--verde)}
+header{padding:38px 5vw 26px;border-bottom:3px double var(--tinta);display:grid;grid-template-columns:1fr auto;gap:24px;align-items:end;background:var(--papel)}
+.sello{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--verde)}
+h1{font-family:var(--serif);font-weight:800;font-size:clamp(34px,5vw,62px);line-height:.98;margin:8px 0 10px;letter-spacing:-.02em}
+h1 em{font-style:italic;font-weight:400;color:var(--teja)}
+.bajada{max-width:60ch;color:var(--suave);margin:0}
+.estado{font-family:var(--mono);font-size:12px;text-align:right;color:var(--suave);line-height:1.7}
+.estado b{color:var(--tinta)}
+main{padding:28px 5vw 80px;display:grid;gap:34px;max-width:1400px;margin:auto}
+.paso{display:grid;grid-template-columns:330px 1fr;gap:28px;align-items:start}
+.num{font-family:var(--serif);font-size:15px;font-weight:600;color:var(--teja);letter-spacing:.04em}
+h2{font-family:var(--serif);font-size:28px;line-height:1.1;margin:2px 0 8px;font-weight:600}
+.nota{color:var(--suave);font-size:14px;margin:0 0 14px}
+.hoja{background:var(--hoja);border:1px solid var(--linea);border-radius:3px;padding:20px;box-shadow:3px 4px 0 rgba(29,43,36,.09)}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+label small{font-weight:400;color:var(--suave)}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--tinta);border-radius:2px;background:#fff;font:inherit;color:inherit}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--ocre);outline-offset:1px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.checks{display:grid;gap:4px;margin-top:12px;font-size:14px}
+.checks label{font-weight:400;margin:0;display:flex;gap:8px;align-items:center}
+.checks input{width:auto}
+button{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--tinta);border-radius:2px;padding:10px 16px;background:var(--tinta);color:var(--hoja)}
+button:hover{background:var(--verde)}
+button.ghost{background:transparent;color:var(--tinta);font-weight:500;font-size:14px;padding:6px 11px}
+button.ghost:hover{background:var(--ocre-claro)}
+.ejemplos{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.sin-rut{font-family:var(--mono);font-size:11.5px;color:var(--verde);margin-top:12px;border-top:1px dashed var(--linea);padding-top:10px}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.tarjeta{background:var(--hoja);border:1px solid var(--linea);border-left:7px solid var(--suave);padding:14px 16px;border-radius:3px;animation:sube .35s both}
+.tarjeta.ok{border-left-color:var(--verde)} .tarjeta.no{border-left-color:var(--teja)} .tarjeta.falta{border-left-color:var(--ocre)}
+.timbre{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:2px}
+.ok .timbre{background:var(--verde-claro);color:var(--verde)} .no .timbre{background:var(--teja-claro);color:var(--teja)} .falta .timbre{background:var(--ocre-claro);color:var(--ocre)}
+.tarjeta h3{font-family:var(--serif);font-size:18px;line-height:1.2;margin:8px 0 6px;font-weight:600}
+.tarjeta ul{margin:6px 0;padding-left:18px;font-size:14px}
+.tarjeta .pie{font-size:12px;color:var(--suave);margin-top:8px}
+.aviso{background:var(--ocre-claro);border:1px solid var(--ocre);padding:10px 14px;font-size:14px;border-radius:2px;margin-bottom:14px}
+.vacio{color:var(--suave);font-style:italic;padding:26px;border:1px dashed var(--linea);border-radius:3px;background:rgba(251,248,240,.6)}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.cifra{background:var(--hoja);border:1px solid var(--linea);padding:12px 14px;border-radius:3px}
+.cifra b{font-family:var(--serif);font-size:32px;font-weight:800;display:block;line-height:1}
+.cifra span{font-size:13px;color:var(--suave)}
+.barra{height:8px;background:var(--linea);margin-top:8px;border-radius:1px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--verde);transition:width .6s}
+.barra.mal i{background:var(--teja)}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--hoja)}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-align:left;color:var(--suave);border-bottom:2px solid var(--tinta);padding:8px}
+td{padding:7px 8px;border-bottom:1px solid var(--linea)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tabla{max-height:300px;overflow:auto;border:1px solid var(--linea);border-radius:3px}
+.pregunta{display:flex;gap:8px}
+.respuesta{margin-top:16px;animation:sube .35s both}
+.respuesta .texto{font-family:var(--serif);font-size:19px;line-height:1.45;white-space:pre-wrap}
+.modo{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin-bottom:6px}
+.modo.verificada{color:var(--verde)} .modo.sin{color:var(--teja)}
+.cita{border-left:4px solid var(--verde);background:var(--hoja);padding:10px 14px;margin-top:10px;font-size:15px}
+.cita q{font-family:var(--serif);font-style:italic}
+.cita .ref{display:block;font-family:var(--mono);font-size:11.5px;color:var(--suave);margin-top:6px}
+.traza{font-family:var(--mono);font-size:11.5px;color:var(--suave);margin-top:14px;padding-top:10px;border-top:1px dashed var(--linea)}
+/* Subsidio ya ganado: estado y línea de tiempo */
+.veredicto{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:end;border-left:7px solid var(--verde);animation:sube .35s both}
+.veredicto.por_vencer{border-left-color:var(--ocre)} .veredicto.vencido{border-left-color:var(--teja)}
+.veredicto .timbre{background:var(--verde-claro);color:var(--verde)}
+.veredicto.por_vencer .timbre{background:var(--ocre-claro);color:var(--ocre)} .veredicto.vencido .timbre{background:var(--teja-claro);color:var(--teja)}
+.veredicto h3{font-family:var(--serif);font-size:clamp(24px,2.6vw,34px);line-height:1.08;margin:8px 0 6px;font-weight:800;letter-spacing:-.01em}
+.veredicto p{margin:0;color:var(--suave);font-size:14px;max-width:62ch}
+.dias{text-align:right;font-family:var(--serif);line-height:1}
+.dias b{display:block;font-size:clamp(44px,5vw,68px);font-weight:800;font-variant-numeric:tabular-nums}
+.dias span{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.vencido .dias b{color:var(--teja)} .por_vencer .dias b{color:var(--ocre)} .vigente .dias b{color:var(--verde)}
+.linea{position:relative;margin:6px 0 0;padding:60px 0 84px}
+.pista{position:relative;height:30px;border:1px solid var(--tinta);border-radius:2px;background:var(--hoja);overflow:hidden}
+.tramo{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--tinta)}
+.tramo.t-vigencia{background:var(--verde)}
+.tramo.t-extra{background:var(--ocre)}
+.tramo.t-posible{background:repeating-linear-gradient(135deg,var(--ocre-claro) 0 7px,#ead596 7px 14px);color:var(--tinta)}
+.tramo.t-fuera{background:repeating-linear-gradient(135deg,var(--teja-claro) 0 7px,#eec3b3 7px 14px);color:var(--teja);border-right:0}
+.hito{position:absolute;top:102px;width:170px;margin-left:-85px;text-align:center;font-size:12.5px;line-height:1.25}
+.hito::before{content:"";position:absolute;left:50%;top:-12px;height:12px;border-left:1px solid var(--tinta)}
+.hito.baja{top:142px} .hito.baja::before{top:-52px;height:52px;border-left-style:dashed}
+.hito.izq{margin-left:0;text-align:left} .hito.izq::before{left:0}
+.hito.der{margin-left:-170px;text-align:right} .hito.der::before{left:auto;right:0}
+.hito b{display:block;font-family:var(--mono);font-size:12.5px}
+.hito span{color:var(--suave)}
+.hito.pasado b{text-decoration:line-through;text-decoration-color:var(--teja)}
+.hoy{position:absolute;top:0;width:150px;margin-left:-75px;text-align:center;font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--teja)}
+.hoy::after{content:"";position:absolute;left:50%;top:42px;height:50px;border-left:3px solid var(--teja);margin-left:-1.5px}
+.hoy::before{content:"";position:absolute;left:50%;top:33px;margin-left:-6px;border:6px solid transparent;border-top-color:var(--teja)}
+.hoy.izq{margin-left:0;text-align:left} .hoy.izq::after,.hoy.izq::before{left:6px}
+.hoy.der{margin-left:-150px;text-align:right} .hoy.der::after,.hoy.der::before{left:auto;right:6px;margin-left:0}
+.hoy.der::after{right:10.5px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duo h4,.ficha h4{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--suave);margin:0 0 8px;font-weight:600}
+.duo ol{margin:0;padding-left:20px;font-size:14.5px} .duo li{margin-bottom:6px}
+.opcion{padding:9px 0;border-top:1px dashed var(--linea);font-size:14px}
+.opcion:first-of-type{border-top:0;padding-top:0}
+.opcion b{font-size:14.5px} .opcion.no{color:var(--suave)}
+.opcion .timbre{margin-left:6px;background:var(--verde-claro);color:var(--verde);font-size:10px}
+.opcion.no .timbre{background:transparent;border:1px solid var(--linea);color:var(--suave)}
+.acciones{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+/* Ficha para entregar: vista previa en pantalla y hoja impresa */
+#ficha{display:none;position:fixed;inset:0;z-index:20;overflow:auto;background:rgba(29,43,36,.72);padding:0 16px 40px}
+#ficha.abierta{display:block}
+.barra-ficha{position:sticky;top:0;z-index:1;display:flex;gap:10px;align-items:center;justify-content:center;padding:12px;color:var(--hoja);font-size:14px}
+.barra-ficha button{background:var(--hoja);color:var(--tinta)} .barra-ficha button:hover{background:var(--ocre-claro)}
+.barra-ficha button.ghost{background:transparent;color:var(--hoja);border-color:var(--hoja)}
+.ficha{width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;color:#111;padding:12mm 13mm;font-size:9.1pt;line-height:1.32;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.ficha header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:0 0 6px;border-bottom:2.5px solid #111;background:none}
+.ficha h1{font-size:19pt;margin:2px 0 0;letter-spacing:-.01em;line-height:1.05}
+.ficha .sello{font-size:7.5pt;color:#111}
+.ficha .meta{font-family:var(--mono);font-size:7.6pt;text-align:right;line-height:1.5;white-space:nowrap}
+.ficha section{margin-top:7px;break-inside:avoid}
+.ficha h4{color:#111;font-size:7.8pt;border-bottom:1px solid #111;padding-bottom:2px;margin-bottom:5px}
+.ficha .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:3px 14px}
+.ficha .kv div{border-bottom:1px dotted #999;padding-bottom:1px}
+.ficha .kv span{display:block;font-size:7.4pt;color:#555;text-transform:uppercase;letter-spacing:.05em}
+.ficha table{background:none;font-size:9pt}
+.ficha th{font-size:7pt;padding:3px 5px;color:#333;border-bottom:1px solid #111}
+.ficha td{padding:2.5px 5px;border-bottom:1px solid #ccc;vertical-align:top}
+.ficha .marca{font-family:var(--mono);font-size:7.6pt;font-weight:600;white-space:nowrap;text-transform:uppercase}
+.ficha .plazo-f{display:grid;grid-template-columns:1.05fr 1fr;gap:4px 18px}
+.ficha .plazo-f .grande{font-family:var(--serif);font-size:13pt;font-weight:800;line-height:1.15;margin-bottom:3px}
+.ficha ul,.ficha ol{margin:2px 0 0;padding-left:15px} .ficha li{margin-bottom:1.5px}
+.ficha .fechas{list-style:none;padding:0;font-family:var(--mono);font-size:8.4pt}
+.ficha .fechas li{display:flex} .ficha .fechas b{flex:0 0 24mm}
+.ficha .ofi{display:grid;grid-template-columns:repeat(5,1fr);gap:3px 10px;font-size:7.8pt}
+.ficha .fuentes{font-size:7.6pt;line-height:1.28;columns:2;column-gap:18px;padding-left:14px} .ficha .fuentes li{break-inside:avoid;margin-bottom:3px}
+.ficha .fuentes i{font-family:var(--mono);font-style:normal;font-size:6.9pt;color:#444;display:block;word-break:break-all}
+.ficha sup{line-height:0;font-size:6.5pt}
+.ficha .legal{break-inside:avoid;margin-top:8px;border:1.5px solid #111;padding:6px 9px;font-size:8.6pt}
+@page{size:A4;margin:11mm 12mm}
+@media print{
+  body{background:#fff}
+  body.con-ficha > :not(#ficha){display:none!important}
+  #ficha{position:static;display:block;overflow:visible;background:none;padding:0}
+  .barra-ficha{display:none}
+  .ficha{width:auto;min-height:0;padding:0;box-shadow:none}
+  .ficha a{color:inherit;text-decoration:none}
+}
+footer{padding:22px 5vw 40px;border-top:3px double var(--tinta);font-size:13px;color:var(--suave)}
+@keyframes sube{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(max-width:900px){.paso{grid-template-columns:1fr}header{grid-template-columns:1fr}.estado{text-align:left}.duo{grid-template-columns:1fr}}
+@media screen and (max-width:760px){
+  .veredicto{grid-template-columns:1fr}.dias{text-align:left}
+  .linea{padding:0 0 4px}.hoy{display:none}.tramo{font-size:0}
+  .hito,.hito.baja,.hito.izq,.hito.der{position:static;width:auto;margin:0;text-align:left;display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed var(--linea)}
+  .hito::before{display:none}.hito b{min-width:96px}
+  .ficha{padding:8mm 6mm}.ficha .kv{grid-template-columns:1fr 1fr}.ficha .plazo-f,.ficha .ofi{grid-template-columns:1fr}.ficha .fuentes{columns:1}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="sello">Prototipo · Región Metropolitana · datos a octubre de 2026</div>
+    <h1>Del subsidio <em>a la llave</em></h1>
+    <p class="bajada">Dinos cuatro cosas de tu hogar y te mostramos a qué subsidio puedes postular, qué te falta, cómo le va a la gente de tu comuna y qué dice la norma, con su cita.</p>
+  </div>
+  <div class="estado" id="estado">cargando…</div>
+</header>
+
+<main>
+  <section class="paso">
+    <div>
+      <div class="num">1 · Tu hogar</div>
+      <h2>¿A qué puedo postular?</h2>
+      <p class="nota">El cálculo lo hacen reglas escritas a partir de las fichas oficiales, no un modelo de lenguaje.</p>
+      <form class="hoja" id="form">
+        <div class="ejemplos">
+          <button type="button" class="ghost" data-ej="maria">María, 34, dos hijos</button>
+          <button type="button" class="ghost" data-ej="rosa">Rosa, 68, pensionada</button>
+          <button type="button" class="ghost" data-ej="diego">Diego, 29, solo</button>
+        </div>
+        <div class="dos">
+          <div><label for="age">Edad</label><input id="age" type="number" min="15" max="110"></div>
+          <div><label for="family_size">Personas en el hogar</label><input id="family_size" type="number" min="1" max="20"></div>
+        </div>
+        <label for="rsh_percent">Tramo del Registro Social de Hogares</label>
+        <select id="rsh_percent"><option value="">No lo sé</option><option>40</option><option>50</option><option>60</option><option>70</option><option>80</option><option>90</option><option>100</option></select>
+        <div class="dos">
+          <div><label for="savings_uf">Ahorro <small>(UF)</small></label><input id="savings_uf" type="number" min="0" step="0.5"></div>
+          <div><label for="savings_account_months">Meses de la libreta</label><input id="savings_account_months" type="number" min="0"></div>
+        </div>
+        <label for="monthly_income_uf">Ingreso mensual del hogar <small>(UF, aproximado)</small></label>
+        <input id="monthly_income_uf" type="number" min="0" step="0.5">
+        <label for="cut">Comuna</label>
+        <select id="cut"><option value="">Elegir…</option></select>
+        <div class="checks">
+          <label><input type="checkbox" id="owns_home"> Alguien del hogar es dueño de una vivienda</label>
+          <label><input type="checkbox" id="has_disability"> Persona con discapacidad</label>
+          <label><input type="checkbox" id="foreigner_without_permanent_residence"> Extranjero sin residencia definitiva</label>
+        </div>
+        <button style="width:100%;margin-top:16px">Revisar requisitos</button>
+        <button type="button" class="ghost btn-ficha" style="width:100%;margin-top:8px" disabled>Imprimir ficha para el vecino</button>
+        <div class="sin-rut">No pedimos RUT, ClaveÚnica ni dirección. Nada se guarda.</div>
+      </form>
+    </div>
+    <div>
+      <div id="resumen"></div>
+      <div class="tarjetas" id="tarjetas"><div class="vacio">Completa los datos o elige un ejemplo. Verás cada programa con lo que cumples, lo que te falta y la ficha oficial de donde sale.</div></div>
+    </div>
+  </section>
+
+  <section class="paso">
+    <div>
+      <div class="num">2 · Tu comuna</div>
+      <h2 id="titulo-comuna">¿Cómo le va a la gente acá?</h2>
+      <p class="nota">Ganar el subsidio no es el final: muchos no logran usarlo. Estas son las cifras del MINVU para la comuna.</p>
+      <div class="hoja" id="oficinas" style="font-size:14px"><b>Oficinas del SERVIU Metropolitano</b><div id="lista-oficinas" class="nota" style="margin:8px 0 0"></div></div>
+    </div>
+    <div>
+      <div id="cifras"><div class="vacio">Elige una comuna en el paso 1.</div></div>
+      <div id="proyectos"></div>
+    </div>
+  </section>
+
+  <section class="paso" id="ganado">
+    <div>
+      <div class="num">3 · Ya gané el subsidio</div>
+      <h2>¿Cuándo se me vence?</h2>
+      <p class="nota">Con el programa y la fecha del certificado se calcula el vencimiento, qué se puede pedir y hasta cuándo. Los plazos son reglas guardadas como datos, cada una con su artículo.</p>
+      <form class="hoja" id="fplazo">
+        <div class="ejemplos">
+          <button type="button" class="ghost" data-pl="ds01:por_vencer">DS 1, por vencer</button>
+          <button type="button" class="ghost" data-pl="ds01:vencido">DS 1, vencido</button>
+          <button type="button" class="ghost" data-pl="ds49:vigente">DS 49, vigente</button>
+        </div>
+        <label for="pl-programa">Subsidio ganado</label>
+        <select id="pl-programa"></select>
+        <label for="pl-fecha" id="pl-etiqueta">Fecha de emisión del certificado</label>
+        <input id="pl-fecha" type="date" required>
+        <button style="width:100%;margin-top:16px">Calcular vencimiento</button>
+        <div class="sin-rut" id="pl-nota">Solo se usa la fecha: no se pide el número del certificado.</div>
+      </form>
+    </div>
+    <div id="plazo"><div class="vacio">Elige el subsidio y la fecha que aparece en el certificado, o prueba un ejemplo. Verás la línea de tiempo con cada plazo y el artículo que lo fija.</div></div>
+  </section>
+
+  <section class="paso">
+    <div>
+      <div class="num">4 · Tus dudas</div>
+      <h2>¿Qué dice la norma?</h2>
+      <p class="nota">Busca en los decretos y fichas oficiales. Cada respuesta trae la cita textual y el enlace; si no hay respaldo, lo dice.</p>
+      <div class="hoja">
+        <b style="font-size:13px">Antes de postular</b>
+        <div class="ejemplos" style="margin:6px 0 12px">
+          <button class="ghost" data-q="Tengo 34 años, dos hijos y 12 UF ahorradas, ¿a qué subsidio califico?">Cuéntalo con tus palabras</button>
+          <button class="ghost" data-q="¿Cuántos proyectos hay en Puente Alto?">Proyectos en Puente Alto</button>
+          <button class="ghost" data-q="¿Cuánta plata tengo que tener ahorrada para el DS49?">¿Cuánto ahorro necesito?</button>
+          <button class="ghost" data-q="Soy extranjera, ¿puedo postular al subsidio DS1?">Soy extranjera</button>
+          <button class="ghost" data-q="¿La entidad patrocinante me puede cobrar por el proyecto del DS49?">¿Me pueden cobrar?</button>
+        </div>
+        <b style="font-size:13px">Después de ganar</b>
+        <div class="ejemplos" style="margin:6px 0 12px">
+          <button class="ghost" data-q="Gané el DS1 en marzo de 2025, ¿cuándo se me vence?">Gané el DS 1 en marzo de 2025</button>
+          <button class="ghost" data-q="Gané el subsidio DS1, ¿cuánto tiempo tengo para usarlo antes de que venza?">¿Cuándo vence mi subsidio?</button>
+          <button class="ghost" data-q="¿En cuántos años puedo vender la casa del DS49?">¿Puedo vender la casa?</button>
+          <button class="ghost" data-q="Se me venció el subsidio DS1, ¿puedo pedir prórroga o un nuevo plazo?">Se me venció</button>
+        </div>
+        <b style="font-size:13px">Lo que no sabe</b>
+        <div class="ejemplos" style="margin-top:6px">
+          <button class="ghost" data-q="¿Cuánto vale la UF hoy?">¿Cuánto vale la UF hoy?</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <form class="pregunta" id="fq"><input id="q" placeholder="Ej.: Tengo 34 años, dos hijos y 12 UF ahorradas, ¿a qué califico?" autocomplete="off"><button>Preguntar</button></form>
+      <div id="respuesta"><div class="vacio" style="margin-top:16px">Prueba con una de las preguntas de la izquierda.</div></div>
+    </div>
+  </section>
+</main>
+<div id="ficha" role="dialog" aria-label="Ficha para entregar al vecino">
+  <div class="barra-ficha"><span>Vista previa de la ficha (una hoja)</span><button id="ficha-imprimir">Imprimir</button><button class="ghost" id="ficha-cerrar">Cerrar</button></div>
+  <article class="ficha" id="ficha-hoja"></article>
+</div>
+<footer>Orientación basada en documentos oficiales (decretos en la Biblioteca del Congreso, fichas de ChileAtiende, estadísticas del MINVU). No reemplaza la postulación ni la evaluación del SERVIU.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "s/d" : Number(n).toLocaleString("es-CL");
+const NUMS = ["age","family_size","rsh_percent","savings_uf","savings_account_months","monthly_income_uf"];
+const BOOLS = ["owns_home","has_disability","foreigner_without_permanent_residence"];
+const EJ = {
+  maria:{age:34,family_size:3,rsh_percent:40,savings_uf:12,savings_account_months:14,monthly_income_uf:14,cut:"13119"},
+  rosa:{age:68,family_size:1,rsh_percent:70,savings_uf:0,savings_account_months:0,monthly_income_uf:6,cut:"13127"},
+  diego:{age:29,family_size:1,rsh_percent:60,savings_uf:35,savings_account_months:24,monthly_income_uf:20,cut:"13201"},
+};
+const ESTADOS = {cumple_requisitos_basicos:["ok","Cumple lo básico"],no_cumple:["no","No cumple"],falta_dato:["falta","Falta un dato"]};
+
+fetch("/api/comunas").then(r => r.json()).then(d => {
+  $("cut").insertAdjacentHTML("beforeend", d.comunas.map(c => `<option value="${c.cut}">${esc(c.comuna)}</option>`).join(""));
+  armarDesdeUrl();
+  $("estado").innerHTML = `<b>${fmt(d.fragmentos)}</b> fragmentos oficiales<br>${d.comunas.length} comunas · modelo: <b>${d.modelo ? "activo, citas verificadas" : "sin llave, muestra fragmentos"}</b>`;
+});
+
+// ?ej=maria&plazo=ds01:2025-03-10&ficha=1&q=... deja la demo armada al abrir
+async function armarDesdeUrl() {
+  const u = new URLSearchParams(location.search);
+  if (EJ[u.get("ej")]) { cargarEjemplo(u.get("ej")); await revisar(); }
+  if (u.get("plazo")) { await CATALOGO; const [prog, fecha] = u.get("plazo").split(":"); await calcularPlazo(prog, fecha); }
+  if (u.get("q")) { $("q").value = u.get("q"); $("fq").requestSubmit(); }
+  if (u.get("ficha")) abrirFicha();
+}
+function cargarEjemplo(nombre) {
+  const e = EJ[nombre];
+  [...NUMS,"cut"].forEach(k => $(k).value = e[k] ?? "");
+  BOOLS.forEach(k => $(k).checked = false);
+}
+document.querySelectorAll("[data-ej]").forEach(b => b.onclick = () => { cargarEjemplo(b.dataset.ej); revisar(); });
+
+// Lo último calculado en esta atención: es lo que va a la ficha. Vive solo en la memoria de la página.
+const ATENCION = {hogar:null, programas:null, resumen:null, comuna:null, plazo:null, oficinas:[], fuenteTerritorio:""};
+const listaFicha = () => document.querySelectorAll(".btn-ficha").forEach(b => b.disabled = !(ATENCION.programas || ATENCION.plazo));
+
+$("form").onsubmit = ev => { ev.preventDefault(); revisar(); };
+async function revisar() {
+  const datos = {cut:$("cut").value};
+  NUMS.forEach(k => { if ($(k).value !== "") datos[k] = Number($(k).value); });
+  if (datos.family_size != null) datos.owns_home = $("owns_home").checked;
+  BOOLS.slice(1).forEach(k => datos[k] = $(k).checked);
+  const r = await fetch("/api/chequeo",{method:"POST",body:JSON.stringify(datos)}).then(r => r.json());
+  if (r.error) { $("tarjetas").innerHTML = `<div class="vacio">${esc(r.error)}</div>`; return; }
+  pintarProgramas(r, datos);
+  pintarComuna(r.comuna);
+}
+function pintarProgramas(r, hogar) {
+  Object.assign(ATENCION, {hogar, programas:r.programas, resumen:r.resumen}); listaFicha();
+  $("resumen").innerHTML = `<div class="aviso"><b>Cumples los requisitos básicos de ${r.resumen.cumple} de ${r.resumen.total} programas.</b> ${esc(r.resumen.aviso)}</div>`;
+  $("tarjetas").innerHTML = r.programas.map((p,i) => {
+    const [cls,txt] = ESTADOS[p.status];
+    const lista = (p.fails.length ? p.fails : p.missing).map(x => `<li>${esc(x)}</li>`).join("");
+    return `<article class="tarjeta ${cls}" style="animation-delay:${i*60}ms"><span class="timbre">${txt}</span>
+      <h3>${esc(p.program)}</h3>${lista ? `<ul>${lista}</ul>` : ""}
+      ${p.note ? `<div class="pie">Ojo: ${esc(p.note)}</div>` : ""}
+      <div class="pie"><a href="${esc(p.source)}" target="_blank" rel="noopener">Ficha oficial</a> · vigente al ${esc(p.valid_as_of)}</div></article>`;
+  }).join("");
+}
+
+$("cut").onchange = async () => pintarComuna(await fetch("/api/comuna?cut=" + $("cut").value).then(r => r.json()));
+
+function cifra(valor, texto, pct, mal) {
+  return `<div class="cifra"><b>${valor}</b><span>${texto}</span>${pct == null ? "" : `<div class="barra ${mal ? "mal" : ""}"><i style="width:${Math.min(100,pct)}%"></i></div>`}</div>`;
+}
+function pintarComuna(c) {
+  if (!c || !c.datos) return;
+  const d = c.datos;
+  Object.assign(ATENCION, {comuna:d.comuna, oficinas:c.oficinas, fuenteTerritorio:c.fuente});
+  $("titulo-comuna").textContent = "¿Cómo le va a la gente en " + d.comuna + "?";
+  $("cifras").innerHTML = `<div class="cifras">
+    ${cifra(fmt(d.ds1_seleccion_pct) + " %", `de quienes postularon al DS 1 fueron seleccionados (2021 a 2025; ${fmt(d.ds1_seleccionados)} de ${fmt(d.ds1_postulantes)})`, d.ds1_seleccion_pct)}
+    ${cifra(fmt(d.ds1_pago_pct) + " %", "de quienes ganaron el DS 1 llegaron a usarlo (cohortes 2015 a 2020)", d.ds1_pago_pct)}
+    ${cifra(fmt(d.ds52_uso_pct) + " %", "de quienes ganaron el subsidio de arriendo llegaron a usarlo (2019 a 2023)", d.ds52_uso_pct, d.ds52_uso_pct < 50)}
+    ${cifra(fmt(d.sin_usar), "subsidios ganados y no usados, estimados", null)}
+    ${cifra(fmt(d.deficit), `hogares en déficit habitacional (${fmt(d.deficit_pct)} % de la comuna)`, null)}
+  </div>`;
+  $("proyectos").innerHTML = c.proyectos.length ? `<div class="nota"><b>${c.proyectos.length} proyectos con subsidio en la comuna</b> (${esc(c.fuente)})</div>
+    <div class="tabla"><table><thead><tr><th>Proyecto</th><th>Programa</th><th>Año</th><th>Estado de la obra</th><th>Viviendas</th></tr></thead><tbody>
+    ${c.proyectos.map(p => `<tr><td>${esc(p.nombre)}</td><td>${p.programa}</td><td>${p.anio || ""}</td><td>${esc(p.estado)}</td><td class="n">${fmt(p.viviendas)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<div class="vacio">El geoportal del MINVU no registra proyectos DS 19 ni DS 49 en esta comuna.</div>`;
+  $("lista-oficinas").innerHTML = c.oficinas.map(o => `<div style="margin-bottom:8px"><b>${esc(o.comuna || o.tipo)}</b> · ${esc(o.direccion)}<br>${esc(o.horario)} · tel. ${esc(o.telefono)}</div>`).join("");
+}
+
+document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { $("q").value = b.dataset.q; $("fq").requestSubmit(); });
+const HILO = "h" + Math.random().toString(36).slice(2);
+const MODOS = {respuesta_verificada:["verificada","Respuesta con citas verificadas"],fragmentos:["","Textos oficiales más cercanos"],
+  sin_respaldo:["sin","Sin respaldo en los documentos"],elegibilidad:["verificada","Requisitos revisados con reglas"],comuna:["","Cifras de la comuna"],
+  seguimiento:["verificada","Plazo calculado con reglas"]};
+$("fq").onsubmit = async ev => {
+  ev.preventDefault();
+  if (!$("q").value.trim()) return;
+  $("respuesta").innerHTML = `<div class="vacio" style="margin-top:16px">Pensando…</div>`;
+  const r = await fetch("/api/chat",{method:"POST",body:JSON.stringify({q:$("q").value,hilo:HILO,cut:$("cut").value})}).then(r => r.json());
+  const [cls,txt] = MODOS[r.modo] || ["",""];
+  let extra = "";
+  if (r.modo === "elegibilidad") {
+    pintarProgramas(r, r.hogar);
+    Object.entries(r.hogar || {}).forEach(([k,v]) => { const el = $(k); if (el) el.type === "checkbox" ? el.checked = !!v : el.value = v; });
+    extra = `<p class="nota">Mira el resultado arriba, en el paso 1. ${r.texto ? "Respóndeme aquí mismo." : ""}</p>`;
+    $("q").value = ""; $("q").focus();
+  }
+  if (r.modo === "seguimiento" && r.plazo) {
+    pintarPlazo(r.plazo); $("pl-programa").value = r.plazo.programa; etiquetaFecha();
+    if (r.plazo.precision === "dia") $("pl-fecha").value = r.plazo.emision;
+    extra = `<p class="nota">Mira la línea de tiempo arriba, en el paso 3.</p>`;
+    $("q").value = ""; $("q").focus();
+  }
+  if (r.modo === "seguimiento" && !r.plazo) { $("q").value = ""; $("q").focus(); }
+  if (r.modo === "comuna") { pintarComuna(r.comuna); $("cut").value = r.comuna.datos.cut; extra = `<p class="nota">Mira el detalle arriba, en el paso 2.</p>`; }
+  $("respuesta").innerHTML = `<div class="respuesta"><div class="modo ${cls}">${txt}${r.ms != null ? " · " + r.ms + " ms" : ""}${r.motivo ? " · " + esc(r.motivo) : ""}</div>
+    <div class="texto">${esc(r.texto || "Listo.")}</div>${extra}
+    ${(r.fuentes || []).map(cita).join("")}
+    ${r.aviso ? `<p class="nota" style="margin-top:12px">${esc(r.aviso)}</p>` : ""}
+    <div class="traza">recorrido: ${(r.traza || []).map(esc).join(" → ")}</div></div>`;
+};
+
+// ---- Subsidio ya ganado: plazos ----
+const cita = f => `<div class="cita"><q>${esc(f.quote)}</q><span class="ref">${esc(f.doc)} · ${esc(f.article)} · versión ${esc(f.version)} · <a href="${esc(f.url)}" target="_blank" rel="noopener">ver en la fuente</a></span></div>`;
+const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const fcorta = iso => { const [a,m,d] = iso.split("-"); return `${Number(d)} ${MES[m-1]} ${a}`; };
+const ms = iso => new Date(iso + "T00:00:00").getTime();
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+let PLANES = {};
+const CATALOGO = fetch("/api/plazos").then(r => r.json()).then(d => {
+  d.programas.forEach(p => PLANES[p.clave] = p);
+  $("pl-programa").innerHTML = d.programas.map(p => `<option value="${p.clave}">${esc(p.nombre)}</option>`).join("");
+  $("pl-fecha").max = isoLocal(new Date());
+  etiquetaFecha();
+});
+fetch("/api/comuna?cut=13101").then(r => r.json()).then(c => {   // las oficinas van a la ficha aunque no se elija comuna
+  if (!ATENCION.oficinas.length && c.oficinas) Object.assign(ATENCION, {oficinas:c.oficinas, fuenteTerritorio:c.fuente});
+});
+function etiquetaFecha() { const p = PLANES[$("pl-programa").value]; if (p) $("pl-etiqueta").textContent = p.fecha_base; }
+$("pl-programa").onchange = etiquetaFecha;
+// Los ejemplos se calculan desde hoy para que la demo muestre siempre el mismo estado
+const MESES_ATRAS = {por_vencer:[21,-25], vencido:[30,0], vigente:[6,0]};
+document.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => {
+  const [prog, caso] = b.dataset.pl.split(":"), [meses, dias] = MESES_ATRAS[caso], d = new Date();
+  d.setDate(1); d.setMonth(d.getMonth() - meses); d.setDate(Math.min(new Date().getDate(), 28) - dias);
+  calcularPlazo(prog, isoLocal(d));
+});
+$("fplazo").onsubmit = ev => { ev.preventDefault(); calcularPlazo($("pl-programa").value, $("pl-fecha").value); };
+async function calcularPlazo(programa, fecha) {
+  $("pl-programa").value = programa; etiquetaFecha();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) $("pl-fecha").value = fecha;
+  const r = await fetch("/api/plazo",{method:"POST",body:JSON.stringify({programa, fecha})}).then(r => r.json());
+  if (r.error) { $("plazo").innerHTML = `<div class="vacio">${esc(r.error.replace("datos no válidos: ",""))}</div>`; return; }
+  pintarPlazo(r);
+}
+function lineaTiempo(p) {
+  const ini = ms(p.emision), hoy = ms(p.hoy), ultimo = ms(p.hitos[p.hitos.length-1].fecha);
+  const fin = Math.max(hoy, ultimo) + (p.hitos.length === 1 ? (ultimo - ini) * .25 : 0), pos = t => (t - ini) / (fin - ini) * 100;
+  const lado = x => x < 11 ? " izq" : x > 89 ? " der" : "";
+  let previo = 0, antes = -99, bajo = false;
+  const tramos = p.hitos.map((h,i) => {
+    const x = pos(ms(h.fecha)), clase = i === 0 ? "t-vigencia" : (h.condicional || h.clave === "tope") ? "t-posible" : "t-extra";
+    const html = `<div class="tramo ${clase}" style="left:${previo}%;width:${x-previo}%" title="${esc(h.regla)}">${esc(h.tramo)}</div>`;
+    previo = x; return html;
+  }).join("") + (previo < 99.5 ? `<div class="tramo ${hoy > ultimo ? "t-fuera" : ""}" style="left:${previo}%;width:${100-previo}%;border:0">${hoy > ultimo ? "Fuera de todo plazo" : ""}</div>` : "");
+  const marcas = [{fecha:p.emision, etiqueta:p.fecha_base, pasado:false, x:0}, ...p.hitos.map(h => ({...h, x:pos(ms(h.fecha))}))].map(h => {
+    bajo = h.x - antes < 19 && !bajo; antes = h.x;
+    return `<div class="hito${lado(h.x)}${bajo ? " baja" : ""}${h.pasado ? " pasado" : ""}" style="left:${h.x}%"><b>${fcorta(h.fecha)}</b><span>${esc(h.etiqueta)}</span></div>`;
+  }).join("");
+  const xh = pos(hoy);
+  return `<div class="hoja linea-caja" style="margin-top:14px"><div class="linea" role="img" aria-label="Línea de tiempo: ${esc(p.resumen)}">
+    <div class="hoy${lado(xh)}" style="left:${xh}%">Hoy<br>${fcorta(p.hoy)}</div><div class="pista">${tramos}</div>${marcas}</div></div>`;
+}
+function pintarPlazo(p) {
+  ATENCION.plazo = p; listaFicha();
+  const d = p.dias_restantes, aprox = p.precision === "mes";
+  const titulo = p.estado === "vencido" ? `Venció el ${p.vencimiento_texto}` : `Vence el ${p.vencimiento_texto}`;
+  const opciones = p.opciones.map(o => { const [cls, txt] = {ahora:["", p.estado === "vencido" ? "Hoy" : "Al vencer"],mas_adelante:["no","Más adelante"],ya_paso:["no","Ya pasó"]}[o.momento];
+    return `<div class="opcion ${cls}"><b>${esc(o.titulo)}</b><span class="timbre">${txt}</span><br>${esc(o.texto)} <span class="ref" style="font-family:var(--mono);font-size:11.5px">${esc(o.fuente.article)}</span></div>`; }).join("");
+  $("plazo").innerHTML = `<div class="hoja veredicto ${p.estado}"><div><span class="timbre">${esc(p.estado_texto)}</span>
+      <h3>${aprox ? esc(p.resumen.split(":")[0].split(",")[0]) + "." : titulo}</h3>
+      <p>${esc(p.nombre)} · ${esc(p.fecha_base.toLowerCase())}: <b>${esc(p.emision_texto)}</b>.${aprox ? " Solo se indicó el mes: las fechas se cuentan desde el día 1. Revisa el día exacto en el documento." : ""}</p></div>
+      <div class="dias"><b>${p.incierto ? "?" : (aprox ? "≈" : "") + fmt(Math.abs(d))}</b><span>${p.incierto ? "falta el día exacto" : d < 0 ? "días desde que venció" : "días restantes"}</span></div></div>
+    ${lineaTiempo(p)}
+    <div class="duo" style="margin-top:14px"><div class="hoja"><h4>Pasos siguientes</h4><ol>${p.pasos.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>
+      <div class="hoja"><h4>${p.estado === "vencido" ? "Qué se puede pedir" : "Si llega a vencer, qué se puede pedir"}</h4>${opciones}</div></div>
+    ${p.fuentes.map(cita).join("")}
+    <p class="nota" style="margin-top:12px">${esc(p.aviso)} ${esc(p.nota_umbral)}</p>
+    <div class="acciones"><button type="button" class="btn-ficha">Imprimir ficha para el vecino</button><span class="nota" style="margin:0">Reglas leídas el ${esc(p.reglas_leidas_el)} en motor/plazos.json</span></div>`;
+  listaFicha();
+}
+
+// ---- Ficha para entregar al vecino (una hoja, sin datos que identifiquen a la persona) ----
+const CAMPOS_FICHA = [["age","Edad", v => v + " años"],["family_size","Personas en el hogar", v => v],["rsh_percent","Tramo del RSH", v => v + " %"],
+  ["savings_uf","Ahorro", v => fmt(v) + " UF"],["savings_account_months","Antigüedad de la libreta", v => v + " meses"],["monthly_income_uf","Ingreso mensual", v => fmt(v) + " UF"],
+  ["owns_home","Dueño de una vivienda", v => v ? "Sí" : "No"],["has_disability","Persona con discapacidad", v => v ? "Sí" : "No"],
+  ["foreigner_without_permanent_residence","Extranjero sin residencia definitiva", v => v ? "Sí" : "No"]];
+const flarga = d => `${d.getDate()} de ${["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][d.getMonth()]} de ${d.getFullYear()}`;
+function abrirFicha() {
+  const A = ATENCION, p = A.plazo, fuentes = [];
+  const nota = (texto, url) => { let i = fuentes.findIndex(f => f.url === url && f.texto === texto); if (i < 0) i = fuentes.push({texto, url}) - 1; return i + 1; };
+  const hogar = A.hogar ? CAMPOS_FICHA.filter(([k]) => A.hogar[k] != null && A.hogar[k] !== "" && !(typeof A.hogar[k] === "boolean" && !A.hogar[k] && k !== "owns_home"))
+    .map(([k,et,f]) => `<div><span>${et}</span>${esc(f(A.hogar[k]))}</div>`).join("") : "";
+  const filas = (A.programas || []).map(x => { const [,txt] = ESTADOS[x.status];
+    const detalle = x.status === "cumple_requisitos_basicos" ? "Cumple los requisitos básicos revisados." : (x.status === "falta_dato" ? "Falta saber: " : "Le falta: ") + (x.fails.length ? x.fails : x.missing).join("; ") + ".";
+    return `<tr><td>${esc(x.program)} <sup>${nota(`Ficha de ChileAtiende, vigente al ${x.valid_as_of}`, x.source)}</sup></td><td class="marca">${txt}</td><td>${esc(detalle)}${x.note ? ` <i>${esc(x.note)}</i>` : ""}</td></tr>`; }).join("");
+  const plazo = p ? `<section><h4>Subsidio ya ganado: plazos</h4><div class="plazo-f"><div>
+      <div class="grande">${esc(p.resumen.split(". Solo se indicó")[0].replace(/\.$/,""))}.</div>
+      <div>${esc(p.nombre)}. ${esc(p.fecha_base)}: ${esc(p.emision_texto)}${p.precision === "mes" ? " (solo se indicó el mes; fechas contadas desde el día 1)" : ""}. Estado al ${esc(p.hoy_texto)}: <b>${esc(p.estado_texto.toLowerCase())}</b>.</div>
+      <ul class="fechas" style="margin-top:4px"><li><b>${fcorta(p.emision)}</b> ${esc(p.fecha_base)}</li>${p.hitos.map(h => `<li><b>${fcorta(h.fecha)}</b><span>${esc(h.etiqueta)}${h.condicional ? " (condicional)" : ""} <sup>${nota(`${p.corto}, ${h.fuente.article}, versión del ${h.fuente.version}`, h.fuente.url)}</sup></span></li>`).join("")}</ul></div>
+      <div><b>Pasos siguientes</b><ol>${p.pasos.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+      ${p.estado !== "vigente" ? `<b>${p.estado === "vencido" ? "Qué se puede pedir hoy" : "Si llega a vencer, qué se puede pedir"}</b><ul>${p.opciones.filter(o => o.momento === "ahora").map(o => `<li>${esc(o.texto)} <sup>${nota(`${o.fuente.article.startsWith("Art") ? p.corto : "Ficha de ChileAtiende"}, ${o.fuente.article}, versión del ${o.fuente.version}`, o.fuente.url)}</sup></li>`).join("")}</ul>` : ""}</div></div></section>` : "";
+  const oficinas = A.oficinas.map(o => `<div><b>${esc(o.comuna || o.tipo)}</b>${o.tipo === "Serviu Regional" ? " (sede regional)" : ""}<br>${esc(o.direccion)}<br>${esc(o.horario)}<br>Tel. ${esc(o.telefono)}</div>`).join("");
+  $("ficha-hoja").innerHTML = `<div id="ficha-cuerpo"><header><div><div class="sello">Orientación en ventanilla · subsidios de vivienda</div><h1>Ficha de orientación</h1></div>
+      <div class="meta">Emitida el ${flarga(new Date())}${A.comuna ? `<br>Comuna: ${esc(A.comuna)}` : ""}<br>Sin nombre ni RUT: no identifica a la persona</div></header>
+    ${hogar ? `<section><h4>Datos del hogar, tal como se declararon</h4><div class="kv">${hogar}</div></section>` : ""}
+    ${filas ? `<section><h4>Resultado por programa</h4><table><thead><tr><th>Programa</th><th>Resultado</th><th>Qué falta u observación</th></tr></thead><tbody>${filas}</tbody></table></section>` : ""}
+    ${plazo}
+    ${oficinas ? `<section><h4>Dónde seguir el trámite: oficinas del SERVIU Metropolitano</h4><div class="ofi">${oficinas}</div></section>` : ""}
+    <section><h4>Fuentes</h4><ol class="fuentes">${fuentes.map(f => `<li>${esc(f.texto)} <i>${esc(f.url)}</i></li>`).join("")}
+      ${oficinas ? `<li value="${fuentes.length + 1}">Oficinas: ${esc(A.fuenteTerritorio)}</li>` : ""}</ol></section>
+    <div class="legal"><b>Esto es una orientación, no una resolución.</b> Se calculó con los datos declarados en la atención y con los textos oficiales citados, en las versiones indicadas. No reemplaza la postulación ni la evaluación del SERVIU, que es quien decide. Cumplir los requisitos básicos no asegura el subsidio.</div></div>`;
+  document.body.classList.add("con-ficha"); $("ficha").classList.add("abierta"); $("ficha").scrollTop = 0;
+  // Debe caber en una hoja: si el contenido pasa del alto útil de una A4 (275 mm), se reduce hasta que quepa
+  const cuerpo = $("ficha-cuerpo"), util = 275 * 96 / 25.4 * .97;
+  if (window.innerWidth >= 860) for (let z = 1; z > .72 && cuerpo.getBoundingClientRect().height > util; z -= .02) cuerpo.style.zoom = z;
+}
+function cerrarFicha() { document.body.classList.remove("con-ficha"); $("ficha").classList.remove("abierta"); }
+document.addEventListener("click", ev => { if (ev.target.closest(".btn-ficha")) abrirFicha(); });
+$("ficha-imprimir").onclick = () => window.print();
+$("ficha-cerrar").onclick = cerrarFicha;
+$("ficha").onclick = ev => { if (ev.target === $("ficha")) cerrarFicha(); };
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") cerrarFicha(); });
+</script>
+</body>
+</html>

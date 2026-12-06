@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="generado con Python" version="24.0.0">
+  <diagram id="d-casos" name="Casos de uso">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="sis" value="&lt;b&gt;Panel municipal de vivienda&lt;/b&gt;" style="rounded=1;arcSize=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#14232b;verticalAlign=bottom;labelPosition=center;verticalLabelPosition=top;fontSize=15;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="250" y="34" width="700" height="866" as="geometry" />
+        </mxCell>
+        <mxCell id="grupo0" value="PANEL DE LA COMUNA" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#f3f6f7;strokeColor=#d5dee2;verticalAlign=top;align=left;spacingLeft=8;fontSize=10;fontColor=#566871;fontFamily=Courier New;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="262" y="44" width="676" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="grupo1" value="ATENCIÓN EN VENTANILLA" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#f3f6f7;strokeColor=#d5dee2;verticalAlign=top;align=left;spacingLeft=8;fontSize=10;fontColor=#566871;fontFamily=Courier New;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="262" y="344" width="676" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="grupo2" value="ADMINISTRACIÓN" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#f3f6f7;strokeColor=#d5dee2;verticalAlign=top;align=left;spacingLeft=8;fontSize=10;fontColor=#566871;fontFamily=Courier New;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="262" y="644" width="676" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="grupo3" value="SIGUIENTE VERSIÓN" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#f3f6f7;strokeColor=#d5dee2;verticalAlign=top;align=left;spacingLeft=8;fontSize=10;fontColor=#566871;fontFamily=Courier New;connectable=0;dashed=1;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="262" y="794" width="676" height="96" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-01" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-01 · Hecho&lt;/font&gt;&lt;br&gt;Ver el diagnóstico de la comuna" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="74" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-02" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-02 · Hecho&lt;/font&gt;&lt;br&gt;Revisar hallazgos y su origen" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="126" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-03" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-03 · Hecho&lt;/font&gt;&lt;br&gt;Ubicar la demanda por sector" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="178" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-04" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-04 · Parcial&lt;/font&gt;&lt;br&gt;Comparar con otras comunas" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f7ebcf;strokeColor=#9a6400;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="230" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-05" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-05 · Parcial&lt;/font&gt;&lt;br&gt;Exportar tabla o informe" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f7ebcf;strokeColor=#9a6400;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="282" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-06" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-06 · Hecho&lt;/font&gt;&lt;br&gt;Revisar requisitos de un hogar" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="374" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-07" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-07 · Parcial&lt;/font&gt;&lt;br&gt;Consultar la norma con cita" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f7ebcf;strokeColor=#9a6400;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="426" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-08" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-08 · Pendiente&lt;/font&gt;&lt;br&gt;Calcular vencimiento del subsidio" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f8e0dc;strokeColor=#b3372c;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="478" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-09" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-09 · Pendiente&lt;/font&gt;&lt;br&gt;Entregar ficha al vecino" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f8e0dc;strokeColor=#b3372c;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="530" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-10" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-10 · Pendiente&lt;/font&gt;&lt;br&gt;Verificar entidad patrocinante" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f8e0dc;strokeColor=#b3372c;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="582" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-11" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-11 · Pendiente&lt;/font&gt;&lt;br&gt;Ingresar con cuenta municipal" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f8e0dc;strokeColor=#b3372c;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="280" y="674" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-12" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-12 · Parcial&lt;/font&gt;&lt;br&gt;Actualizar programas y reglas" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f7ebcf;strokeColor=#9a6400;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="620" y="674" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-13" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-13 · Hecho&lt;/font&gt;&lt;br&gt;Reconstruir datos de la comuna" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1.6;" vertex="1" parent="1">
+          <mxGeometry x="620" y="726" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-14" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-14 · Siguiente versión&lt;/font&gt;&lt;br&gt;Seguir casos y enviar avisos" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#566871;strokeWidth=1.6;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+          <mxGeometry x="280" y="824" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="cu-15" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;CU-15 · Siguiente versión&lt;/font&gt;&lt;br&gt;Orientarse sin intermediario" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#ffffff;strokeColor=#566871;strokeWidth=1.6;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+          <mxGeometry x="620" y="824" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="int1" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;función interna · Hecho&lt;/font&gt;&lt;br&gt;Aplicar reglas de diagnóstico" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="620" y="100" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="int2" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;función interna · Hecho&lt;/font&gt;&lt;br&gt;Estimar demanda por perfil" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="620" y="204" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="int3" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;función interna · Hecho&lt;/font&gt;&lt;br&gt;Aplicar reglas de elegibilidad" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#dff1e7;strokeColor=#1b7a4b;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="620" y="374" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="int4" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;función interna · Parcial&lt;/font&gt;&lt;br&gt;Redactar y verificar la cita" style="ellipse;whiteSpace=wrap;html=1;fontSize=12;fillColor=#f7ebcf;strokeColor=#9a6400;strokeWidth=1;" vertex="1" parent="1">
+          <mxGeometry x="620" y="426" width="300" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="act-encargado" value="Encargado de vivienda" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="77" y="169" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc1" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-encargado" target="cu-01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc2" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-encargado" target="cu-02">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc3" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-encargado" target="cu-03">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc4" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-encargado" target="cu-04">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc5" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-encargado" target="cu-05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="act-direccion" value="Dirección municipal" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="77" y="25" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc6" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-direccion" target="cu-01">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="act-funcionario" value="Funcionario de atención" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="77" y="495" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc7" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-funcionario" target="cu-06">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc8" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-funcionario" target="cu-07">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc9" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-funcionario" target="cu-08">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc10" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-funcionario" target="cu-09">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc11" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-funcionario" target="cu-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc12" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-funcionario" target="cu-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc13" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;dashed=1;" edge="1" parent="1" source="act-funcionario" target="cu-14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc14" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-direccion" target="cu-05">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc15" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="act-encargado" target="cu-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="act-operador" value="Operador del producto" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1073" y="691" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act-familia" value="Familia" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=12;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1073" y="801" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="sis-modelo" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;«sistema»&lt;/font&gt;&lt;br&gt;Modelo de lenguaje" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e6ecef;strokeColor=#14232b;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="424" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="sis-fuentes" value="&lt;font style=&quot;font-size:9px&quot; color=&quot;#566871&quot;&gt;«sistema»&lt;/font&gt;&lt;br&gt;Fuentes públicas&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;MINVU, Censo, RSH, BCN&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e6ecef;strokeColor=#14232b;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="572" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc16" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="cu-12" target="act-operador">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc17" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="cu-13" target="act-operador">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc18" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="cu-13" target="sis-fuentes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc19" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;" edge="1" parent="1" source="int4" target="sis-modelo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="asoc20" value="" style="endArrow=none;html=1;rounded=0;strokeColor=#566871;dashed=1;" edge="1" parent="1" source="cu-15" target="act-familia">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inc1" value="«include»" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;strokeColor=#14232b;fontSize=10;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cu-01" target="int1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inc2" value="«include»" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;strokeColor=#14232b;fontSize=10;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cu-02" target="int1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inc3" value="«include»" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;strokeColor=#14232b;fontSize=10;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cu-03" target="int2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inc4" value="«include»" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;strokeColor=#14232b;fontSize=10;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cu-06" target="int3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="inc5" value="«include»" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;strokeColor=#14232b;fontSize=10;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cu-07" target="int4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ley-hecho" value="Hecho" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#dff1e7;strokeColor=#1b7a4b;" vertex="1" parent="1">
+          <mxGeometry x="250" y="912" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="ley-parcial" value="Parcial" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f7ebcf;strokeColor=#9a6400;" vertex="1" parent="1">
+          <mxGeometry x="430" y="912" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="ley-pendiente" value="Pendiente" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#f8e0dc;strokeColor=#b3372c;" vertex="1" parent="1">
+          <mxGeometry x="610" y="912" width="160" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="ley-futuro" value="Siguiente versión" style="ellipse;whiteSpace=wrap;html=1;fontSize=11;fillColor=#ffffff;strokeColor=#566871;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="790" y="912" width="160" height="30" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,110 @@
+# HABITA+
+
+Plataforma de orientación y gestión de vivienda para municipalidades, con portal para vecinos. Prototipo del hackathon Hack Infra Futuro (track Sociedad, Ciudades y Territorio).
+
+## Correr
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python server.py --puerto 8040
+./probar.sh        # prueba de humo, 23 chequeos
+```
+
+| Ruta | Qué es |
+|---|---|
+| `/habita` | Prototipo de interfaces: cara vecino y cara funcionario, con asistente |
+| `/municipio` | Panel municipal: comuna, comparar, catastro, región, informe |
+| `/` | Atención en ventanilla: requisitos, plazos, conversación y ficha |
+
+## Qué es real y qué no
+
+- Reales: cifras por comuna y unidad vecinal (MINVU, Censo 2024, Registro Social de Hogares), reglas de programas (ChileAtiende) y plazos con cita literal (BCN).
+- De ejemplo: los hogares del catastro, los casos de seguimiento y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
+- Sin probar: cualquier modelo de lenguaje real. La llave va en un `.env` junto a `server.py` (`INKLING_API_KEY`); nunca se sube.
+- `preparar_datos.py`, `territorio/construir.py` y `territorio/catastro.py` regeneran `datos_demo/` desde datos crudos que no están en este repositorio.
+
+Documentos de diseño e investigación en `docs/`.
+
+---
+
+# Notas técnicas de la demo original
+
+
+Orientador de subsidios de vivienda para una familia de la Región Metropolitana. Cuatro piezas separadas, más una ficha imprimible:
+
+| Paso | Qué hace | Cómo | Archivo |
+|---|---|---|---|
+| 1. Tu hogar | Dice qué requisitos básicos cumple el hogar en cada programa y cuánto le falta | Reglas en código, con ficha oficial y fecha. Ningún modelo decide | `motor/rules.py` |
+| 2. Tu comuna | Tasa de selección, cuántos logran usar el subsidio, proyectos y oficinas del SERVIU | Consulta a tablas del MINVU | `datos_demo/territorio.json` |
+| 3. Ya gané el subsidio | Con el programa y la fecha del certificado: vencimiento, días restantes, estado (vigente, por vencer, vencido), qué se puede pedir y pasos, en una línea de tiempo | Plazos guardados como datos, cada uno con artículo, cita literal, enlace y fecha de versión. Ningún modelo calcula | `motor/plazos.json`, `motor/plazos.py` |
+| 4. Tus dudas | Busca en decretos y fichas y muestra la cita con su enlace | Búsqueda por palabras con glosario coloquial; con modelo, un verificador exige cita literal | `motor/retrieval.py`, `motor/answer.py` |
+
+**Ficha para el vecino.** El botón «Imprimir ficha para el vecino» abre una vista previa de una hoja A4 con los
+datos del hogar declarados (nunca nombre ni RUT), el resultado por programa con lo que falta, los plazos si se
+calcularon, las oficinas del SERVIU, las fuentes con su fecha y el aviso de que es orientación. Se arma en el
+navegador con lo calculado en la atención, no se guarda en el servidor, y se reduce sola hasta caber en una hoja.
+
+## Orquestación (LangGraph)
+
+`motor/grafo.py` define el recorrido de cada mensaje; el diagrama está en `grafo.mmd` (Mermaid) y se regenera con
+`DEMO_NO_ENV=1 .venv/bin/python motor/grafo.py > grafo.mmd`.
+
+```
+limpiar → enrutar ─┬→ elegibilidad   reglas; si falta un dato lo pregunta y lo recuerda en la conversación
+                   ├→ seguimiento    subsidio ya ganado: extrae programa y fecha ("gané el DS1 en marzo de 2025"),
+                   │                 pregunta lo que falte, lo recuerda y calcula con motor/plazos.py
+                   ├→ comuna         cifras y proyectos desde tablas
+                   └→ buscar → redactar → verificar ─┬→ listo
+                                  ↑                  ├→ reformular (una vez) → redactar
+                                                     └→ abstenerse ("no lo sé")
+```
+
+El modelo solo actúa en `redactar`. `verificar` rechaza toda respuesta cuya cita no esté literal en el fragmento
+oficial, que traiga una cifra sin cita o que prometa elegibilidad. La página muestra el recorrido bajo cada respuesta.
+
+## Correr
+
+```sh
+uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
+.venv/bin/python server.py            # http://localhost:8000
+./probar.sh                           # prueba de humo: 20 chequeos (P=8941 ./probar.sh para otro puerto)
+.venv/bin/python motor/plazos.py      # plazos: citas literales contra el corpus y casos vigente, por vencer, vencido
+.venv/bin/python motor/plazos.py ds01 2025-03-10   # un cálculo suelto por terminal
+```
+
+Plazos por API: `curl -X POST localhost:8000/api/plazo -d '{"programa":"ds01","fecha":"2025-03-10"}'`
+(`fecha` acepta `AAAA-MM-DD` o `AAAA-MM`; `hoy` es opcional y solo sirve para pruebas reproducibles).
+`GET /api/plazos` lista los programas con regla y los que no la tienen, con el motivo.
+
+Para dejar la demo armada al abrir: `http://localhost:8000/?ej=maria&q=¿Puedo vender la casa del DS49?`.
+También `plazo=ds01:2025-03-10` (calcula el paso 3) y `ficha=1` (abre la ficha). La ficha en PDF, sin tocar nada:
+
+```sh
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-pdf-header-footer \
+  --window-size=1300,1000 --virtual-time-budget=8000 --print-to-pdf=ficha.pdf \
+  "http://localhost:8000/?ej=maria&plazo=ds01:2023-06-20&ficha=1"
+```
+
+Con modelo (opcional): `INKLING_API_KEY` en el entorno o en el `.env` de la raíz. Sin llave, el paso 3 muestra los
+fragmentos oficiales más cercanos en vez de una respuesta redactada. Otro proveedor compatible con OpenAI:
+`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`.
+
+## Datos
+
+`python preparar_datos.py` regenera `datos_demo/` (1,5 MB) desde `datos/vivienda/`:
+- `chunks.jsonl`: 6 decretos (BCN) y 11 fichas de ChileAtiende, por artículo, con fecha de versión y enlace.
+- `territorio.json`: 52 comunas, 556 proyectos DS 19 y DS 49, 5 oficinas del SERVIU. Corte: octubre de 2026.
+
+## Límites conocidos
+
+- Las reglas cubren DS 49 individual, DS 1 tramos 1 a 3 y arriendo (DS 52). Valores leídos el 6-dic-2026; cambian con cada llamado.
+- Plazos de un subsidio ganado: DS 1 (arts. 28 y 36), DS 49 (arts. 28 y 64), DS 52 (arts. 32 y 33) y DS 10 (arts. 46 y 63). Sin regla, y el sistema lo dice en vez de inventar: DS 19, DS 27 (la vigencia depende del tipo de proyecto) y leasing.
+- En el DS 52 el plazo corre desde la publicación de la nómina de seleccionados, no desde un certificado. El corpus no trae un plazo específico para presentar el contrato de arriendo: solo los 24 meses para el primer pago y el tope de 8 años.
+- Los plazos se cuentan en meses calendario desde la fecha indicada. Con solo mes y año se cuenta desde el día 1 y no se afirma que venció si el mes de vencimiento aún corre. No se consideran prórrogas ya otorgadas ni decretos transitorios: el estado real lo confirma el SERVIU.
+- El aviso de «por vencer» a menos de 90 días es un criterio de la herramienta, no de la norma. Si se actualiza `chunks.jsonl` y un artículo cambió, `motor/plazos.py` falla hasta corregir `plazos.json`.
+- La ficha lista las oficinas del SERVIU Metropolitano; no trae cifras de la comuna ni las citas completas (remite a las fuentes numeradas). Probada en Chrome; el ajuste a una hoja usa `zoom` de CSS.
+- "Cumple lo básico" no es "elegible": la selección depende del puntaje y los cupos.
+- La respuesta redactada por modelo no se ha probado con un modelo real (sin llave); el ciclo rechazar, reformular y abstenerse se probó con un modelo simulado. Sin modelo no hay forma fiable de detectar una pregunta sin respuesta.
+- Las tablas de los decretos vienen como imagen en la BCN; esos valores no están en el corpus.
+- "Subsidios sin usar" es una estimación a partir de cohortes del MINVU.
+- No pide ni guarda RUT; si alguien lo escribe en una pregunta, se borra antes de procesarla.

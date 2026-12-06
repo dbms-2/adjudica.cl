@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="generado con Python" version="24.0.0">
+  <diagram id="d-terr" name="4. Motor territorial">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1330" pageHeight="810" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="terr-g-a" value="PERFILES Y DEMANDA POR UNIDAD VECINAL" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9aa9b0;verticalAlign=top;align=left;spacingLeft=8;fontSize=11;fontColor=#566871;fontFamily=Courier New;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="40" width="1314" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-g-b" value="DIAGNÓSTICO DE LA COMUNA" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9aa9b0;verticalAlign=top;align=left;spacingLeft=8;fontSize=11;fontColor=#566871;fontFamily=Courier New;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="8" y="540" width="1314" height="256" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-uv" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;unidades_vecinales_rm.gpkg&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;RSH: hogares por tramo y unidad vecinal&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Min. de Desarrollo Social, junio de 2024&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-def" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;deficit_habitacional_2024_rm.gpkg&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;68.945 manzanas, 2.557.483 hogares&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;MINVU sobre el Censo 2024&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="220" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-rsh" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;rsh_202611_comunal.csv&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;hogares y hacinados por tramo y comuna&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;RSH, noviembre de 2026&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="370" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-cargar" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;cargar_uv()&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;7 tramos del RSH por unidad vecinal&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:128&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="70" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-cargar_s" value="&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Supuesto 3: «entre 1 y 9» se estima con el&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;saldo del total de la unidad; sin total, 5&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f7ebcf;strokeColor=#9a6400;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="132" width="270" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-nec" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;necesidad_por_uv()&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;5 necesidades sumadas por unidad vecinal&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;1 manzana sin unidad (25 hogares)&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:141&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="220" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-nec_s" value="&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Supuesto 1: la manzana pertenece a la unidad&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;vecinal donde cae su punto interior&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f7ebcf;strokeColor=#9a6400;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="282" width="270" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-tasa" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;rsh_comunal()&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;hogares y tasa de hacinamiento por tramo&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:165&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="370" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-prog" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;programa_principal()&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;matriz de 35 perfiles × 6 programas&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:177&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="70" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-prog_s" value="&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Supuestos 4 a 6: déficit → vivienda nueva;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;ampliable → DS 27 hasta 60 %; arriendo aparte&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f7ebcf;strokeColor=#9a6400;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="132" width="270" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-perf" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;perfiles_por_uv()&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;hogares por unidad, necesidad y tramo&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;45.487 filas · 1.355 unidades vecinales&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:184&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="220" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-perf_s" value="&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Supuesto 2: por tramos de la unidad (o de la&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;comuna), ponderados por hacinamiento comunal&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f7ebcf;strokeColor=#9a6400;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="282" width="270" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-dem" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;demanda (pivot_table)&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;hogares por unidad vecinal y programa&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;DS 52 aparte, como alternativa&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:260&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="370" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-pj" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;programas.json&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;tramos, necesidades y programas&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="70" width="220" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-pq" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;uv_perfil.parquet&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;perfiles por unidad vecinal&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="220" width="220" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-cj" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;municipio/{cut}.json&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;52 comunas: demanda, mapa,&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;hallazgos, control, parecidas&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="370" width="220" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-cj_s" value="&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Supuesto 7: déficit por manzana algo&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;menor que la cifra comunal (control)&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f7ebcf;strokeColor=#9a6400;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="432" width="220" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-ij" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;municipio/indice.json&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;comunas, supuestos, cobertura,&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;indicadores, reglas, fuentes&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="570" width="220" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-ind" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;indicadores_vivienda_rm_comunal.csv&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;52 comunas, estadísticas del MINVU&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="570" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-med" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;medianas&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;mediana regional de 8 indicadores&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:272&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="570" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-hal" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;diagnosticar() y hallazgos&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;D1 a D8 contra la mediana; T1: 20 % de&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;unidades; P1: proyectos detenidos&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;construir.py:218&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="570" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-rj" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;reglas_diagnostico.json&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;8 reglas: indicador, sentido y margen&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="370" y="710" width="270" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-tj" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;territorio.json&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;estado de los proyectos&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcedf0;strokeColor=#0b6b78;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="850" y="710" width="160" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e0" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-uv" target="terr-cargar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e1" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-def" target="terr-nec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e2" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-rsh" target="terr-tasa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e3" value="polígonos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-cargar_s" target="terr-nec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e4" value="tramos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.2097;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-cargar" target="terr-perf">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="672" y="101" />
+              <mxPoint x="672" y="233" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="terr-e5" value="necesidad" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-nec" target="terr-perf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e6" value="tasas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7903;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-tasa" target="terr-perf">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="672" y="401" />
+              <mxPoint x="672" y="269" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="terr-e7" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-pj" target="terr-prog">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e8" value="programa del perfil" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-prog_s" target="terr-perf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e9" value="escribe" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-perf" target="terr-pq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e10" value="suma hogares" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-perf_s" target="terr-dem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e11" value="demanda" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.2581;exitDx=0;exitDy=0;entryX=0;entryY=0.2581;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-dem" target="terr-cj">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e12" value="lee" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-ind" target="terr-med">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e13" value="compara" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-med" target="terr-hal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e14" value="T1: concentración" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-dem" target="terr-hal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e15" value="reglas D1 a D8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.1481;entryY=1;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-rj" target="terr-hal">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="780" y="741" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="terr-e16" value="P1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.7037;entryY=1;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-tj" target="terr-hal">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="terr-e17" value="hallazgos" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.3065;exitDx=0;exitDy=0;entryX=0;entryY=0.7419;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-hal" target="terr-cj">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="589" />
+              <mxPoint x="1050" y="416" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="terr-e18" value="resumen" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.6935;exitDx=0;exitDy=0;entryX=0;entryY=0.6935;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="terr-hal" target="terr-ij">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

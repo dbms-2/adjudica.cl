@@ -1,0 +1,32 @@
+#!/bin/sh
+# Prueba de humo del flujo de demo: levanta el servidor, revisa los tres servicios y lo apaga.
+cd "$(dirname "$0")" || exit 1
+PY="${PY:-.venv/bin/python}"; P="${P:-8931}"; U="http://127.0.0.1:$P"
+DEMO_NO_ENV=1 "$PY" server.py --puerto $P >/dev/null 2>&1 & S=$!
+trap 'kill $S 2>/dev/null' EXIT; sleep 3
+ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; F=1; fi; }
+ok "comunas"  "$(curl -s $U/api/comunas)" '"Maipú"'
+ok "chequeo"  "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false,"cut":"13119"}')" 'le faltan 18 UF'
+ok "comuna"   "$(curl -s "$U/api/comuna?cut=13119")" '"sin_usar": 2042'
+ok "pregunta" "$(curl -s -X POST $U/api/pregunta -d '{"q":"¿En cuántos años puedo vender la casa del DS49?"}')" 'plazo de cinco años'
+ok "sin rut"  "$(curl -s -X POST $U/api/pregunta -d '{"q":"mi rut es 12.345.678-9"}')" 'RUT omitido'
+ok "chat reglas" "$(curl -s -X POST $U/api/chat -d '{"q":"Tengo 34 años, dos hijos y 12 UF ahorradas, ¿a qué subsidio califico?","hilo":"t"}')" 'enrutar:elegibilidad'
+ok "chat memoria" "$(curl -s -X POST $U/api/chat -d '{"q":"40","hilo":"t"}')" '"rsh_percent": 40'
+ok "chat norma" "$(curl -s -X POST $U/api/chat -d '{"q":"¿En cuántos años puedo vender la casa del DS49?","hilo":"t"}')" 'plazo de cinco años'
+ok "chat comuna" "$(curl -s -X POST $U/api/chat -d '{"q":"¿Cuántos proyectos hay en Maipú?","hilo":"t"}')" 'enrutar:comuna'
+ok "panel municipal" "$(curl -s "$U/api/municipio?cut=13127")" '"comuna": "Recoleta"'
+ok "catastro sintético" "$(curl -s "$U/api/catastro?cut=13131")" '"sintetico": true'
+ok "catastro clasificado" "$(curl -s "$U/api/catastro?cut=13131")" '"lista": "falta_poco"'
+ok "plazos: reglas y citas" "$("$PY" motor/plazos.py)" '^ok  plazos'
+ok "plazo vigente" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds01","fecha":"2026-01-15","hoy":"2026-12-06"}')" '"vencimiento": "2027-10-15".*"estado": "vigente"'
+ok "plazo por vencer" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds01","fecha":"2025-03-10","hoy":"2026-12-06"}')" '"dias_restantes": 4, "estado": "por_vencer"'
+ok "plazo vencido" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds01","fecha":"2023-06-20","hoy":"2026-12-06"}')" '"estado": "vencido".*hasta 180 días corridos'
+ok "plazo con cita" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds49","fecha":"2025-08-01"}')" 'será de 21 meses, contados desde la fecha de su emisión'
+ok "plazo sin regla" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds19","fecha":"2025-08-01"}')" 'datos no válidos: El DS 19 no fija'
+ok "chat seguimiento" "$(curl -s -X POST $U/api/chat -d '{"q":"Gané el DS1 en marzo de 2025, ¿cuándo se me vence?","hilo":"s"}')" '31 de diciembre de 2026.*enrutar:seguimiento'
+ok "chat pide fecha" "$(curl -s -X POST $U/api/chat -d '{"q":"Me salió el DS49, ¿hasta cuándo tengo para usarlo?","hilo":"s2"}')" '¿en qué mes y año'
+ok "chat recuerda programa" "$(curl -s -X POST $U/api/chat -d '{"q":"mayo de 2024","hilo":"s2"}')" '"vencimiento": "2026-02-01"'
+ok "ficha en la página" "$(curl -s $U/)" 'id="ficha-hoja"'
+if [ ! -d ../../datos/vivienda ]; then echo "--    motor territorial: omitido, necesita los datos crudos (no están en este repositorio)"
+elif "$PY" territorio/probar_motor.py >/dev/null 2>&1; then echo "ok    motor territorial"; else echo "FALLA motor territorial"; F=1; fi
+exit ${F:-0}

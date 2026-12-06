@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="generado con Python" version="24.0.0">
+  <diagram id="d-grafo" name="3. Grafo de conversación">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1360" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="grafo-START" value="&lt;b&gt;inicio&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="439" width="54" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-limpiar" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;limpiar&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;borra RUT, corta a 500&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;reinicia traza e intento&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:115&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="100" y="420" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-enrutar" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;enrutar&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;extrae datos del mensaje&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;y elige la ruta&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:120&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="310" y="420" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-modelo" value="&lt;b&gt;Modelo de lenguaje&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;externo, temperatura 0&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f7ebcf;strokeColor=#9a6400;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="840" y="50" width="160" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-buscar" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;buscar&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;dep.recuperar(): BM25&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;con filtro de programa&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:202&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="600" y="180" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-redactar" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;redactar&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;con llave: modelo&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;sin llave: fragmentos&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:212&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="840" y="180" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-verificar" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;verificar&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;cita literal, cifras con&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;cita, sin prometer&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:223&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="180" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-reformular" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;reformular&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;10 fragmentos, sin&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;filtro de programa&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:206&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="840" y="330" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-abstenerse" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;abstenerse&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;«No encontré respaldo»&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;modo sin_respaldo&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:237&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="470" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-comuna" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;comuna&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;cifras y proyectos&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;desde territorio.json&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:197&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="600" y="600" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-elegibilidad" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;elegibilidad&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;reglas en código;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;pregunta el dato que falta&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:153&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="600" y="730" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-seguimiento" value="&lt;font face=&quot;Courier New&quot; style=&quot;font-size:11px&quot;&gt;&lt;b&gt;seguimiento&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;subsidio ya ganado: plazo&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;desde plazos.json con cita&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;grafo.py:162&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="600" y="860" width="160" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-END" value="&lt;b&gt;fin&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#14232b;fontSize=12;align=center;spacingLeft=4;" vertex="1" parent="1">
+          <mxGeometry x="1290" y="180" width="50" height="754" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-n0" value="&lt;b&gt;Memoria de la conversación&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;MemorySaver por thread_id (el «hilo» que envía la página).&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Se conservan hogar, seguimiento, cut y esperando;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;el resto se reinicia en limpiar. El nodo que pide un dato lo anota&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;en «esperando» y enrutar lo lee al turno siguiente.&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="840" y="662" width="391.5" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-n1" value="&lt;b&gt;Ruta seguimiento&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Si falta el programa o la fecha del certificado, lo pide&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;(seg_programa, seg_fecha). Con ambos, plazos.calcular() entrega&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;vencimiento, estado y cita. Sin regla de plazos, lo dice: no inventa.&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="840" y="794" width="408.75" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-n2" value="&lt;b&gt;Dónde interviene el modelo&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Solo en redactar, y lo que escribe pasa por verificar.&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;Sin llave, redactar entrega los fragmentos y verificar los&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;devuelve sin juicio (traza «verificar:omitido»).&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="20" y="546" width="345.5" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-n3" value="&lt;b&gt;Cómo decide enrutar&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;seguimiento: dice que ya ganó un subsidio y pregunta por su plazo o da una fecha.&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;elegibilidad: responde un dato pedido, trae dos o más datos del hogar&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;o pregunta «¿califico?», «¿qué me falta?».&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;comuna: nombra una comuna y pide cifras, proyectos u oficinas.&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot; color=&quot;#566871&quot;&gt;norma: todo lo demás.&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="20" y="46" width="477.75" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-START" target="grafo-limpiar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-limpiar" target="grafo-enrutar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e2" value="elegibilidad" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-enrutar" target="grafo-elegibilidad">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="457" />
+              <mxPoint x="505" y="767" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grafo-e3" value="seguimiento" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-enrutar" target="grafo-seguimiento">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="457" />
+              <mxPoint x="505" y="897" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grafo-e4" value="comuna" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-enrutar" target="grafo-comuna">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="457" />
+              <mxPoint x="505" y="637" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grafo-e5" value="norma" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-enrutar" target="grafo-buscar">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="505" y="457" />
+              <mxPoint x="505" y="217" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grafo-e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-buscar" target="grafo-redactar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e7" value="borrador" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-redactar" target="grafo-verificar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e8" value="llamar_modelo()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;startArrow=block;startFill=1;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-redactar" target="grafo-modelo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e9" value="listo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.04907;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;fontFamily=Courier New;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-verificar" target="grafo-END">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e10" value="rechazada, intento 0" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-verificar" target="grafo-reformular">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1120" y="367" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="grafo-e11" value="reintenta" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-reformular" target="grafo-redactar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e12" value="rechazada, intento 1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-verificar" target="grafo-abstenerse">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.4337;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-abstenerse" target="grafo-END">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.6061;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-comuna" target="grafo-END">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.7785;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-elegibilidad" target="grafo-END">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="grafo-e16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;jettySize=auto;orthogonalLoop=1;fontSize=11;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.9509;entryDx=0;entryDy=0;endArrow=block;endFill=1;strokeColor=#14232b;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grafo-seguimiento" target="grafo-END">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

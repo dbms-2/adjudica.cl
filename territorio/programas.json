@@ -1,0 +1,30 @@
+{
+  "_nota": "Programas como datos. Cada programa declara a qué perfiles sirve (necesidad habitacional y tramo máximo del Registro Social de Hogares). El orden importa: el primer programa no alternativo que calza es el 'principal' del perfil, para no contar dos veces al mismo hogar. Agregar un programa o un sistema de subsidios distinto es agregar entradas aquí.",
+  "tramos": [40, 50, 60, 70, 80, 90, 100],
+  "necesidades": {
+    "allegado": "Hogar allegado (comparte vivienda con otro hogar)",
+    "nucleo_hacinado": "Núcleo allegado y hacinado dentro de un hogar",
+    "irrecuperable": "Vivienda irrecuperable",
+    "hacinada_no_ampliable": "Vivienda hacinada que no se puede ampliar",
+    "hacinada_ampliable": "Vivienda hacinada que se puede ampliar"
+  },
+  "_nota_necesidades": "Las cuatro primeras son los componentes del déficit habitacional cuantitativo del MINVU (Censo 2024): requieren una vivienda nueva. 'hacinada_ampliable' es viviendas hacinadas menos las no ampliables: no es parte del déficit cuantitativo y se atiende con ampliación.",
+  "programas": [
+    {"id": "ds27", "nombre": "Mejoramiento y ampliación de vivienda (DS 27)", "corto": "Ampliación (DS 27)", "necesidades": ["hacinada_ampliable"], "tramo_max": 60,
+     "cupos_2026_pais": 70565, "verificado": true,
+     "fuente": "ChileAtiende, ficha 5180 (03-11-2026), requisitos: «En el caso de las postulaciones individuales, las personas no deben superar el tramo del 60 % del RSH. Para postulaciones grupales, el 60 % de los integrantes del grupo que postula, debe pertenecer hasta el 60 %». Cupos: Circular N° 5 de 2026.",
+     "nota": "Se modela la postulación individual (hasta el tramo 60 %). En postulaciones grupales hasta el 40 % del grupo puede superar ese tramo, por lo que la cifra es conservadora."},
+    {"id": "ds49", "nombre": "Vivienda para sectores vulnerables (DS 49)", "corto": "Vulnerables (DS 49)", "necesidades": ["allegado", "nucleo_hacinado", "irrecuperable", "hacinada_no_ampliable"], "tramo_max": 40,
+     "cupos_2026_pais": 19587, "verificado": true, "fuente": "ChileAtiende, ficha 37960 (16-11-2026); Circular N° 5 de 2026"},
+    {"id": "ds1_t1", "nombre": "Sectores medios, tramo 1 (DS 1)", "corto": "DS 1, tramo 1", "necesidades": ["allegado", "nucleo_hacinado", "irrecuperable", "hacinada_no_ampliable"], "tramo_max": 60,
+     "cupos_2026_pais": null, "verificado": true, "fuente": "ChileAtiende, ficha 19094 (27-11-2026)"},
+    {"id": "ds1_t2", "nombre": "Sectores medios, tramo 2 (DS 1)", "corto": "DS 1, tramo 2", "necesidades": ["allegado", "nucleo_hacinado", "irrecuperable", "hacinada_no_ampliable"], "tramo_max": 80,
+     "cupos_2026_pais": null, "verificado": true, "fuente": "ChileAtiende, ficha 5172 (27-11-2026)"},
+    {"id": "ds1_t3", "nombre": "Sectores medios, tramo 3 (DS 1)", "corto": "DS 1, tramo 3", "necesidades": ["allegado", "nucleo_hacinado", "irrecuperable", "hacinada_no_ampliable"], "tramo_max": 100,
+     "cupos_2026_pais": null, "verificado": true, "fuente": "ChileAtiende, ficha 5436 (27-11-2026). Sobre el 90 % hay un límite de renta no modelado."},
+    {"id": "ds52", "nombre": "Subsidio de arriendo (DS 52)", "corto": "Arriendo (DS 52)", "necesidades": ["allegado", "nucleo_hacinado"], "tramo_max": 70, "alternativa": true,
+     "cupos_2026_pais": 20000, "verificado": true, "fuente": "ChileAtiende, ficha 29888 (03-12-2026); Circular N° 5 de 2026",
+     "nota": "Es una alternativa: los mismos hogares ya están contados en el programa de vivienda que les corresponde."}
+  ],
+  "cupos_ds1_2026_pais": 16717
+}

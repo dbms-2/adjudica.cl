@@ -1,0 +1,317 @@
+{
+  "leido_el": "2026-12-06",
+  "origen": "datos_demo/chunks.jsonl (decretos en la Biblioteca del Congreso y fichas de ChileAtiende)",
+  "umbral_por_vencer_dias": 90,
+  "nota_umbral": "El aviso de «por vencer» a menos de 90 días es un criterio de esta herramienta, no un plazo de la norma.",
+  "sin_regla": {
+    "ds19": "El DS 19 no fija en el corpus un plazo de vigencia del certificado para la familia: la vivienda se reserva dentro de un proyecto.",
+    "ds27": "El DS 27 fija vigencias distintas según el tipo de proyecto (12 o 18 meses, arts. 68, 75 y 96); sin saber el capítulo del proyecto no se calcula.",
+    "leasing": "No hay regla de vigencia del subsidio de leasing habitacional en los documentos cargados."
+  },
+  "programas": {
+    "ds01": {
+      "nombre": "DS 1, subsidio para sectores medios",
+      "corto": "DS 1",
+      "fecha_base": "Fecha de emisión del certificado",
+      "que_vence": "el certificado de subsidio",
+      "hitos": [
+        {
+          "clave": "vencimiento",
+          "etiqueta": "Vence el certificado",
+          "meses": 21,
+          "desde": "base",
+          "regla": "El certificado tiene una vigencia de 21 meses contados desde su fecha de emisión.",
+          "chunk": "ds01-9147755-0",
+          "articulo": "Artículo 28",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1026260&idParte=9147755",
+          "version": "2011-06-06",
+          "cita": "El período de vigencia de los certificados de subsidio será de 21 meses, contados desde la fecha de su emisión consignada en el respectivo certificado.",
+          "tramo": "Vigencia: 21 meses"
+        },
+        {
+          "clave": "cobro",
+          "etiqueta": "Límite para presentarlo a cobro",
+          "meses": 18,
+          "desde": "vencimiento",
+          "regla": "El certificado puede presentarse a cobro al SERVIU hasta 18 meses después del término de su vigencia.",
+          "chunk": "ds01-9147766-0",
+          "articulo": "Artículo 36",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1026260&idParte=9147766",
+          "version": "2020-12-18",
+          "cita": "El certificado de subsidio podrá ser presentado a cobro al SERVIU hasta 18 meses después de la fecha de término de su vigencia",
+          "tramo": "Plazo de cobro: 18 meses"
+        },
+        {
+          "clave": "tope",
+          "etiqueta": "Tope de vigencia",
+          "meses": 60,
+          "desde": "base",
+          "regla": "Con nuevos plazos incluidos, la vigencia no puede pasar de 60 meses desde su inicio.",
+          "chunk": "ds01-9147766-0",
+          "articulo": "Artículo 36",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1026260&idParte=9147766",
+          "version": "2020-12-18",
+          "cita": "En todo caso, el plazo de vigencia del certificado de subsidio no podrá exceder de 60 meses, contados desde la fecha de inicio de su período de vigencia.",
+          "tramo": "Se puede pedir nuevo plazo de hasta 180 días"
+        }
+      ],
+      "opciones": [
+        {
+          "titulo": "Presentarlo a cobro",
+          "hasta": "cobro",
+          "texto": "Terminada la vigencia, el certificado puede presentarse a cobro al SERVIU hasta el {cobro}, con los antecedentes del artículo 33 (compra) o del artículo 34 (construcción).",
+          "chunk": "ds01-9147766-0",
+          "articulo": "Artículo 36",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1026260&idParte=9147766",
+          "version": "2020-12-18",
+          "cita": "El certificado de subsidio podrá ser presentado a cobro al SERVIU hasta 18 meses después de la fecha de término de su vigencia"
+        },
+        {
+          "titulo": "Pedir un nuevo plazo de hasta 180 días",
+          "desde": "cobro",
+          "hasta": "tope",
+          "texto": "Pasado el {cobro}, si aún no se cumplen los requisitos para el pago, se puede pedir al SERVIU un nuevo plazo de vigencia de hasta 180 días corridos. Lo otorga la SEREMI por resolución fundada y nunca más allá del {tope}.",
+          "chunk": "ds01-9147766-0",
+          "articulo": "Artículo 36",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1026260&idParte=9147766",
+          "version": "2020-12-18",
+          "cita": "el beneficiario podrá solicitar un nuevo plazo de vigencia al SERVIU, el que si lo estima procedente, requerirá al Secretario Regional Ministerial de Vivienda y Urbanismo que otorgue, mediante resoluciones fundadas, un nuevo plazo de vigencia de hasta 180 días corridos, contados desde la fecha de la resolución que otorga el nuevo plazo."
+        },
+        {
+          "titulo": "Nuevo plazo excepcional, por una sola vez",
+          "desde": "tope",
+          "texto": "Después del {tope} solo queda una solicitud excepcional, por una sola vez, de hasta 180 días: exige acreditar que la escritura ya se firmó o que la recepción municipal se ingresó dentro de los 60 meses.",
+          "chunk": "ds01-9147766-0",
+          "articulo": "Artículo 36",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1026260&idParte=9147766",
+          "version": "2020-12-18",
+          "cita": "el beneficiario podrá solicitar excepcionalmente y por una sola vez, un nuevo plazo de vigencia de hasta 180 días, en el caso de adquisición de una vivienda, si se acredita que la escritura respectiva fue suscrita"
+        }
+      ],
+      "pasos": {
+        "vigente": [
+          "Confirmar en el certificado la fecha de emisión: desde ella corren los 21 meses.",
+          "Tener presente que el certificado se puede presentar a cobro al SERVIU hasta el {cobro}."
+        ],
+        "por_vencer": [
+          "Acercarse al SERVIU antes del {vencimiento} para revisar en qué estado está la compra o la construcción.",
+          "Tener presente que el certificado se puede presentar a cobro al SERVIU hasta el {cobro}.",
+          "Si para esa fecha no se cumplen los requisitos de pago, se puede pedir un nuevo plazo de hasta 180 días."
+        ],
+        "vencido": [
+          "Llevar el certificado al SERVIU y preguntar cuál de las opciones de abajo corresponde al caso.",
+          "Ninguna opción es automática: el nuevo plazo se otorga por resolución fundada."
+        ]
+      }
+    },
+    "ds49": {
+      "nombre": "DS 49, Fondo Solidario de Elección de Vivienda",
+      "corto": "DS 49",
+      "fecha_base": "Fecha de emisión del certificado",
+      "que_vence": "el certificado de subsidio",
+      "hitos": [
+        {
+          "clave": "vencimiento",
+          "etiqueta": "Vence el certificado",
+          "meses": 21,
+          "desde": "base",
+          "regla": "El certificado tiene una vigencia de 21 meses contados desde su fecha de emisión.",
+          "chunk": "ds49-9608147-0",
+          "articulo": "Artículo 28",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1039424&idParte=9608147",
+          "version": "2015-03-20",
+          "cita": "El período de vigencia de los certificados de subsidio será de 21 meses, contados desde la fecha de su emisión, consignada en el respectivo Certificado.",
+          "tramo": "Vigencia: 21 meses"
+        },
+        {
+          "clave": "prorroga",
+          "etiqueta": "Con prórroga automática de 12 meses",
+          "meses": 12,
+          "desde": "vencimiento",
+          "condicional": true,
+          "regla": "Solo si la familia está asociada a un proyecto que ya inició obras, la vigencia se prorroga automáticamente 12 meses más.",
+          "chunk": "ds49-9608203-0",
+          "articulo": "Artículo 64",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1039424&idParte=9608203",
+          "version": "2015-03-20",
+          "cita": "Los subsidios prorrogarán automáticamente su vigencia por 12 meses más cuando el beneficiario se encuentre asociado a un proyecto que haya iniciado obras",
+          "tramo": "Prórroga, si el proyecto inició obras"
+        }
+      ],
+      "opciones": [
+        {
+          "titulo": "Prórroga automática si el proyecto inició obras",
+          "texto": "Si la familia está asociada a un proyecto que ya inició obras, el subsidio se prorroga automáticamente por 12 meses (hasta el {prorroga}). Debe constar en el sistema del MINVU.",
+          "chunk": "ds49-9608203-0",
+          "articulo": "Artículo 64",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1039424&idParte=9608203",
+          "version": "2015-03-20",
+          "cita": "Los subsidios prorrogarán automáticamente su vigencia por 12 meses más cuando el beneficiario se encuentre asociado a un proyecto que haya iniciado obras"
+        },
+        {
+          "titulo": "Prórroga si el proyecto fue eliminado",
+          "texto": "Si el proyecto al que estaba asociada la familia fue eliminado y al subsidio le quedaban menos de 12 meses, se obtiene automáticamente una prórroga de 12 meses adicionales a la vigencia original.",
+          "chunk": "ds49-9608203-0",
+          "articulo": "Artículo 64",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1039424&idParte=9608203",
+          "version": "2015-03-20",
+          "cita": "y a cuyo subsidio restare menos de 12 meses de vigencia, obtendrán automáticamente una prórroga de vigencia de 12 meses adicionales a la vigencia original."
+        },
+        {
+          "titulo": "Pedir prórroga o nuevo plazo al SERVIU",
+          "texto": "En los demás casos, el Director del SERVIU puede otorgar prórroga o nuevo plazo de vigencia por resolución fundada. El artículo no fija su duración.",
+          "chunk": "ds49-9608203-0",
+          "articulo": "Artículo 64",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1039424&idParte=9608203",
+          "version": "2015-03-20",
+          "cita": "El Director del SERVIU, mediante resoluciones fundadas, podrá otorgar prórroga o nuevo plazo en los siguientes casos:\n a) Para la vigencia del subsidio habitacional, si no concurrieren los requisitos exigidos para su pago"
+        }
+      ],
+      "pasos": {
+        "vigente": [
+          "Confirmar en el certificado la fecha de emisión: desde ella corren los 21 meses.",
+          "Preguntar si la familia está asociada a un proyecto y si este ya inició obras: de eso depende la prórroga automática."
+        ],
+        "por_vencer": [
+          "Acercarse al SERVIU antes del {vencimiento}.",
+          "Preguntar si el proyecto al que está asociada la familia ya inició obras: en ese caso la vigencia se prorroga sola por 12 meses.",
+          "Si no hay proyecto con obras, pedir prórroga o nuevo plazo al Director del SERVIU antes del vencimiento."
+        ],
+        "vencido": [
+          "Consultar en el SERVIU si la prórroga automática ya se aplicó (proyecto con obras iniciadas o proyecto eliminado).",
+          "Si no corresponde ninguna, pedir un nuevo plazo: se otorga por resolución fundada."
+        ]
+      }
+    },
+    "ds52": {
+      "nombre": "DS 52, subsidio de arriendo",
+      "corto": "DS 52",
+      "fecha_base": "Fecha de publicación de la nómina de seleccionados",
+      "que_vence": "el plazo para el primer pago del subsidio",
+      "hitos": [
+        {
+          "clave": "vencimiento",
+          "etiqueta": "Límite para el primer pago",
+          "meses": 24,
+          "desde": "base",
+          "regla": "El beneficio se extingue si pasan 24 meses desde la publicación de la nómina sin que se haya cursado el primer pago.",
+          "chunk": "ds52-9386920-0",
+          "articulo": "Artículo 32",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1056499&idParte=9386920",
+          "version": "2015-12-16",
+          "cita": "c. Si han transcurrido 24 meses desde la fecha de publicación de la nómina de seleccionados y no se ha dado curso al primer pago del subsidio.",
+          "tramo": "24 meses para el primer pago"
+        },
+        {
+          "clave": "tope",
+          "etiqueta": "Tope: 8 años",
+          "meses": 96,
+          "desde": "base",
+          "regla": "Aunque se esté usando, el beneficio se extingue a los 8 años de la publicación de la nómina.",
+          "chunk": "ds52-9386920-0",
+          "articulo": "Artículo 32",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1056499&idParte=9386920",
+          "version": "2015-12-16",
+          "cita": "b. Si transcurrieren 8 años, contados desde la fecha de publicación de la nómina de seleccionados.",
+          "tramo": "Uso del subsidio, si hubo primer pago"
+        }
+      ],
+      "opciones": [
+        {
+          "titulo": "Si ya hubo un primer pago, el subsidio sigue",
+          "texto": "El plazo de 24 meses solo extingue el beneficio cuando nunca se cursó el primer pago. Con un contrato ya aprobado y pagado, el límite pasa a ser el {tope} (8 años).",
+          "chunk": "ds52-9386920-0",
+          "articulo": "Artículo 32",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1056499&idParte=9386920",
+          "version": "2015-12-16",
+          "cita": "b. Si transcurrieren 8 años, contados desde la fecha de publicación de la nómina de seleccionados."
+        },
+        {
+          "titulo": "Prórroga del Director del SERVIU (casos acotados)",
+          "texto": "El reglamento permite prórroga en dos casos: 12 meses sin nuevo contrato tras avisar el término del anterior (se pide dentro de los 30 días previos) o sustitución en trámite por fallecimiento del titular. No menciona el plazo de 24 meses para el primer pago: hay que consultarlo en el SERVIU.",
+          "chunk": "ds52-9386921-0",
+          "articulo": "Artículo 33",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1056499&idParte=9386921",
+          "version": "2015-12-16",
+          "cita": "El Director del Serviu, mediante resoluciones fundadas, podrá otorgar prórroga de vigencia del subsidio de arriendo, siempre que no exceda el plazo a que se refiere la letra b. del artículo precedente"
+        },
+        {
+          "titulo": "Llamado especial de personas mayores o con discapacidad",
+          "texto": "Según la ficha oficial, en ese llamado la duración del subsidio no está sujeta al límite general de 8 años.",
+          "chunk": "ca53223-3-0",
+          "articulo": "Obtén más información",
+          "url": "https://www.chileatiende.gob.cl/fichas/53223",
+          "version": "2026-10-09",
+          "cita": "Su duración no estará sujeta al límite general de 8 años."
+        }
+      ],
+      "pasos": {
+        "vigente": [
+          "Confirmar la fecha en que se publicó la nómina de seleccionados: desde ella corren los 24 meses.",
+          "Antes del {vencimiento} debe haberse cursado el primer pago; para eso el contrato de arriendo tiene que estar aprobado por el SERVIU."
+        ],
+        "por_vencer": [
+          "Presentar cuanto antes el contrato de arriendo al SERVIU: el primer pago debe cursarse antes del {vencimiento}.",
+          "El contrato debe usar el formato tipo y firmarse ante notario."
+        ],
+        "vencido": [
+          "Aclarar primero si alguna vez se cursó un pago del subsidio: de eso depende que el beneficio siga o esté extinguido.",
+          "Si nunca hubo pago, consultar en el SERVIU; el reglamento no contempla prórroga para este plazo."
+        ]
+      },
+      "citas_pasos": [
+        {
+          "chunk": "ds52-9386935-0",
+          "articulo": "Artículo 43",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1056499&idParte=9386935",
+          "version": "2013-11-22",
+          "cita": "El contrato de arrendamiento deberá ajustarse al formato tipo elaborado para tal efecto y sus firmas se autorizarán ante Notario Público"
+        }
+      ]
+    },
+    "ds10": {
+      "nombre": "DS 10, habitabilidad rural",
+      "corto": "DS 10",
+      "fecha_base": "Fecha de emisión del certificado",
+      "que_vence": "el certificado de subsidio",
+      "hitos": [
+        {
+          "clave": "vencimiento",
+          "etiqueta": "Vence el certificado",
+          "meses": 21,
+          "desde": "base",
+          "regla": "El certificado tiene una vigencia de 21 meses contados desde su fecha de emisión.",
+          "chunk": "ds10-9643089-0",
+          "articulo": "Artículo 46",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1082987&idParte=9643089",
+          "version": "2017-06-21",
+          "cita": "El período de vigencia de los certificados de subsidio será de 21 meses, contados desde la fecha de su emisión, consignada en el respectivo Certificado.",
+          "tramo": "Vigencia: 21 meses"
+        }
+      ],
+      "opciones": [
+        {
+          "titulo": "Pedir prórroga o nuevo plazo al SERVIU",
+          "texto": "El Director del SERVIU puede otorgar prórroga o nuevo plazo de vigencia por resolución fundada, cuando el atraso no es imputable a la familia. El artículo no fija su duración.",
+          "chunk": "ds10-9643116-0",
+          "articulo": "Artículo 63",
+          "url": "https://www.bcn.cl/leychile/navegar?idNorma=1082987&idParte=9643116",
+          "version": "2015-10-21",
+          "cita": "d) Para la vigencia del subsidio habitacional, si no concurrieren los requisitos exigidos para su pago"
+        }
+      ],
+      "pasos": {
+        "vigente": [
+          "Confirmar en el certificado la fecha de emisión: desde ella corren los 21 meses."
+        ],
+        "por_vencer": [
+          "Acercarse al SERVIU o a la Entidad de Gestión Rural antes del {vencimiento}.",
+          "Si las obras no alcanzan a terminar, pedir prórroga al Director del SERVIU antes del vencimiento."
+        ],
+        "vencido": [
+          "Pedir en el SERVIU un nuevo plazo: se otorga por resolución fundada y por motivos no imputables a la familia."
+        ]
+      }
+    }
+  }
+}

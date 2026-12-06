@@ -1,0 +1,37 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	limpiar(limpiar)
+	enrutar(enrutar)
+	elegibilidad(elegibilidad)
+	seguimiento(seguimiento)
+	comuna(comuna)
+	buscar(buscar)
+	reformular(reformular)
+	redactar(redactar)
+	verificar(verificar)
+	abstenerse(abstenerse)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> limpiar;
+	buscar --> redactar;
+	enrutar -. &nbsp;norma&nbsp; .-> buscar;
+	enrutar -.-> comuna;
+	enrutar -.-> elegibilidad;
+	enrutar -.-> seguimiento;
+	limpiar --> enrutar;
+	redactar --> verificar;
+	reformular --> redactar;
+	verificar -. &nbsp;listo&nbsp; .-> __end__;
+	verificar -.-> abstenerse;
+	verificar -.-> reformular;
+	abstenerse --> __end__;
+	comuna --> __end__;
+	elegibilidad --> __end__;
+	seguimiento --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
