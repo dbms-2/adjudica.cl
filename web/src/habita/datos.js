@@ -12,7 +12,7 @@ export const NAV = {
   vecino: [['v-diag', 'Mi diagnóstico']],
   muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos']],
 }
-export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('m-login')
+export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('v-caso', 'm-login')
 
 /* funcionario: cuenta de demostración. El ingreso es simulado: no hay autenticación real y la comuna
    viene con la cuenta, así cada oficina ve solo sus casos. En producción sería la cuenta municipal. */

@@ -302,7 +302,10 @@ export default function App() {
               </span>
             </>
           ) : vista && vista !== 'm-login' && (
-            <button type="button" className="btn gris soy-func" onClick={() => ir('m-casos')}>Soy funcionario</button>
+            <span className="acc-vecino">
+              <button type="button" className="btn gris" aria-current={vista === 'v-caso' ? 'page' : undefined} onClick={() => ir('v-caso')}>Revisar mi caso</button>
+              <button type="button" className="btn gris" onClick={() => ir('m-casos')}>Soy funcionario</button>
+            </span>
           )}
         </div>
         {/* El vecino tiene una sola sección: no hay pestañas que elegir. */}
@@ -319,7 +322,6 @@ export default function App() {
         {/* ================= VECINO: una sola pestaña, información y recorrido guiado ================= */}
         <section id="v-diag" hidden={oculto('v-diag')}>
           {fase === 'preguntas' && <Intro comuna={NOMBRE_COMUNA[hogar.cut]} />}
-          {fase === 'preguntas' && <Consulta alConsultar={consultarCaso} />}
           <Guia etapa={fase !== 'resultado' ? 0 : enviado ? 3 : envio ? 2 : 1} />
           <div className="diag" id="diag" hidden={fase !== 'preguntas'}>
             <Paso key={pintado} pasoN={pasoN} hogar={hogar} comunas={comunas} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
@@ -336,6 +338,20 @@ export default function App() {
               alCancelarEnvio={() => { setEnvio(null); setErrorEnvio('') }}
               alOtra={() => { setHogar({}); setEnviado(null); setEnvio(null); pintarPaso(0) }} />
           )}
+        </section>
+
+        {/* La familia vuelve con su código y ve la orientación que dejó la oficina. */}
+        <section id="v-caso" hidden={oculto('v-caso')}>
+          <div className="caso-vecino">
+            <button type="button" className="volver" onClick={() => ir('v-diag')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4 9 12l5 8" /></svg>
+              Volver a mi diagnóstico
+            </button>
+            <p className="ojo">Revisar mi caso</p>
+            <h1>¿En qué va mi caso?</h1>
+            <p className="bajada">Escribe el código que te dimos al enviar tu caso y los 4 últimos dígitos de tu teléfono. Verás si la Oficina de Vivienda ya lo revisó y cuál es tu siguiente paso.</p>
+            {vista === 'v-caso' && <Consulta fija codigoInicial={enviado?.codigo || ''} alConsultar={consultarCaso} />}
+          </div>
         </section>
 
         {/* ================= MUNICIPIO ================= */}

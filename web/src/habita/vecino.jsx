@@ -36,9 +36,9 @@ export function Intro({ comuna }) {
 
 // La familia vuelve con su código y los 4 últimos dígitos del teléfono: ve el estado de su caso,
 // el diagnóstico preliminar y, si la oficina ya lo revisó, la orientación aprobada y el siguiente paso.
-export function Consulta({ alConsultar }) {
-  const [abierta, setAbierta] = useState(false)
-  const [codigo, setCodigo] = useState('')
+export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
+  const [abierta, setAbierta] = useState(fija)
+  const [codigo, setCodigo] = useState(codigoInicial)
   const [tel4, setTel4] = useState('')
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState('')
@@ -52,10 +52,12 @@ export function Consulta({ alConsultar }) {
   }
   const o = caso?.orientacion
   return (
-    <section className="consulta" aria-labelledby="consulta-t">
-      <button type="button" className="consulta-abrir" aria-expanded={abierta} onClick={() => setAbierta(!abierta)} id="consulta-t">
-        <b>¿Ya enviaste tu caso?</b> Revisa aquí la orientación de la Oficina de Vivienda
-      </button>
+    <section className={'consulta' + (fija ? ' fija' : '')} aria-label="Revisar mi caso">
+      {!fija && (
+        <button type="button" className="consulta-abrir" aria-expanded={abierta} onClick={() => setAbierta(!abierta)}>
+          <b>¿Ya enviaste tu caso?</b> Revisa aquí la orientación de la Oficina de Vivienda
+        </button>
+      )}
       {abierta && (
         <div className="consulta-cuerpo">
           <form onSubmit={consultar} className="consulta-form">
@@ -311,7 +313,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
               <span className="sello ok">Recibido por la Oficina de Vivienda</span>
               <strong>{enviado.codigo}</strong>
               <p>La Oficina de Vivienda de {enviado.comuna} te llamará al teléfono que dejaste. Guarda este código: si llamas o vas a la oficina, con él encuentran tu caso.</p>
-              <p><b>Vuelve en unos días</b> y escribe este código en «¿Ya enviaste tu caso?», al inicio de esta página: ahí verás la orientación que revisó la oficina y tu siguiente paso.</p>
+              <p><b>Vuelve en unos días</b> y entra a «Revisar mi caso», arriba a la derecha, con este código: ahí verás la orientación que revisó la oficina y tu siguiente paso.</p>
             </div>
           </div>
         )}
