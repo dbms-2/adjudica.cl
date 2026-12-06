@@ -692,3 +692,32 @@ body.contraste .caso.cerrado{background:#fff}
 .seguimiento-caso .caso-pie{border-top:0;padding-top:0}
 .lista-trabajo #r-limpiar{padding:4px 10px;font-size:13px}
 .otras-rutas{margin:8px 0 16px}
+
+/* accesibilidad y rendimiento */
+/* texto que solo oyen los lectores de pantalla (p. ej. «se abre en otra pestaña») */
+.solo-lector{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* encabezados en orden (h1 → h2 → h3) sin cambiar cómo se ven: el antetítulo del resultado es el h1 de esa pantalla
+   y «Antes de empezar» y «Tus respuestas» pasan de h3 a h2 con el mismo aspecto */
+h1.ojo{font-family:var(--fuente);font-size:14px;line-height:1.5;letter-spacing:.08em;font-weight:700;color:var(--azul-osc);max-width:none;margin:0 0 14px;text-wrap:wrap}
+.a-mano h2,.resp h2{font-family:var(--fuente);font-size:14px;line-height:1.25;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--suave);text-wrap:wrap}
+.a-mano h2{margin:0 0 14px}.resp h2{margin:0 12px 10px}
+/* el título del resultado recibe el foco al aparecer; al subir la página no debe quedar bajo la barra fija */
+#res-titulo{scroll-margin-top:120px}
+/* A+ usa `zoom`, que también agranda lo medido en vh y vw: el chat descuenta el zoom para no salirse de la pantalla */
+#asistente{width:min(380px,calc((100vw - 40px)/var(--zoom,1)));height:min(580px,calc((100vh - 70px)/var(--zoom,1)))}
+@supports (height:100dvh){#asistente{height:min(580px,calc((100dvh - 70px)/var(--zoom,1)))}}
+@media(max-width:520px){#asistente{width:auto;height:min(600px,calc((100vh - 30px)/var(--zoom,1)))}}
+@supports (height:100dvh){@media(max-width:520px){#asistente{height:min(600px,calc((100dvh - 30px)/var(--zoom,1)))}}}
+/* área de toque de 44 px en los dos campos que no llegaban */
+#asistente input{min-height:44px}
+.doc-caja input[type="file"]{min-height:44px}
+/* «Ver el texto oficial» ejecuta una acción: es un botón con aspecto de enlace, no un enlace a «#» */
+.msj.el cite .enlace{background:none;border:0;padding:0;margin:0;font:inherit;font-size:15px;color:var(--azul);text-decoration:underline;cursor:pointer;position:relative}
+.msj.el cite .enlace::after{content:"";position:absolute;inset:-11px -4px}
+/* «Alto contraste»: los rojos y verdes de estado y el «.cl» del logo suben a 7:1 o más */
+body.contraste{--rojo:#8e1b1b;--verde:#1b5e20}
+body.contraste .logo span{color:#b3001b}
+body.contraste .sello.no{background:#fff;color:#8e1b1b;box-shadow:inset 0 0 0 1.5px #8e1b1b}
+body.contraste .sello.ok{background:#fff;color:#14491a;box-shadow:inset 0 0 0 1.5px #14491a}
+/* integración: «Ver otros caminos…» (catálogo rutas-4) queda sobre el fondo de la página; con el azul oscuro pasa AA (antes 4.43:1) */
+.otras-rutas>summary{color:var(--azul-osc)}

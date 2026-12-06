@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
   CLAVE_AVANCE, CUENTA_DEMO, GLOSARIO, guardarAvance, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, restaurarAvance, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
-import { Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 import { BotonVoz, Escuchar } from './voz.jsx'
 import { medir } from './medir.js'
-import { Metricas } from './metricas.jsx'
+import { atraparFoco } from './foco.js'
+import { OtraPestana } from './rutas.jsx'
+
+// El panel del funcionario se descarga solo cuando alguien entra a él: el vecino no baja ese código.
+// municipio.jsx reexporta la bandeja (bandeja.jsx), así que el expediente y la mesa de trabajo van en el mismo trozo.
+const deMunicipio = nombre => lazy(() => import('./municipio.jsx').then(m => ({ default: m[nombre] })))
+const Login = deMunicipio('Login'), Proyectos = deMunicipio('Proyectos')
+const Recibidos = deMunicipio('Recibidos'), Resumen = deMunicipio('Resumen'), Simulador = deMunicipio('Simulador')
+const Metricas = lazy(() => import('./metricas.jsx').then(m => ({ default: m.Metricas })))
 
 export default function App() {
   /* ---------- navegación y comuna ---------- */
@@ -312,7 +319,11 @@ export default function App() {
     // La clase deja que el CSS corra el contenido para que el panel no tape la acción principal.
     document.body.classList.toggle('adi-abierto', abierto)
     if (abierto) {
-      const tecla = e => { if (e.key === 'Escape' && !e.defaultPrevented) cerrar() }
+      // En teléfono el chat tapa la página: ahí Tab da la vuelta dentro del panel.
+      const tecla = e => {
+        if (e.key === 'Escape' && !e.defaultPrevented) cerrar()
+        else if (window.matchMedia?.('(max-width:520px)').matches) atraparFoco(refPanel.current, e)
+      }
       document.addEventListener('keydown', tecla)
       return () => document.removeEventListener('keydown', tecla)
     }
@@ -396,7 +407,7 @@ export default function App() {
   useEffect(() => { if (foco) refPregunta.current?.focus() }, [foco])
 
   /* ---------- accesibilidad: tamaño de texto y contraste ---------- */
-  const escalar = d => { zoom.current = Math.min(1.3, Math.max(0.9, zoom.current + d)); document.body.style.zoom = zoom.current }
+  const escalar = d => { zoom.current = Math.min(1.3, Math.max(0.9, zoom.current + d)); document.body.style.zoom = zoom.current; document.body.style.setProperty('--zoom', zoom.current) }
   const alternarContraste = () => setContraste(document.body.classList.toggle('contraste'))
 
   const catastroListo = catastro?.listas ? catastro : null
@@ -453,6 +464,7 @@ export default function App() {
           {errorDiagnostico && <p className="error" role="alert">{errorDiagnostico}</p>}
           {/* Siempre presente para que el lector de pantalla anuncie el aviso cuando aparece. */}
           <div className="control-aviso" id="control-aviso" role="status" tabIndex={-1} ref={refControl}>
+            {fase === 'cargando' && <p className="nota">Calculando tu resultado…</p>}
             {control && fase !== 'cargando' && (
               <div className="control-caja">
                 {control.tipo === 'borrado' && (
@@ -503,6 +515,8 @@ export default function App() {
         </section>
 
         {/* ================= MUNICIPIO ================= */}
+        <Suspense fallback={<p className="nota" role="status">Cargando…</p>}>
+        {rol === 'muni' && <>
         <section id="m-login" hidden={oculto('m-login')}>
           {vista === 'm-login' && <Login alEntrar={entrar} alVolver={() => ir('v-diag')} />}
         </section>
@@ -515,6 +529,8 @@ export default function App() {
         </section>
         <section id="m-metricas" hidden={oculto('m-metricas')}><Metricas activo={enMuni && vista === 'm-metricas'} /></section>
         <section id="m-proy" hidden={oculto('m-proy')}>{comunaLista && <Proyectos comuna={comunaLista} />}</section>
+        </>}
+        </Suspense>
       </main>
 
       <footer>
@@ -552,10 +568,10 @@ export default function App() {
                   {m.texto}
                   {m.quien === 'el' && m.firma && <Escuchar texto={m.texto} firma={m.firma} />}
                   {m.oficial && (
-                    <cite>Explicación en simple de la Oficina de Vivienda. <a href="#" onClick={e => { e.preventDefault(); oficial(m.oficial) }}>Ver el texto oficial</a></cite>
+                    <cite>Explicación en simple de la Oficina de Vivienda. <button type="button" className="enlace" onClick={() => oficial(m.oficial)}>Ver el texto oficial</button></cite>
                   )}
                   {m.fuentes?.map((f, i) => (
-                    <cite key={i}>«{(f.quote || '').slice(0, 220)}{(f.quote || '').length > 220 ? '…' : ''}»<br />{f.doc}, {f.article || ''} · <a href={f.url} target="_blank" rel="noopener">ver fuente</a></cite>
+                    <cite key={i}>«{(f.quote || '').slice(0, 220)}{(f.quote || '').length > 220 ? '…' : ''}»<br />{f.doc}, {f.article || ''} · <a href={f.url} target="_blank" rel="noopener">ver fuente<OtraPestana /></a></cite>
                   ))}
                 </div>
               </div>

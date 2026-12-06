@@ -54,6 +54,7 @@ from typing import Optional
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 AQUI = Path(__file__).resolve().parent
@@ -274,6 +275,33 @@ app = FastAPI(title="adjudica.cl", description="Orientador de subsidios de vivie
               default_response_class=Json)
 app.add_middleware(metricas.Middleware)  # cuenta, errores y tiempo por ruta; sin datos de personas (motor/metricas.py)
 api = APIRouter(prefix="/api")
+# Compresión para quien la acepte (el JS y el CSS bajan a un tercio en un teléfono con mala señal).
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+class CacheEstaticos:
+    """Los archivos de /assets llevan un hash en el nombre: se guardan un año. Las páginas HTML se revalidan
+    siempre, así una versión nueva se ve al recargar. Las respuestas de /api pasan sin tocarse."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        ruta = scope.get("path", "") if scope["type"] == "http" else ""
+        valor = (b"public, max-age=31536000, immutable" if ruta.startswith("/assets/")
+                 else b"no-cache" if ruta in PAGINAS else None)
+        if valor is None:
+            return await self.app(scope, receive, send)
+
+        async def enviar(mensaje):
+            if mensaje["type"] == "http.response.start" and mensaje["status"] in (200, 304):
+                mensaje["headers"] = [*mensaje.get("headers", []), (b"cache-control", valor)]
+            await send(mensaje)
+
+        await self.app(scope, receive, enviar)
+
+
+app.add_middleware(CacheEstaticos)
 
 
 # ---------- defensas comunes: límites de frecuencia, tamaño del cuerpo, cabeceras y errores ----------
