@@ -293,6 +293,8 @@ export default function App() {
 
   return (
     <AyudaCtx.Provider value={preguntarGlosario}>
+      {/* No cambia el «#» de la dirección (lo usa la navegación): solo lleva el foco al contenido. */}
+      <a className="saltar" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Saltar al contenido</a>
       <div className="franja">
         <span>Las cifras de la comuna son reales; los casos y hogares son de ejemplo.</span>
         <span className="acc">
