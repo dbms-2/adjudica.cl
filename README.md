@@ -10,6 +10,7 @@ Backend en **FastAPI** (`server.py`), frontend en **React + Vite** (`web/`), orq
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 (cd web && npm install && npm run build)     # compila el frontend a web/dist
 .venv/bin/python server.py --puerto 8040     # sirve la API y el frontend compilado
+.venv/bin/python mcp_server.py               # servidor MCP para agentes de IA (ver «Para agentes de IA»)
 ./probar.sh                                  # prueba de humo, 40 chequeos
 ```
 
@@ -35,6 +36,53 @@ El frontend son tres páginas independientes, cada una con su carpeta en `web/sr
 - Propios del sistema: los casos que los vecinos envían desde `/habita`, la orientación que la oficina aprueba o modifica (con motivo, responsable y versión de reglas) y el seguimiento que anota (estado y notas). La familia vuelve con su código y los 4 últimos dígitos del teléfono y ve la orientación revisada y su siguiente paso. El funcionario entra con un ingreso simulado (usuario `funcionaria.recoleta`, clave `demo2026`, ya escritos: basta Enter); la comuna viene con la cuenta y su nombre firma las orientaciones. No hay autenticación real. El vecino elige su comuna en la primera pregunta y su caso llega a esa oficina. Se guardan en `datos_locales/casos.json`, que no se sube; para vaciar la bandeja antes de una demo, borra ese archivo.
 - Probado con Mistral real el 2026-12-06: el asistente (`mistral-medium-latest`, 7 de 8 preguntas de prueba con cita verificada) y la lectura de una cartola ficticia en PDF. Sin probar: cartolas reales ni fotos tomadas con celular. `pruebas/mistral_falso.py` simula el proveedor para probar sin llave.
 - `preparar_datos.py`, `territorio/construir.py` y `territorio/catastro.py` regeneran `datos_demo/` desde datos crudos que no están en este repositorio.
+
+## Para agentes de IA (servidor MCP)
+
+`mcp_server.py` expone lo mismo que usa la página como herramientas MCP, para que un agente (Claude Desktop,
+Claude Code, un bot municipal) oriente a una familia y deje su caso en la bandeja de la oficina. No agrega reglas:
+llama a la misma API, con las mismas reglas, rutas, plazos y casos. Ninguna herramienta afirma elegibilidad.
+
+| Herramienta | Qué hace | Escribe |
+|---|---|---|
+| `revisar_requisitos_hogar` | Requisitos básicos por programa (cuánto falta, ficha y fecha) y alternativas según la necesidad | No |
+| `datos_vivienda_comuna` | Déficit, selección y uso de subsidios, proyectos y oficinas SERVIU de una comuna de la RM | No |
+| `buscar_en_normativa` | Pasajes literales de decretos y fichas, con artículo, enlace y versión | No |
+| `calcular_vencimiento_subsidio` | Subsidio ya ganado: vencimiento, días restantes, prórroga y artículo citado | No |
+| `consultar_caso` | Estado y siguiente paso de un caso, con su código y 4 dígitos del teléfono | No |
+| `enviar_caso_a_oficina` | Envía el caso a la Oficina de Vivienda; exige `autoriza_contacto=true` | Sí |
+
+Las comunas se aceptan por nombre, con o sin tildes. Los errores vuelven en frases que el agente puede repetir
+(«No tengo datos de la comuna «Viña del Mar». Cubro las 52 comunas de la Región Metropolitana: …»).
+
+```sh
+.venv/bin/pip install -r requirements.txt                         # incluye el SDK oficial de MCP
+npx @modelcontextprotocol/inspector .venv/bin/python mcp_server.py  # probarlo a mano en el navegador
+.venv/bin/python -m unittest tests.test_mcp -v                    # un cliente MCP real recorre las 6 herramientas
+```
+
+Por defecto corre la API dentro del mismo proceso: no hace falta levantar `server.py`. Para la demo conviene
+`ADJUDICA_URL=http://localhost:8040` (el servidor web ya corriendo): el caso que envía el agente aparece en la
+bandeja de `/habita` → «Soy funcionario». Configuración de Claude Desktop (`claude_desktop_config.json`; en
+Windows la ruta del Python es `...\\.venv\\Scripts\\python.exe`):
+
+```json
+{
+  "mcpServers": {
+    "adjudica": {
+      "command": "/ruta/a/habita-plus/.venv/bin/python",
+      "args": ["/ruta/a/habita-plus/mcp_server.py"],
+      "env": { "ADJUDICA_URL": "http://localhost:8040" }
+    }
+  }
+}
+```
+
+Guion de 60 segundos: en Claude Desktop, «Soy Rosa, tengo 68 años, vivo sola en Recoleta, la casa es mía pero ya
+no puedo con la escalera. Tramo 40, tengo 5 UF ahorradas. ¿Qué puedo hacer?». El agente revisa requisitos y
+cifras de la comuna y cita las fuentes. «Sí, que me llame la oficina, mi teléfono es +56 9 1111 2222»: el agente
+pide la autorización, envía el caso y entrega el código. En la pantalla de la funcionaria, «Actualizar bandeja»
+muestra el caso recién llegado. Usar solo datos ficticios.
 
 ## Modelo de lenguaje y lectura de documentos (Mistral)
 
