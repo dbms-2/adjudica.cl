@@ -7,9 +7,9 @@
 <style>
 /* Dirección: sobrio y amplio. Una sola tinta, un solo azul institucional, mucho aire, tipografía grande.
    Cada pantalla responde una pregunta y toda palabra técnica tiene un «?» que abre al asistente. */
-:root{--fondo:#f5f5f7;--hoja:#fff;--tinta:#1d1d1f;--suave:#6e6e73;--linea:#d2d2d7;--azul:#0a58ad;--azul-claro:#e8f0fa;
+:root{--fondo:#f4f3ef;--hoja:#fff;--tinta:#1d1d1f;--suave:#6e6e73;--linea:#d2d2d7;--azul:#0a58ad;--azul-claro:#e8f0fa;
  --verde:#1a7f4b;--verde-claro:#e4f4ea;--ambar:#9a5b00;--ambar-claro:#fdf1d8;--rojo:#b3261e;--rojo-claro:#fbe6e4;
- --r:18px;--fuente:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
+ --r:18px;--titular:ui-serif,"New York","Iowan Old Style","Palatino Linotype",Georgia,serif;--sombra:0 1px 2px rgba(20,20,30,.05),0 12px 32px -12px rgba(20,20,30,.14);--fuente:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--fondo);color:var(--tinta);font-family:var(--fuente);font-size:17px;line-height:1.47;-webkit-font-smoothing:antialiased}
@@ -22,7 +22,7 @@ button,select,input{font:inherit;color:inherit}
 .acc{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap}
 .acc button{border:1px solid #6e6e73;background:transparent;color:#f5f5f7;border-radius:6px;padding:1px 8px;font-size:12.5px;cursor:pointer}
 .acc button[aria-pressed="true"]{background:#f5f5f7;color:#1d1d1f}
-body.contraste{--suave:#3a3a3c;--linea:#1d1d1f;--azul:#003f8a;--fondo:#fff}
+body.contraste .muestra::before{background:none}body.contraste .m-carta,body.contraste .a-mano,body.contraste .campo{border:1.5px solid #1d1d1f}body.contraste{--suave:#3a3a3c;--linea:#1d1d1f;--azul:#003f8a;--fondo:#fff}
 body.contraste .tarjeta,body.contraste .ruta,body.contraste .paso,body.contraste .tabla{border:1.5px solid #1d1d1f}
 header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--linea)}
 .barra{max-width:1180px;margin:auto;padding:10px 22px;display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
@@ -38,18 +38,18 @@ nav button{border:0;background:transparent;padding:10px 14px;font-size:14.5px;co
 nav button[aria-current="page"]{color:var(--tinta);font-weight:600;border-bottom-color:var(--tinta)}
 main{max-width:1180px;margin:auto;padding:0 22px 140px}
 /* tipografía */
-.hero{text-align:center;padding:84px 0 56px}
-.ojo{font-size:14px;font-weight:600;color:var(--azul);letter-spacing:.02em;margin:0 0 10px}
-h1{font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.03em;font-weight:700;margin:0 auto;max-width:17ch}
-h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;letter-spacing:-.025em;font-weight:700;margin:0 0 8px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:56px;align-items:center;padding:72px 0 60px}
+.ojo{font-size:13px;font-weight:600;color:var(--azul);letter-spacing:.08em;text-transform:uppercase;margin:0 0 14px}
+h1{font-family:var(--titular);font-size:clamp(38px,5.4vw,62px);line-height:1.04;letter-spacing:-.022em;font-weight:600;margin:0;max-width:14ch;text-wrap:balance}
+h2{font-family:var(--titular);font-size:clamp(28px,3.6vw,40px);line-height:1.1;letter-spacing:-.018em;font-weight:600;margin:0 0 8px;text-wrap:balance}
 h3{font-size:21px;line-height:1.2;letter-spacing:-.015em;font-weight:600;margin:0 0 6px}
-.bajada{font-size:clamp(19px,2.2vw,24px);line-height:1.35;color:var(--suave);max-width:34em;margin:18px auto 0}
+.bajada{font-size:clamp(19px,2.2vw,24px);line-height:1.35;color:var(--suave);max-width:30em;margin:20px 0 0}
 .seccion{padding:44px 0 10px}
 .seccion>.sub{color:var(--suave);font-size:19px;max-width:40em;margin:0 0 26px}
 .nota{font-size:13.5px;color:var(--suave)}
 /* piezas */
 .btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--azul);color:#fff;padding:13px 26px;font-size:17px;font-weight:500;cursor:pointer;text-decoration:none}
-.btn:hover{filter:brightness(1.1)} .btn.sec{background:transparent;color:var(--azul);padding:13px 14px}
+.btn{transition:transform .15s,filter .15s}.btn:hover{filter:brightness(1.1)}.btn:active{transform:scale(.97)} .btn.sec{background:transparent;color:var(--azul);padding:13px 14px}
 .btn.gris{background:#e8e8ed;color:var(--tinta)}
 .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
 .tarjeta{background:var(--hoja);border-radius:var(--r);padding:26px 26px 24px}
@@ -65,17 +65,16 @@ h3{font-size:21px;line-height:1.2;letter-spacing:-.015em;font-weight:600;margin:
 .aviso{background:var(--ambar-claro);color:#5c3600;border-radius:14px;padding:12px 18px;font-size:14.5px}
 .gratis{background:var(--verde-claro);color:#0f4f2e;border-radius:14px;padding:14px 18px;font-size:15.5px}
 /* diagnóstico */
-.paso{max-width:640px;margin:36px auto 0;background:var(--hoja);border-radius:24px;padding:38px 38px 30px}
-.progreso{height:4px;background:#e8e8ed;border-radius:4px;overflow:hidden;margin-bottom:26px}
-.progreso i{display:block;height:100%;background:var(--azul);transition:width .3s}
-.paso label{display:block;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-bottom:8px}
+.paso{background:var(--hoja);border-radius:24px;padding:38px 38px 30px;box-shadow:var(--sombra)}
+.progreso{display:flex;gap:5px;margin-bottom:24px}.progreso i{flex:1;height:4px;border-radius:4px;background:#e4e3e6;transition:background .3s}.progreso i.h{background:var(--azul)}.progreso i.a{background:var(--azul);opacity:.45}
+.paso label{display:block;font-family:var(--titular);font-size:clamp(25px,3vw,31px);font-weight:600;letter-spacing:-.015em;line-height:1.15;margin-bottom:10px;text-wrap:balance}
 .paso .ayuda{color:var(--suave);font-size:16px;margin:0 0 20px}
-.paso input[type=number]{width:100%;font-size:30px;font-weight:600;border:1.5px solid var(--linea);border-radius:14px;padding:14px 18px}
+.campo{display:flex;align-items:center;gap:10px;border:1.5px solid var(--linea);border-radius:16px;padding:8px 10px;transition:border-color .15s,box-shadow .15s}.campo:focus-within{border-color:var(--azul);box-shadow:0 0 0 4px var(--azul-claro)}.campo input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:34px;font-weight:600;letter-spacing:-.02em;padding:6px 8px;font-variant-numeric:tabular-nums;-moz-appearance:textfield}.campo input::-webkit-inner-spin-button{display:none}.campo input:focus-visible{outline:0}.campo .u{color:var(--suave);font-size:17px;white-space:nowrap}.campo button{width:44px;height:44px;flex:none;border:0;border-radius:12px;background:#eeedf0;font-size:22px;cursor:pointer;line-height:1}.campo button:hover{background:var(--azul-claro);color:var(--azul)}
 .opciones{display:grid;gap:10px}
-.opciones button{text-align:left;border:1.5px solid var(--linea);background:#fff;border-radius:14px;padding:14px 18px;cursor:pointer;font-size:17px}
+.opciones.corta{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.opciones.corta button{text-align:center;font-weight:600;font-variant-numeric:tabular-nums}.opciones button{text-align:left;border:1.5px solid var(--linea);background:#fff;border-radius:14px;padding:14px 18px;cursor:pointer;font-size:17px;transition:border-color .15s,background .15s,transform .15s}.opciones button:active{transform:scale(.98)}.opciones button.ns{border-style:dashed;color:var(--suave);font-weight:400;grid-column:1/-1;text-align:left}
 .opciones button:hover{border-color:var(--azul)} .opciones button[aria-pressed="true"]{border-color:var(--azul);background:var(--azul-claro);font-weight:600}
 .pie-paso{display:flex;justify-content:space-between;align-items:center;margin-top:26px}
-.ruta{background:var(--hoja);border-radius:var(--r);padding:24px 26px;display:grid;gap:8px}
+.ruta{background:var(--hoja);border-radius:var(--r);padding:24px 26px;display:grid;gap:8px;align-content:start;border-top:4px solid transparent}.ruta.ok{border-top-color:var(--verde)}.ruta.ojo2{border-top-color:#d99a2b}.ruta.no{border-top-color:#d8d7dc}.ruta ul.falta{list-style:none;padding:0}.ruta ul.falta li{position:relative;padding-left:22px;margin-top:4px}.ruta ul.falta li::before{content:"";position:absolute;left:3px;top:.62em;width:9px;height:2px;background:currentColor;border-radius:2px}.ruta .bien{margin:0;color:var(--verde);font-weight:600;font-size:15.5px}
 .ruta ul{margin:4px 0 0;padding-left:20px;color:var(--suave);font-size:15.5px}
 .ruta a{color:var(--azul);font-size:14px}
 /* seguimiento */
@@ -84,7 +83,7 @@ h3{font-size:21px;line-height:1.2;letter-spacing:-.015em;font-weight:600;margin:
 .linea li::before{content:"";position:absolute;left:9px;top:22px;bottom:0;width:2px;background:var(--linea)}
 .linea li:last-child::before{display:none}
 .linea i{position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;border:2px solid var(--linea);background:#fff}
-.linea li.hecho i{background:var(--verde);border-color:var(--verde)} .linea li.ahora i{border-color:var(--azul);box-shadow:0 0 0 5px var(--azul-claro)}
+.linea li.hecho i{background:var(--verde);border-color:var(--verde)}.linea li.hecho i::after{content:"";position:absolute;left:5px;top:1.5px;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}.linea li.hecho::before{background:var(--verde)}.linea li.ahora b{color:var(--azul)}.linea li:not(.hecho):not(.ahora) b{color:var(--suave);font-weight:500}.linea em{display:block;font-style:normal;font-size:14.5px;color:var(--suave);margin-top:6px;background:var(--azul-claro);color:#12365f;border-radius:10px;padding:9px 12px} .linea li.ahora i{border-color:var(--azul);box-shadow:0 0 0 5px var(--azul-claro)}
 .linea b{display:block} .linea span{color:var(--suave);font-size:15px}
 /* tablas y tablero */
 .tabla{background:var(--hoja);border-radius:var(--r);overflow:auto;max-height:520px}
@@ -127,8 +126,58 @@ tr:last-child td{border-bottom:0}
 #asistente input{flex:1;border:1.5px solid var(--linea);border-radius:999px;padding:11px 16px;font-size:15.5px}
 footer{max-width:1180px;margin:auto;padding:0 22px 110px;color:var(--suave);font-size:13px;display:grid;gap:6px}
 footer div{border-top:1px solid var(--linea);padding-top:16px;display:flex;gap:8px 22px;flex-wrap:wrap}
-@media(max-width:820px){.sim{grid-template-columns:1fr}.hero{padding:52px 0 36px}.paso{padding:26px 22px}.tablero{grid-template-columns:repeat(5,240px)}.rol{margin-left:0}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* inicio: muestra y garantías */
+.acciones{margin:30px 0 0;display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center}
+.garantias{list-style:none;padding:0;margin:26px 0 0;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14.5px;color:var(--suave)}
+.garantias li{display:flex;align-items:center;gap:8px}.garantias li::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--verde)}
+.muestra{position:relative;padding:10px 0 10px 26px}
+.muestra::before{content:"";position:absolute;inset:0 -22px 0 60px;border-radius:32px;background:linear-gradient(160deg,var(--azul-claro),#f1e9d8)}
+.muestra figcaption{position:relative;font-size:12.5px;color:var(--suave);margin:14px 0 0 4px}
+.m-carta{position:relative;background:#fff;border-radius:18px;padding:18px 20px;box-shadow:var(--sombra);margin-top:12px;font-size:15px}
+.m-carta:nth-child(2){margin-left:-26px;margin-right:34px}.m-carta:nth-child(3){margin-right:-8px}
+.m-carta b{display:block;margin-top:8px;font-size:16.5px}.m-carta span.t{color:var(--suave);font-size:14px}
+.m-etapas{display:flex;gap:4px;margin-top:10px}.m-etapas i{flex:1;height:5px;border-radius:5px;background:#e4e3e6}.m-etapas i.h{background:var(--verde)}.m-etapas i.a{background:var(--azul)}
+.tarjeta{transition:transform .2s,box-shadow .2s}.rejilla.pasos3 .tarjeta .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--azul-claro);margin-bottom:14px}
+.a-mano{display:grid;grid-template-columns:auto 1fr;gap:6px 28px;align-items:start;background:var(--hoja);border-radius:var(--r);padding:26px;margin-top:16px}
+.a-mano ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 24px;font-size:15.5px;color:var(--suave)}
+.a-mano li b{display:block;color:var(--tinta);font-weight:600}
+/* diagnóstico: dos columnas */
+.diag{display:grid;grid-template-columns:minmax(0,640px) minmax(0,300px);gap:22px;justify-content:center;align-items:start;margin-top:36px}
+.cuerpo{animation:entra .32s cubic-bezier(.2,.7,.2,1)}
+@keyframes entra{from{opacity:0;transform:translateY(10px)}}
+.resp{position:sticky;top:120px;padding:6px 4px}
+.resp h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:8px 10px 8px}
+.resp ol{list-style:none;margin:0;padding:0}
+.resp button{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:baseline;border:0;background:transparent;border-radius:10px;padding:9px 10px;font-size:14.5px;text-align:left;cursor:pointer;color:var(--suave)}
+.resp button b{color:var(--tinta);font-weight:600;white-space:nowrap}
+.resp button:hover:not(:disabled){background:#eae9e4}.resp button:disabled{cursor:default;opacity:.55}
+.resp button[aria-current]{background:#fff;color:var(--tinta);box-shadow:var(--sombra)}
+.resp .nota{margin:12px 10px 0}
+/* resultado */
+.recap{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 24px;align-items:center}
+.recap span{background:#eae9e4;border-radius:999px;padding:5px 12px;font-size:13.5px;color:var(--suave)}.recap span b{color:var(--tinta);font-weight:600}
+.recap button{border:0;background:transparent;color:var(--azul);font-size:14px;cursor:pointer;padding:5px 8px}
+.ahora-que{background:var(--tinta);color:#f4f3ef;border-radius:24px;padding:30px 32px;margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px 40px;align-items:center}
+.ahora-que h3{font-family:var(--titular);font-size:26px;color:#fff;margin-bottom:12px}
+.ahora-que ol{margin:0;padding-left:20px;color:#cfcfd4;font-size:16px;display:grid;gap:6px}
+.ahora-que .btn{background:#fff;color:var(--tinta)}.ahora-que .btn.sec{background:transparent;color:#cfcfd4}
+.ahora-que>div:last-child{display:grid;gap:4px;justify-items:start}
+.codigo{background:var(--verde-claro);border-radius:var(--r);padding:24px 26px;margin-top:16px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between;animation:entra .32s}
+.codigo strong{display:block;font-size:34px;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#0f4f2e}
+.codigo p{margin:0;color:#0f4f2e;font-size:15px;max-width:34em}
+/* seguimiento */
+.buscar{display:flex;gap:8px;flex-wrap:wrap;max-width:560px}
+.buscar input{flex:1;min-width:200px;border:1.5px solid var(--linea);border-radius:999px;padding:13px 20px;font-size:18px;letter-spacing:.04em;text-transform:uppercase;background:#fff}
+.buscar input::placeholder{letter-spacing:0;text-transform:none}
+.ejemplos{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 0 26px;font-size:13.5px;color:var(--suave)}
+.ejemplos button{border:1px solid var(--linea);background:transparent;border-radius:999px;padding:4px 12px;font-size:13.5px;cursor:pointer;font-variant-numeric:tabular-nums}
+.ejemplos button[aria-pressed="true"]{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+.dos{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.estado{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:14px 0 4px}
+.estado b{font-family:var(--titular);font-size:30px;font-weight:600;letter-spacing:-.015em}
+.m-etapas.g i{height:7px}
+@media(max-width:820px){.sim,.dos,.diag,.hero,.a-mano,.ahora-que{grid-template-columns:1fr}.hero{padding:44px 0 36px;gap:34px}.muestra::before{inset:0 -10px 0 30px}.resp{position:static;order:2}.paso{padding:26px 22px}.tablero{grid-template-columns:repeat(5,240px)}.rol{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -146,34 +195,53 @@ footer div{border-top:1px solid var(--linea);padding-top:16px;display:flex;gap:8
 <!-- ================= VECINO ================= -->
 <section id="v-inicio" hidden>
   <div class="hero">
-    <p class="ojo">Oficina de Vivienda</p>
-    <h1>Tu camino a la vivienda, explicado en simple.</h1>
-    <p class="bajada">Responde siete preguntas y te decimos a qué subsidio puedes postular, qué te falta y cuál es el siguiente paso. Sin letra chica.</p>
-    <p style="margin-top:30px"><button class="btn" data-ir="v-diag">Empezar mi diagnóstico</button><button class="btn sec" data-ir="v-seg">Ya tengo un código de seguimiento ›</button></p>
+    <div class="cuerpo">
+      <p class="ojo">Oficina de Vivienda</p>
+      <h1>Tu camino a la vivienda, explicado en simple.</h1>
+      <p class="bajada">Responde siete preguntas y te decimos a qué subsidio puedes postular, qué te falta y cuál es el siguiente paso. Sin letra chica.</p>
+      <p class="acciones"><button class="btn" data-ir="v-diag">Empezar mi diagnóstico</button><button class="btn sec" data-ir="v-seg">Ya tengo un código de seguimiento ›</button></p>
+      <ul class="garantias"><li>Toma unos 5 minutos</li><li>No pedimos RUT ni claves</li><li>Es gratuito</li></ul>
+    </div>
+    <figure class="muestra" style="margin:0">
+      <div class="m-carta"><span class="sello ok">Puedes postular</span><b>Subsidio de arriendo</b><span class="t">Cumples los requisitos básicos.</span></div>
+      <div class="m-carta"><span class="sello no">Hoy no cumples</span><b>Subsidio para comprar una vivienda</b><span class="t">Te faltan 10 UF de ahorro.</span></div>
+      <div class="m-carta"><span class="t">Tu trámite · etapa 3 de 7</span><div class="m-etapas"><i class="h"></i><i class="h"></i><i class="a"></i><i></i><i></i><i></i><i></i></div></div>
+      <figcaption>Así se ve un resultado. Es un ejemplo, no tu caso.</figcaption>
+    </figure>
   </div>
-  <div class="rejilla">
-    <div class="tarjeta"><div class="n">1 · Cuéntanos de tu hogar</div><h3>Siete preguntas</h3><p>Edad, familia, ahorro y tu tramo del registro social. No pedimos RUT ni claves.</p></div>
-    <div class="tarjeta"><div class="n">2 · Recibe tu ruta</div><h3>Qué puedes postular y qué te falta</h3><p>Con las reglas oficiales de cada programa y el enlace a la fuente.</p></div>
-    <div class="tarjeta"><div class="n">3 · Sigue tu trámite</div><h3>Un código, sin intermediarios</h3><p>Mira en qué etapa va tu caso y quién lo tiene en este momento.</p></div>
+  <div class="rejilla pasos3">
+    <div class="tarjeta"><div class="n">1</div><h3>Cuéntanos de tu hogar</h3><p>Siete preguntas sobre edad, familia, ahorro y tu tramo del registro social. Una a la vez.</p></div>
+    <div class="tarjeta"><div class="n">2</div><h3>Recibe tu ruta</h3><p>Qué puedes postular y qué te falta, con las reglas oficiales de cada programa y el enlace a la fuente.</p></div>
+    <div class="tarjeta"><div class="n">3</div><h3>Sigue tu trámite</h3><p>Con un código, sin intermediarios: mira en qué etapa va tu caso y quién lo tiene hoy.</p></div>
   </div>
+  <div class="a-mano"><h3>Ten a mano</h3><ul>
+    <li><b>Tu tramo del registro social <button class="q" data-t="rsh" aria-label="Explícame qué es el tramo del Registro Social de Hogares">?</button></b>Si no lo sabes, igual puedes avanzar.</li>
+    <li><b>Tu ahorro para la vivienda <button class="q" data-t="uf" aria-label="Explícame qué es una UF">?</button></b>Cuántas UF tienes en la cuenta.</li>
+    <li><b>Hace cuánto abriste la cuenta <button class="q" data-t="cuenta" aria-label="Explícame qué es la antigüedad de la cuenta">?</button></b>En meses, aproximado.</li></ul></div>
   <p class="gratis" style="margin-top:16px"><b>Este trámite es gratuito.</b> Nadie puede cobrarte por inscribirte, por postular ni por «asegurar un cupo». Si alguien te pide dinero, avisa a la Oficina de Vivienda. <button class="q" data-t="cobros" aria-label="Explícame por qué es gratuito">?</button></p>
 </section>
 
 <section id="v-diag" hidden>
-  <div class="paso" id="paso"></div>
+  <div class="diag" id="diag">
+    <div class="paso" id="paso"></div>
+    <aside class="resp" aria-label="Tus respuestas"><h3>Tus respuestas</h3><ol id="respuestas"></ol><p class="nota">Puedes volver a cualquiera y cambiarla. No pedimos tu RUT ni tu nombre.</p></aside>
+  </div>
   <div id="resultado" hidden>
-    <div class="seccion"><p class="ojo">Tu resultado</p><h2 id="res-titulo"></h2><p class="sub" id="res-sub"></p>
+    <div class="seccion cuerpo"><p class="ojo">Tu resultado</p><h2 id="res-titulo"></h2><p class="sub" id="res-sub"></p>
+      <div class="recap" id="res-recap"></div>
       <div class="rejilla" id="rutas" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"></div>
       <p class="aviso" style="margin-top:16px" id="res-aviso"></p>
-      <p style="margin-top:20px"><button class="btn" id="enviar">Enviar mi caso a la Oficina de Vivienda</button><button class="btn sec" id="otra">Responder de nuevo</button></p>
-      <p class="nota" id="enviado" hidden></p></div>
+      <div class="ahora-que" id="ahora-que"><div><h3>Qué hacer ahora</h3><ol id="res-pasos"></ol></div>
+        <div><button class="btn" id="enviar">Enviar mi caso a la Oficina de Vivienda</button><button class="btn sec" id="otra">Responder de nuevo</button></div></div>
+      <div class="codigo" id="enviado" hidden></div></div>
   </div>
 </section>
 
 <section id="v-seg" hidden>
   <div class="seccion"><p class="ojo">Seguimiento</p><h2>¿En qué va mi trámite?</h2><p class="sub">Escribe el código que te entregó la Oficina de Vivienda. El código no contiene tu RUT ni tu nombre.</p>
-    <p><select id="codigo" aria-label="Código de seguimiento"></select></p>
-    <div class="rejilla" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)" id="seg-cuerpo"></div></div>
+    <form class="buscar" id="seg-form"><input id="codigo" placeholder="Por ejemplo, HAB-127-4182" autocomplete="off" aria-label="Código de seguimiento"><button class="btn">Buscar</button></form>
+    <div class="ejemplos" id="seg-ejemplos"></div>
+    <div class="dos" id="seg-cuerpo"></div></div>
 </section>
 
 <!-- ================= MUNICIPIO ================= -->
@@ -264,66 +332,97 @@ const ayuda = t => `<button class="q" type="button" data-t="${t}" aria-label="${
 
 /* ---------- vecino: diagnóstico ---------- */
 const PREGUNTAS = [
-  {k: "age", t: "¿Qué edad tienes?", a: "La persona que postula debe ser mayor de 18 años.", tipo: "num", u: "años"},
-  {k: "family_size", t: "¿Cuántas personas viven contigo, contándote?", a: "Tu grupo familiar: quienes postularían contigo.", op: [[1, "Solo yo"], [2, "2 personas"], [3, "3 personas"], [4, "4 personas"], [5, "5 o más"]]},
-  {k: "rsh_percent", t: "¿En qué tramo del Registro Social de Hogares está tu hogar?", a: "Si no lo sabes, pulsa el signo de pregunta y te explicamos dónde verlo.", g: "rsh", op: [[40, "40 %"], [50, "50 %"], [60, "60 %"], [70, "70 %"], [80, "80 %"], [90, "90 %"], [100, "100 %"]]},
-  {k: "savings_uf", t: "¿Cuánto tienes ahorrado para la vivienda, en UF?", a: "Lo que hay en tu cuenta de ahorro para la vivienda. Si no tienes, escribe 0.", g: "uf", tipo: "num", u: "UF"},
-  {k: "savings_account_months", t: "¿Hace cuántos meses abriste esa cuenta?", a: "Si no tienes cuenta, escribe 0.", g: "cuenta", tipo: "num", u: "meses"},
-  {k: "monthly_income_uf", t: "¿Cuánto es el ingreso mensual de tu familia, en UF?", a: "La suma de lo que reciben al mes todos los que postulan contigo.", g: "uf", tipo: "num", u: "UF al mes"},
-  {k: "owns_home", t: "¿Tú o tu pareja son dueños de una vivienda?", a: "", op: [[false, "No"], [true, "Sí"]]},
+  {k: "age", c: "Edad", t: "¿Qué edad tienes?", a: "La persona que postula debe ser mayor de 18 años.", tipo: "num", u: "años"},
+  {k: "family_size", c: "Personas", t: "¿Cuántas personas viven contigo, contándote?", a: "Tu grupo familiar: quienes postularían contigo.", op: [[1, "Solo yo"], [2, "2 personas"], [3, "3 personas"], [4, "4 personas"], [5, "5 o más"]]},
+  {k: "rsh_percent", c: "Tramo del registro social", ns: 1, corta: 1, t: "¿En qué tramo del Registro Social de Hogares está tu hogar?", a: "Lo ves gratis en registrosocial.gob.cl o en tu municipalidad. Si no lo sabes, elige «No lo sé» y seguimos igual.", g: "rsh", op: [[40, "40 %"], [50, "50 %"], [60, "60 %"], [70, "70 %"], [80, "80 %"], [90, "90 %"], [100, "100 %"]]},
+  {k: "savings_uf", c: "Ahorro", t: "¿Cuánto tienes ahorrado para la vivienda, en UF?", a: "Lo que hay en tu cuenta de ahorro para la vivienda. Si no tienes, escribe 0.", g: "uf", tipo: "num", u: "UF"},
+  {k: "savings_account_months", c: "Antigüedad de la cuenta", t: "¿Hace cuántos meses abriste esa cuenta?", a: "Si no tienes cuenta, escribe 0.", g: "cuenta", tipo: "num", u: "meses"},
+  {k: "monthly_income_uf", c: "Ingreso familiar", t: "¿Cuánto es el ingreso mensual de tu familia, en UF?", a: "La suma de lo que reciben al mes todos los que postulan contigo.", g: "uf", tipo: "num", u: "UF al mes"},
+  {k: "owns_home", c: "Vivienda propia", t: "¿Tú o tu pareja son dueños de una vivienda?", a: "Cuenta también si la propiedad está a nombre de tu cónyuge o conviviente.", op: [[false, "No"], [true, "Sí"]]},
 ];
 let hogar = {}, pasoN = 0;
-function iniciarDiag() { if ($("resultado").hidden && !Object.keys(hogar).length) { pasoN = 0; } pintarPaso(); }
-function pintarPaso() {
-  $("resultado").hidden = true; $("paso").hidden = false;
-  const p = PREGUNTAS[pasoN], v = hogar[p.k];
-  $("paso").innerHTML = `<div class="progreso"><i style="width:${(pasoN + 1) / PREGUNTAS.length * 100}%"></i></div>
-    <p class="nota" style="margin:0 0 10px">Pregunta ${pasoN + 1} de ${PREGUNTAS.length}</p>
-    <label for="campo">${p.t}${p.g ? ayuda(p.g) : ""}</label><p class="ayuda">${p.a}</p>
-    ${p.op ? `<div class="opciones">${p.op.map(([val, txt]) => `<button type="button" data-v="${val}" aria-pressed="${String(v) === String(val)}">${txt}</button>`).join("")}</div>`
-           : `<input type="number" id="campo" min="0" inputmode="decimal" value="${v ?? ""}" placeholder="${p.u}">`}
-    <div class="pie-paso"><button class="btn gris" type="button" id="atras" ${pasoN ? "" : "hidden"}>Atrás</button><span></span><button class="btn" type="button" id="sig">${pasoN === PREGUNTAS.length - 1 ? "Ver mi resultado" : "Continuar"}</button></div>`;
-  $("paso").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { hogar[p.k] = b.dataset.v === "true" ? true : b.dataset.v === "false" ? false : Number(b.dataset.v); avanzar(); });
-  const c = $("campo"); if (c) { c.focus(); c.onkeydown = e => { if (e.key === "Enter") $("sig").click(); }; }
-  $("sig").onclick = () => { if (c) { if (c.value === "") return c.focus(); hogar[p.k] = Number(c.value); } else if (hogar[p.k] === undefined) return; avanzar(); };
-  if ($("atras")) $("atras").onclick = () => { pasoN--; pintarPaso(); };
+const valTxt = p => { const v = hogar[p.k]; return v === undefined ? "" : v === null ? "No lo sé" : p.op ? (p.op.find(o => o[0] === v) || [0, v])[1] : fmt(v) + " " + p.u; };
+function pintarRespuestas() {
+  $("respuestas").innerHTML = PREGUNTAS.map((p, i) => `<li><button type="button" data-p="${i}" ${hogar[p.k] === undefined && i !== pasoN ? "disabled" : ""} ${i === pasoN ? 'aria-current="step"' : ""}><span>${p.c}</span><b>${valTxt(p) || "—"}</b></button></li>`).join("");
+  $("respuestas").querySelectorAll("button").forEach(b => b.onclick = () => { pasoN = +b.dataset.p; pintarPaso(); });
 }
-function avanzar() { if (pasoN < PREGUNTAS.length - 1) { pasoN++; pintarPaso(); } else resultado(); }
+function iniciarDiag() { if (!$("resultado").hidden) return; pintarPaso(); }
+function pintarPaso() {
+  $("resultado").hidden = true; $("diag").hidden = false;
+  const p = PREGUNTAS[pasoN], v = hogar[p.k], ult = pasoN === PREGUNTAS.length - 1;
+  $("paso").innerHTML = `<div class="progreso" role="img" aria-label="Pregunta ${pasoN + 1} de ${PREGUNTAS.length}">${PREGUNTAS.map((_, i) => `<i class="${i < pasoN ? "h" : i === pasoN ? "a" : ""}"></i>`).join("")}</div>
+    <div class="cuerpo"><p class="nota" style="margin:0 0 10px">Pregunta ${pasoN + 1} de ${PREGUNTAS.length}</p>
+    <label for="campo">${p.t}${p.g ? ayuda(p.g) : ""}</label><p class="ayuda">${p.a}</p>
+    ${p.op ? `<div class="opciones ${p.corta ? "corta" : ""}">${p.op.map(([val, txt]) => `<button type="button" data-v="${val}" aria-pressed="${String(v) === String(val)}">${txt}</button>`).join("")}${p.ns ? `<button type="button" class="ns" data-v="ns" aria-pressed="${v === null}">No lo sé todavía</button>` : ""}</div>`
+           : `<div class="campo"><button type="button" id="menos" aria-label="Restar uno">−</button><input type="number" id="campo" min="0" inputmode="decimal" value="${v ?? ""}" placeholder="0"><span class="u">${p.u}</span><button type="button" id="mas" aria-label="Sumar uno">+</button></div>`}
+    <div class="pie-paso"><button class="btn gris" type="button" id="atras" ${pasoN ? "" : "hidden"}>Atrás</button><span></span><button class="btn" type="button" id="sig" ${p.op && v === undefined ? "hidden" : ""}>${ult ? "Ver mi resultado" : "Continuar"}</button></div></div>`;
+  $("paso").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { const d = b.dataset.v; hogar[p.k] = d === "ns" ? null : d === "true" ? true : d === "false" ? false : Number(d); avanzar(); });
+  const c = $("campo");
+  if (c) { c.focus(); c.onkeydown = e => { if (e.key === "Enter") $("sig").click(); };
+    const mover = d => { c.value = Math.max(0, (Number(c.value) || 0) + d); c.focus(); }; $("menos").onclick = () => mover(-1); $("mas").onclick = () => mover(1); }
+  $("sig").onclick = () => { if (c) { if (c.value === "" || Number(c.value) < 0) return c.focus(); hogar[p.k] = Number(c.value); } else if (hogar[p.k] === undefined) return; avanzar(); };
+  $("atras").onclick = () => { pasoN--; pintarPaso(); };
+  pintarRespuestas();
+}
+function avanzar() { const falta = PREGUNTAS.findIndex(p => hogar[p.k] === undefined); if (pasoN < PREGUNTAS.length - 1) { pasoN++; pintarPaso(); } else if (falta >= 0) { pasoN = falta; pintarPaso(); } else resultado(); }
 const ETI = {cumple_requisitos_basicos: ["Puedes postular", "ok"], no_cumple: ["Hoy no cumples", "no"], falta_dato: ["Falta un dato", "ojo2"]};
 const TERM = p => /DS 49/.test(p) ? "ds49" : /DS 52/.test(p) ? "ds52" : "ds1";
+const ORDEN = {cumple_requisitos_basicos: 0, falta_dato: 1, no_cumple: 2};
 async function resultado() {
-  $("paso").hidden = true;
-  const r = await api("/api/chequeo", {...hogar, cut: $("cut").value});
-  const si = r.programas.filter(p => p.status === "cumple_requisitos_basicos");
-  $("res-titulo").innerHTML = si.length ? `Puedes postular a ${si.length} ${si.length === 1 ? "programa" : "programas"}.${ayuda("cumple")}` : "Hoy no cumples los requisitos, pero hay un camino.";
-  $("res-sub").textContent = si.length ? "Estos son los que calzan con lo que nos contaste, y lo que le falta a los demás." : "Mira qué le falta a cada programa: muchas veces es solo ahorro o antigüedad de la cuenta.";
-  $("rutas").innerHTML = r.programas.map(p => { const [t, c] = ETI[p.status]; return `<div class="ruta"><span><span class="sello ${c}">${t}</span></span>
+  $("diag").hidden = true;
+  const r = await api("/api/chequeo", {...Object.fromEntries(Object.entries(hogar).filter(([, v]) => v !== null)), cut: $("cut").value});
+  const ps = [...r.programas].sort((a, b) => ORDEN[a.status] - ORDEN[b.status]);
+  const si = ps.filter(p => p.status === "cumple_requisitos_basicos"), duda = ps.filter(p => p.status === "falta_dato");
+  $("res-titulo").innerHTML = si.length ? `Puedes postular a ${si.length} ${si.length === 1 ? "programa" : "programas"}.${ayuda("cumple")}` : duda.length ? "Nos falta un dato para darte una respuesta." : "Hoy no cumples los requisitos, pero hay un camino.";
+  $("res-sub").textContent = si.length ? "Estos son los que calzan con lo que nos contaste, y lo que le falta a los demás." : duda.length ? "Con ese dato podemos decirte si cumples. Abajo te mostramos cuál es y dónde conseguirlo." : "Mira qué le falta a cada programa: muchas veces es solo ahorro o antigüedad de la cuenta.";
+  $("res-recap").innerHTML = PREGUNTAS.map(p => `<span>${p.c}: <b>${valTxt(p)}</b></span>`).join("") + `<button type="button" id="cambiar">Cambiar una respuesta</button>`;
+  $("cambiar").onclick = () => { pasoN = 0; pintarPaso(); };
+  $("rutas").innerHTML = ps.map(p => { const [t, c] = ETI[p.status]; return `<div class="ruta ${c}"><span><span class="sello ${c}">${t}</span></span>
     <h3>${esc(p.program)}${ayuda(TERM(p.program))}</h3>
-    ${p.fails.length ? `<ul>${p.fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : p.status === "falta_dato" ? `<ul>${p.missing.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : `<p class="nota" style="margin:0">Cumples los requisitos básicos.</p>`}
+    ${p.fails.length ? `<ul class="falta">${p.fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : p.status === "falta_dato" ? `<ul class="falta">${p.missing.map(f => `<li>Falta saber: ${esc(f)}</li>`).join("")}</ul>` : `<p class="bien">Cumples los requisitos básicos.</p>`}
     ${p.note ? `<p class="nota" style="margin:0">${esc(p.note)}</p>` : ""}
     <a href="${esc(p.source)}" target="_blank" rel="noopener">Ver la ficha oficial (leída el ${esc(p.valid_as_of)})</a></div>`; }).join("");
   $("res-aviso").textContent = r.resumen.aviso;
-  $("resultado").hidden = false; $("enviado").hidden = true;
+  $("res-pasos").innerHTML = (si.length ? ["Envía tu caso a la Oficina de Vivienda: te orientan sin costo.", "Revisa en la ficha oficial de cada programa si la postulación está abierta.", "Guarda tu código para seguir el trámite."]
+    : duda.length ? ["Consigue el dato que falta: tu tramo se ve gratis en registrosocial.gob.cl o en la municipalidad.", "Vuelve y cambia esa respuesta: el resto queda guardado mientras no cierres la página.", "Si prefieres, envía tu caso y la Oficina de Vivienda te ayuda a obtenerlo."]
+    : ["Mira qué le falta a cada programa: es tu lista de tareas.", "Envía tu caso: la Oficina de Vivienda te orienta sin costo sobre cómo completarlo.", "Vuelve a hacer el diagnóstico cuando algo cambie."]).map(x => `<li>${x}</li>`).join("");
+  $("resultado").hidden = false; $("enviado").hidden = true; $("enviar").hidden = false;
   sugerir(["¿Qué significa «cumples los requisitos básicos»?", "¿Qué es una UF?", "¿Un subsidio ganado se vence?"]);
 }
 $("otra").onclick = () => { hogar = {}; pasoN = 0; pintarPaso(); };
 $("enviar").onclick = () => { const c = "HAB-" + $("cut").value.slice(-3) + "-" + Math.floor(1000 + Math.random() * 9000);
-  $("enviado").hidden = false; $("enviado").innerHTML = `<b>Listo (simulado).</b> Tu código de seguimiento sería <b>${c}</b>. En el producto real el caso llegaría a la bandeja de la Oficina de Vivienda.`; };
+  CASOS[c] = {n: "Tu caso (simulado)", e: 0, dias: 0, quien: "Oficina de Vivienda", ep: "Sin entidad: postulación individual"};
+  $("enviar").hidden = true; $("enviado").hidden = false;
+  $("enviado").innerHTML = `<div><span class="sello ok">Enviado (simulado)</span><strong>${c}</strong><p>Este sería tu código de seguimiento. En el producto real el caso llegaría a la bandeja de la Oficina de Vivienda.</p></div><button class="btn" type="button" id="ver-seg">Ver mi seguimiento</button>`;
+  $("ver-seg").onclick = () => { $("codigo").value = c; ir("v-seg"); };
+  $("enviado").scrollIntoView({block: "center", behavior: "smooth"}); };
 
 /* ---------- vecino: seguimiento (casos de ejemplo) ---------- */
-const ETAPAS = ["Caso recibido por la Oficina de Vivienda", "Terreno identificado", "Factibilidad de agua y alcantarillado", "Proyecto calificado por el SERVIU", "Permiso de la Dirección de Obras", "Obra en construcción", "Entrega de la vivienda"];
+const ETAPAS = [["Caso recibido por la Oficina de Vivienda", "La oficina revisa tus datos y te orienta sobre el programa que te conviene."],
+  ["Terreno identificado", "Ya hay un terreno o una vivienda donde se haría el proyecto."],
+  ["Factibilidad de agua y alcantarillado", "La empresa sanitaria confirma que el terreno se puede conectar a los servicios."],
+  ["Proyecto calificado por el SERVIU", "El SERVIU revisa que el proyecto cumpla las normas antes de asignar los subsidios."],
+  ["Permiso de la Dirección de Obras", "La municipalidad autoriza la construcción."],
+  ["Obra en construcción", "La constructora levanta las viviendas y la entidad patrocinante supervisa."],
+  ["Entrega de la vivienda", "Se recibe la obra y se entregan las llaves."]];
 const CASOS = {"HAB-127-4182": {n: "Comité de ejemplo A", e: 3, dias: 41, quien: "SERVIU", ep: "Entidad Patrocinante Municipal"},
                "HAB-127-7730": {n: "Comité de ejemplo B", e: 4, dias: 112, quien: "Dirección de Obras Municipales", ep: "Entidad Patrocinante Municipal"},
                "HAB-127-2209": {n: "Postulación individual de ejemplo", e: 0, dias: 3, quien: "Oficina de Vivienda", ep: "Sin entidad: postulación individual"}};
+$("seg-form").onsubmit = e => { e.preventDefault(); pintarSeg(); };
 function pintarSeg() {
-  if (!$("codigo").options.length) { $("codigo").innerHTML = Object.keys(CASOS).map(c => `<option>${c}</option>`).join(""); $("codigo").onchange = pintarSeg; }
-  const c = CASOS[$("codigo").value];
-  $("seg-cuerpo").innerHTML = `<div class="tarjeta"><span class="sello az">Ejemplo</span><h3 style="margin-top:10px">${c.n}</h3>
-    <p>Hoy tu caso está en manos de <b style="color:var(--tinta)">${c.quien}</b>, hace ${c.dias} días.${c.dias > 90 ? " Es más de lo habitual: la Oficina de Vivienda ya fue avisada." : ""}</p>
-    <ol class="linea">${ETAPAS.map((t, i) => `<li class="${i < c.e ? "hecho" : i === c.e ? "ahora" : ""}"><i></i><b>${t}</b><span>${i < c.e ? "Listo" : i === c.e ? "En curso" : "Pendiente"}</span></li>`).join("")}</ol></div>
-    <div style="display:grid;gap:16px;align-content:start"><div class="tarjeta"><div class="n">Quién te acompaña</div><h3>${c.ep}${ayuda("ep")}</h3><p>Es la única organización autorizada para representarte en este trámite.</p></div>
-    <p class="gratis"><b>Recuerda: es gratuito.</b> Nadie puede cobrarte por avanzar tu caso.${ayuda("cobros")}</p>
-    <div class="tarjeta"><div class="n">¿Dudas con una etapa?</div><p>Pregúntale al asistente qué significa cada paso y cuánto suele demorar.</p><p style="margin-top:12px"><button class="btn gris" type="button" id="seg-pregunta">Preguntar</button></p></div></div>`;
+  const cod = ($("codigo").value = ($("codigo").value.trim().toUpperCase() || "HAB-127-4182")), c = CASOS[cod];
+  $("seg-ejemplos").innerHTML = "Códigos de ejemplo: " + Object.keys(CASOS).map(k => `<button type="button" aria-pressed="${k === cod}">${k}</button>`).join("");
+  $("seg-ejemplos").querySelectorAll("button").forEach(b => b.onclick = () => { $("codigo").value = b.textContent; pintarSeg(); });
+  if (!c) return $("seg-cuerpo").innerHTML = `<div class="tarjeta" style="grid-column:1/-1"><h3>No encontramos el código ${esc(cod)}</h3><p>Revisa que esté escrito igual que en tu comprobante, con los guiones. Si sigue sin aparecer, la Oficina de Vivienda puede buscarlo contigo.</p></div>`;
+  const N = ETAPAS.length;
+  $("seg-cuerpo").innerHTML = `<div class="tarjeta cuerpo"><span class="sello az">${cod} · ejemplo</span><h3 style="margin-top:12px">${esc(c.n)}</h3>
+    <div class="estado"><b>Etapa ${c.e + 1} de ${N}</b><span class="nota">${c.dias ? `hace ${c.dias} días en esta etapa` : "recibido hoy"}</span></div>
+    <div class="m-etapas g" role="img" aria-label="Etapa ${c.e + 1} de ${N}">${ETAPAS.map((_, i) => `<i class="${i < c.e ? "h" : i === c.e ? "a" : ""}"></i>`).join("")}</div>
+    <p style="margin-top:14px">Hoy tu caso está en manos de <b style="color:var(--tinta)">${c.quien}</b>.${c.dias > 90 ? " Lleva más tiempo de lo habitual: la Oficina de Vivienda ya fue avisada." : ""}</p>
+    <ol class="linea">${ETAPAS.map(([t, x], i) => `<li class="${i < c.e ? "hecho" : i === c.e ? "ahora" : ""}"><i></i><b>${t}</b><span>${i < c.e ? "Listo" : i === c.e ? "En curso" : "Pendiente"}</span>${i === c.e ? `<em>${x}</em>` : ""}</li>`).join("")}</ol></div>
+    <div style="display:grid;gap:16px;align-content:start"><div class="tarjeta"><div class="n">Quién te acompaña</div><h3>${c.ep}${ayuda("ep")}</h3><p>${/^Sin entidad/.test(c.ep) ? "Postulas por tu cuenta: la Oficina de Vivienda te orienta directamente." : "Es la única organización autorizada para representarte en este trámite."}</p></div>
+    <p class="gratis" style="margin:0"><b>Recuerda: es gratuito.</b> Nadie puede cobrarte por avanzar tu caso.${ayuda("cobros")}</p>
+    <div class="tarjeta"><div class="n">¿Dudas con esta etapa?</div><p>Pregúntale al asistente qué significa cada paso y quién interviene.</p><p style="margin-top:12px"><button class="btn gris" type="button" id="seg-pregunta">Preguntar</button></p></div></div>`;
   $("seg-pregunta").onclick = () => { abrir(); preguntar("¿Qué es el SERVIU?"); };
 }
 
