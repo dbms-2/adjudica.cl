@@ -34,7 +34,12 @@ export const SALUDO_MUNI = 'Hola, soy Adi. Te ayudo a ordenar el trabajo de la o
 
 const faltanUF = f => Number((f.match(/le faltan ([\d.,]+) UF/) || [])[1]?.replace(/\./g, '').replace(',', '.'))
 const soloAhorro = p => p.fails.length > 0 && p.fails.every(f => /^(Ahorro mínimo|Cuenta de ahorro)/.test(f))
-const corto = nombre => nombre.split(',')[0]
+// «DS 27, mejoramiento o ampliación de la vivienda (capítulo II)» -> «DS 27 (mejoramiento o ampliación de la vivienda)».
+// Solo la sigla no basta: hay dos programas DS 27, dos DS 49, dos DS 52 y dos DS 10, y salía «calzas con DS 27 y DS 27».
+const corto = nombre => {
+  const [sigla, ...resto] = nombre.split(' (')[0].split(', ')
+  return resto.length ? `${sigla} (${resto.join(', ')})` : sigla
+}
 
 // Recomendación para el vecino según su resultado: una idea principal y, si hay, un «además».
 export function recomendarVecino(r) {
