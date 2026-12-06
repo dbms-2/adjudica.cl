@@ -276,33 +276,42 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
         <p className="sub" id="res-sub">
           Tu necesidad y tus preferencias orientan esta comparación. Una persona de la oficina revisará contigo los requisitos y lo que falta comprobar.
         </p>
-        <div className="recap" id="res-recap">
-          {preguntasPara(hogar).map(p => <span key={p.k}>{p.c}: <b>{valTxt(p, hogar)}</b></span>)}
-          <button type="button" id="cambiar" onClick={alCambiar}>Cambiar una respuesta</button>
-        </div>
-        <Rutas evaluacion={r.evaluacion} />
-        <details>
-        <summary>Ver chequeo de requisitos básicos: {si.length} de {ps.length} programas cumplen lo revisado</summary>
-        <div className="rejilla" id="rutas" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
-          {ps.map(p => {
-            const [t, c] = ETI[p.status]
-            return (
-              <div className={`ruta ${c}`} key={p.program + p.status}>
-                <span><span className={`sello ${c}`}>{t}</span></span>
-                <h3>{p.program}<Ayuda t={TERM(p.program)} /></h3>
-                {p.fails.length
-                  ? <ul className="falta">{p.fails.map((f, i) => <li key={i}>{f}</li>)}</ul>
-                  : p.status === 'falta_dato'
-                    ? <ul className="falta">{p.missing.map((f, i) => <li key={i}>Falta saber: {f}</li>)}</ul>
-                    : <p className="bien">Cumples los requisitos básicos.</p>}
-                {p.note && <p className="nota" style={{ margin: 0 }}>{p.note}</p>}
-                <a href={p.source} target="_blank" rel="noopener">Ver la ficha oficial (leída el {p.valid_as_of})</a>
-              </div>
-            )
-          })}
-        </div>
-        <p className="aviso" style={{ marginTop: 16 }} id="res-aviso">{r.resumen?.aviso}</p>
-        </details>
+        <Rutas evaluacion={r.evaluacion} situacion={false} />
+        <section className="chequeo" aria-labelledby="chequeo-titulo">
+          <h3 id="chequeo-titulo">Chequeo de requisitos básicos</h3>
+          <p className="chequeo-cuenta"><b>{si.length} de {ps.length}</b> programas cumplen lo revisado</p>
+          <div id="rutas">
+            {Object.keys(ORDEN).sort((a, b) => ORDEN[a] - ORDEN[b]).map(estado => {
+              const grupo = ps.filter(p => p.status === estado)
+              if (!grupo.length) return null
+              const [t, c] = ETI[estado]
+              return (
+                <div className={`chequeo-grupo ${c}`} key={estado}>
+                  <h4><span className={`sello ${c}`}>{t}</span> <span className="chequeo-n">{grupo.length} de {ps.length}</span></h4>
+                  <ul>
+                    {grupo.map(p => (
+                      <li key={p.program + p.status}>
+                        <b>{p.program}<Ayuda t={TERM(p.program)} /></b>
+                        {p.fails.length > 0 && <ul className="falta">{p.fails.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+                        {!p.fails.length && estado === 'falta_dato' && <ul className="falta">{p.missing.map((f, i) => <li key={i}>Falta saber: {f}</li>)}</ul>}
+                        {p.note && <p className="chequeo-nota">{p.note}</p>}
+                        <a href={p.source} target="_blank" rel="noopener">Ver la ficha oficial (leída el {p.valid_as_of})</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
+          </div>
+          <p className="aviso" id="res-aviso">{r.resumen?.aviso}</p>
+        </section>
+        <section className="tus-respuestas" aria-labelledby="respuestas-titulo">
+          <h3 id="respuestas-titulo">Tus respuestas</h3>
+          <div className="recap" id="res-recap">
+            {preguntasPara(hogar).map(p => <span key={p.k}>{p.c}: <b>{valTxt(p, hogar)}</b></span>)}
+            <button type="button" id="cambiar" onClick={alCambiar}>Cambiar una respuesta</button>
+          </div>
+        </section>
         <div className="ahora-que" id="ahora-que">
           <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO).map(x => <li key={x}>{x}</li>)}</ol></div>
           <div>

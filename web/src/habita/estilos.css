@@ -366,3 +366,37 @@ footer > span{max-width:calc(100% - 96px)}
 .opcion-ruta small{display:block;font-size:14.5px;color:var(--suave)}
 .comparacion-rutas summary{cursor:pointer;font-size:16px}
 .evaluacion .opciones-ruta ul{display:block}
+
+/* resultado: jerarquía y programas visibles */
+.opcion-ruta.sugerida{grid-column:1/-1;border:3px solid var(--logo);border-left-width:10px;background:var(--azul-claro);padding:20px 22px}
+.opcion-ruta.sugerida .sello{background:var(--logo);color:#fff;font-size:16px;padding:5px 14px}
+.opcion-ruta.sugerida h3{font-size:24px;color:var(--logo)}
+.opcion-ruta.sugerida>p{font-size:17px;color:var(--tinta)}
+.opcion-ruta.atenuada{background:transparent;border:1px dashed var(--linea)}
+.opcion-ruta.atenuada h3{font-size:17px;font-weight:400;color:var(--suave)}
+.opcion-ruta.atenuada>p{color:var(--suave)}
+.opcion-ruta.atenuada .sello{border:1px solid var(--linea)}
+#resultado .opcion-ruta p,#resultado .opcion-ruta li,#resultado .comparacion-rutas summary{font-size:16px}
+#resultado .opcion-ruta.sugerida>p{font-size:17px}
+#resultado .comparacion-rutas>p:first-child{font-size:19px;margin:0 0 4px}
+.chequeo{margin-top:28px;border-top:1px solid var(--linea);padding-top:22px}
+.chequeo h3{font-size:22px;margin:0 0 4px}
+.chequeo-cuenta{font-size:17px;color:var(--suave);margin:0 0 16px}.chequeo-cuenta b{color:var(--tinta)}
+.chequeo-grupo{border-left:5px solid var(--linea);padding:2px 0 2px 16px;margin:0 0 18px}
+.chequeo-grupo.ok{border-left-color:var(--azul)}
+.chequeo-grupo h4{margin:0 0 8px;font-size:16px;font-weight:400}
+.chequeo-grupo h4 .sello{font-size:16px;padding:4px 13px}
+.chequeo-n{color:var(--suave);margin-left:6px}
+.chequeo-grupo>ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.chequeo-grupo>ul>li{font-size:16px;line-height:1.45}
+.chequeo-grupo>ul>li>b{display:block;font-size:17px;color:var(--tinta)}
+.chequeo-grupo ul.falta{list-style:none;margin:2px 0 0;padding:0}
+.chequeo-grupo ul.falta li{position:relative;padding-left:22px;font-size:16px;font-weight:700}
+.chequeo-grupo ul.falta li::before{content:"";position:absolute;left:3px;top:.7em;width:9px;height:2px;background:currentColor;border-radius:2px}
+.chequeo-nota{margin:2px 0;font-size:16px;color:var(--suave)}
+.chequeo-grupo a{font-size:16px;color:var(--azul)}
+.chequeo .aviso{margin:4px 0 0;font-size:16px}
+.tus-respuestas{margin-top:28px}
+.tus-respuestas h3{font-size:18px;margin:0 0 10px}
+.tus-respuestas .recap{margin-bottom:8px}
+.tus-respuestas .recap span,.tus-respuestas .recap button{font-size:16px}
