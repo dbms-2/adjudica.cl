@@ -4,6 +4,7 @@
 .guia-llamar p{margin:0;font-size:16.5px;color:var(--suave);max-width:46em}
 .guia-llamar>div{flex:1 1 320px;min-width:0}.guia-llamar .btn{flex:none;min-height:48px;padding:12px 22px;font-size:17px}
 body.con-guia{overflow:hidden}
+body.contraste .guia-marca span{color:#8e1b1b}
 .guia-fondo{position:fixed;inset:0;z-index:1000;overflow:auto;background:rgba(0,28,65,.72);padding:0 16px 40px;-webkit-overflow-scrolling:touch}
 .guia-barra{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:12px 0;margin:0 -16px 16px;background:var(--marino)}
 .guia-barra .btn{min-height:46px}.guia-barra .btn.sec{background:transparent;color:#fff;border-color:#fff}
@@ -49,4 +50,11 @@ body.con-guia{overflow:hidden}
   .guia-hoja{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0;font-size:12.5pt}
   .guia-hoja h1{font-size:24pt}.guia-hoja h2{font-size:15pt}.guia-hoja h3{font-size:12.5pt}
   .guia-hoja *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* En papel nada depende de un fondo: si la impresora no pinta fondos, el número y el llamado se leen igual. */
+  .guia-hoja h2 span{background:#fff;color:#001c41;border:2px solid #001c41}
+  .guia-llamado{background:#fff;border:1.5px solid #1d1d1f;border-left:6px solid #1d1d1f}
+  .guia-nota,.guia-respuestas dt{color:#1d1d1f}.guia-marca span{color:#8e1b1b}
+  .guia-hoja p,.guia-hoja li{orphans:3;widows:3}
+  .guia-aviso,.guia-llamado,.guia-pie,.guia-url,.guia-respuestas dl div{break-inside:avoid}
+  .guia-url{font-size:13pt;letter-spacing:.02em;border-style:solid}
 }

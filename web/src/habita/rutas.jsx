@@ -8,6 +8,8 @@ const OFICINA = {
   chequeo: (si, total) => `Chequeo básico: ${si} de ${total} programas cumplen lo revisado. Esto no confirma acceso a esta ruta.`,
   sinLlamado: 'Hoy no hay un llamado abierto para esta ruta.', verLlamado: 'Ver el llamado en la fuente oficial', queEs: '',
 }
+// Texto solo para lectores de pantalla en los enlaces que abren otra pestaña.
+export const OtraPestana = () => <span className="solo-lector"> (se abre en otra pestaña)</span>
 const VECINO = {
   estados: { por_verificar: 'La oficina debe revisarlo contigo', requiere_datos: 'Nos falta un dato', no_aplica: 'No va con lo que nos contaste' },
   sugerida: 'Te sugerimos partir por aquí', detalle: 'Qué falta revisar y dónde leer más', sinDato: 'No lo sabemos todavía',
@@ -35,7 +37,7 @@ export function Llamados({ items, verLlamado = OFICINA.verLlamado, queEs = '' })
           {l.nota && <p className="llamado-detalle">{l.nota}</p>}
           {(l.url || l.consultada) && (
             <p className="llamado-fuente">
-              {l.url && <a href={l.url} target="_blank" rel="noopener noreferrer">{verLlamado}</a>}
+              {l.url && <a href={l.url} target="_blank" rel="noopener noreferrer">{verLlamado}<OtraPestana /></a>}
               {l.consultada && <small>Consultado el {fechaLarga(l.consultada)}</small>}
             </p>
           )}
@@ -68,7 +70,7 @@ function TarjetaRuta({ r, e, T, vecino, llamados }) {
         {r.modalidades && <><b>{T.modalidades}</b><ul>{r.modalidades.map(m => <li key={m.id}><b>{m.nombre}:</b> {m.condicion}</li>)}</ul></>}
         {r.opcion_constructiva && <p>{r.opcion_constructiva}</p>}
         {r.programas?.length > 0 && <p className="nota">{T.chequeo(r.programas.filter(p => p.status === 'cumple_requisitos_basicos').length, r.programas.length)}</p>}
-        <ul>{(r.fuentes || []).map(f => <li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}</a> <small>Consultada: {f.consultada}</small></li>)}</ul>
+        <ul>{(r.fuentes || []).map(f => <li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}<OtraPestana /></a> <small>Consultada: {f.consultada}</small></li>)}</ul>
       </details>
     </article>
   )

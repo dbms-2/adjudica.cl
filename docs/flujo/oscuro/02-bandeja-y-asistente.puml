@@ -1,64 +1,119 @@
 @startuml
 !include TEMA.iuml
 !include ../ESTILO.iuml
-title Diagrama 2 — Los mismos 6 resultados se resumen dos veces, con reglas distintas:\nla bandeja de la oficina y el asistente del vecino pueden no decir lo mismo
+title Diagrama 2 — De las respuestas al resultado: programas condicionales, 4 caminos y llamados abiertos;\ndespues el mismo resultado se resume para la familia (asistente y guia) y para la oficina (bandeja)
 
 start
-:6 resultados por programa
-(status, fails, missing);
-fork
-  partition "BANDEJA DE LA OFICINA — clasificar_caso() (server.py:305)" {
-    if (¿algun programa cumple?\n(server.py:308)) then (si)
-      :LISTO
-      «Cumple lo basico»; <<$OKBG>>
-    elseif (¿algun `missing` en CUALQUIER programa,\naunque ese programa ya falle?\n(server.py:311)) then (si)
-      :FALTA_DATO
-      «Falta un dato»; <<$ACCBG>>
-    elseif (¿algun programa falla SOLO por\nahorro o antiguedad de la cuenta?\n(server.py:314)) then (si)
-      :FALTA_POCO
-      «Le falta ahorro o antiguedad»
-      muestra el primero en el orden del motor,
-      no el de menor brecha (server.py:316); <<$ACCBG>>
-    else (no)
-      :NO_CUMPLE
-      «No cumple hoy»; <<$BADBG>>
+:Respuestas del portal (PREGUNTAS en web/src/habita/datos.js)
+comuna · necesidad · terreno (solo si busca vivienda independiente)
+· ciudad o campo · que quiere mantener cerca
++ edad, personas, tramo, ahorro, meses de cuenta, ingreso, vivienda propia;
+:POST /api/chequeo -> validar_hogar() (server.py)
+un dato imposible (edad 130, tramo 45) responde 400
+con un mensaje por campo; nada se evalua;
+
+partition "CONTEXTO DEL CASO — contexto_del_caso() (server.py)" {
+  :rural = zona es «rural»  (None si no la dijo)
+  has_land = terreno «propio» o «si» (de un familiar)
+  wants_improvement = necesidad es «mejorar»;
+}
+
+partition "PROGRAMAS CONDICIONALES — rules.applies() y check_all() (motor/rules.py): de 6 a 9 de 11" {
+  :Siempre (6): DS 49 compra · DS 1 tramos 1, 2 y 3
+  · DS 52 arriendo · DS 52 arriendo personas mayores;
+  if (¿declaro un terreno?\n(has_land)) then (si)
+    :+ DS 49 sitio propio
+    + DS 10 sitio del residente, solo si ademas es rural; <<$ACCBG>>
+  else (no)
+  endif
+  if (¿es dueno de una vivienda\no pidio mejorar?) then (si)
+    if (¿zona rural?) then (si)
+      :+ DS 10 mejoramiento rural; <<$ACCBG>>
+    else (no o no la dijo)
+      :+ DS 27 capitulo II
+      + DS 27 Tarjeta Banco de Materiales; <<$ACCBG>>
     endif
+  else (no)
+  endif
+  :Cada programa evaluado: cumple lo basico / falta un dato / no cumple
+  con su ruta, sus fallas y los datos que faltan (Diagrama 1);
+}
+
+partition "4 CAMINOS — rutas.evaluar() (motor/rutas.py, version «rutas-3»)" {
+  :sitio_familiar · otra_vivienda · arriendo · mejorar
+  cada uno: por_verificar / requiere_datos / no_aplica
+  con motivo, pendientes, fuentes y el mismo texto en «tu» (bloque `vecino`);
+  if (necesidad) then (mejorar)
+    :sugerida = **mejorar**; <<$OKBG>>
+  elseif () then (arriendo)
+    :sugerida = **arriendo**; <<$OKBG>>
+  elseif () then (independencia)
+    if (¿terreno a su nombre, o de un familiar\ny prioriza cuidados, colegio o trabajo?) then (si)
+      :sugerida = **sitio_familiar**; <<$OKBG>>
+    else (no)
+      :sugerida = **otra_vivienda**; <<$OKBG>>
+    endif
+  else (sin responder)
+    :sin sugerencia:
+    «nos falta saber que necesita tu familia»; <<$BADBG>>
+  endif
+  :`evaluacion.id` = SHA-256 de todo lo anterior
+  (lo que reviso la oficina y lo que se le dijo a la familia);
+}
+
+partition "LLAMADOS ABIERTOS HOY — llamados.abiertos() (motor/llamados.py, datos_demo/llamados.json)" {
+  :por camino: abre <= hoy <= cierra, con los dias que faltan
+  se omiten los de la otra zona y los que son solo para grupos
+  archivo ausente o danado = sin llamados; el resto sigue igual;
+  note right
+    Van **fuera** de `evaluacion`: cambian con el
+    calendario y no deben mover su `id`.
+    «Hoy» es la fecha real, salvo `hoy` en el cuerpo
+    (pruebas) o HABITA_HOY (ensayo de la demo).
+  end note
+}
+
+fork
+  partition "LO QUE VE LA FAMILIA (navegador)" {
+    :Resultado: los 4 caminos con el sugerido marcado,
+    el aviso de llamado abierto y los programas con su estado
+    (rutas.jsx, vecino.jsx);
+    :Asistente: recomendarVecino() (adi.jsx)
+    lee `evaluacion.vecino.resumen` + cierre fijo
+    «no asegura un subsidio». El servidor firma ese
+    mismo texto (`lectura`) para el boton «Escuchar»;
+    :Guia para postular (guia.js, guia.jsx): hoja imprimible
+    programaObjetivo() -> un programa del camino sugerido
+    recomendaciones() y documentos() segun las respuestas
+    + el llamado abierto. Se arma en el navegador: no se guarda; <<$ACCBG>>
   }
 fork again
-  partition "ASISTENTE DEL VECINO — recomendarVecino() (adi.jsx:40)" {
-    if (¿algun programa cumple?\n(adi.jsx:51)) then (si)
-      :«Mi recomendacion: calzas con...
-      Envia tu caso»; <<$OKBG>>
-    elseif (¿algun programa con ESTADO falta_dato?\n(adi.jsx:43, 55)) then (si)
-      :«Estamos a un paso,
-      nos falta un dato»; <<$ACCBG>>
-    elseif (¿el programa mas cercano, entre los que fallan solo\npor ahorro o antiguedad, tiene brecha > 0 UF?\n(adi.jsx:45-47, 60)) then (si)
-      :«Estas mas cerca de lo que parece:
-      solo le falta ahorro, N UF»; <<$ACCBG>>
+  partition "LO QUE VE LA OFICINA — POST /api/casos -> clasificar_caso() (server.py)" {
+    :el servidor **recalcula** programas y caminos
+    y guarda la evaluacion con su `id`;
+    if (¿pidio mejorar?) then (si)
+      :se clasifica solo con los
+      programas de mejoramiento;
     else (no)
-      :«Hoy no calzas con los programas
-      que reviso»; <<$BADBG>>
+    endif
+    if (¿algun programa cumple?) then (si)
+      :LISTO «Cumple lo basico»; <<$OKBG>>
+    elseif (¿falta un dato en algun programa?) then (si)
+      :FALTA_DATO «Falta un dato»; <<$ACCBG>>
+    elseif (¿alguno falla solo por ahorro\no antiguedad de la cuenta?) then (si)
+      :FALTA_POCO «Le falta ahorro o antiguedad»; <<$ACCBG>>
+    else (no)
+      :NO_CUMPLE «No cumple hoy»; <<$BADBG>>
     endif
   }
 end fork
 note right
-  **Tres diferencias comprobadas** (pruebas/perfiles.py):
-
-  1. Algun programa falla solo por antiguedad de la cuenta
-     (p. ej. DS 1 tramo 1): su brecha en UF es 0 y queda
-     primero al ordenar, asi que el asistente dice «hoy no
-     calzas» mientras la bandeja dice «le falta ahorro
-     o antiguedad».
-
-  2. No sabe su tramo y ademas falla en todo lo que lo pide:
-     la bandeja mira `missing` de programas que ya fallan y
-     lo deja en «falta un dato»; el asistente mira el estado
-     y dice «hoy no calzas» (o «estas mas cerca» si algun
-     programa falla solo por ahorro).
-
-  3. Ahorro con decimales: el motor escribe «le faltan 2.5 UF»
-     (rules.py:78) y el asistente borra el punto al leerlo
-     (adi.jsx:35): le dice al vecino que le faltan 25 UF.
+  **Dos resumenes, dos reglas.** La familia lee el camino
+  sugerido (rutas.evaluar); la oficina ordena su bandeja por
+  requisitos (clasificar_caso). Pueden no coincidir: un camino
+  sugerido no implica «cumple lo basico» en sus programas.
+  La rama antigua de recomendarVecino() (sin `evaluacion`)
+  solo se usa con resultados guardados antes de «rutas-1».
 end note
 stop
 @enduml

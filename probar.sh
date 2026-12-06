@@ -4,15 +4,30 @@ cd "$(dirname "$0")" || exit 1
 PY="${PY:-.venv/bin/python}"; P="${P:-8931}"; U="http://127.0.0.1:$P"
 # Los casos de prueba van a un archivo temporal, para no ensuciar la bandeja de la demo.
 CASOS_PRUEBA="$(mktemp)"; rm -f "$CASOS_PRUEBA"
-HABITA_CASOS="$CASOS_PRUEBA" DEMO_NO_ENV=1 "$PY" server.py --puerto $P >/dev/null 2>&1 & S=$!
-trap 'kill $S 2>/dev/null; rm -f "$CASOS_PRUEBA" "$CASOS_PRUEBA.tmp"' EXIT
-for _ in $(seq 1 30); do curl -s -o /dev/null "$U/api/comunas" && break; sleep 1; done
+# Si el puerto ya responde, las pruebas hablarían con otro servidor (y con su bandeja): mejor no partir.
+if curl -s -o /dev/null --max-time 2 "$U/api/comunas"; then
+  echo "FALLA el puerto $P ya está en uso (¿otro probar.sh o el servidor de la demo?). Usa otro: P=8932 ./probar.sh"; exit 1
+fi
+# Sin red hacia el proveedor de la UF y sin fecha fijada: la prueba no depende de internet ni del entorno.
+REGISTRO="$(mktemp)"
+HABITA_CASOS="$CASOS_PRUEBA" HABITA_HOY= UF_URL="${UF_URL:-http://127.0.0.1:9/uf}" DEMO_NO_ENV=1 "$PY" server.py --puerto $P >"$REGISTRO" 2>&1 & S=$!
+trap 'kill $S 2>/dev/null; wait $S 2>/dev/null; rm -f "$CASOS_PRUEBA" "$CASOS_PRUEBA.tmp" "$REGISTRO"' EXIT
+for _ in $(seq 1 60); do
+  kill -0 $S 2>/dev/null || { echo "FALLA el servidor no arrancó:"; cat "$REGISTRO"; exit 1; }
+  curl -s -o /dev/null "$U/api/comunas" && break; sleep 0.5
+done
 # La bandeja de la oficina exige la sesión del funcionario (cuenta de demostración).
 TOKEN="$(curl -s -X POST $U/api/oficina/sesion -d '{"usuario":"funcionaria.recoleta","clave":"demo2026"}' | grep -o '"token": "[^"]*"' | cut -d'"' -f4)"
 AUT="Authorization: Bearer $TOKEN"
 ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; F=1; fi; }
 no() { if echo "$2" | grep -q "$3"; then echo "FALLA $1"; F=1; else echo "ok    $1"; fi; }
 ok "comunas"  "$(curl -s $U/api/comunas)" '"Maipú"'
+R="$(curl -s $U/api/salud)"
+ok "salud: flujo de demo listo" "$R" '"listo": true'
+ok "salud: llamados, corpus y casos" "$R" '"cargados": [1-9].*"fragmentos": [1-9].*"se_puede_guardar": true'
+ok "salud: sin modelo se avisa" "$R" 'Sin llave de modelo'
+ok "revisar por terminal" "$(HABITA_CASOS="$CASOS_PRUEBA" UF_URL=http://127.0.0.1:9/uf DEMO_NO_ENV=1 "$PY" server.py --revisar --puerto $P)" "Puerto $P *OCUPADO"
+ok "puerto ocupado: mensaje claro" "$(HABITA_CASOS="$CASOS_PRUEBA" UF_URL=http://127.0.0.1:9/uf DEMO_NO_ENV=1 "$PY" server.py --puerto $P 2>&1)" "el puerto $P ya está en uso"
 ok "chequeo"  "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false,"cut":"13119"}')" 'le faltan 18 UF'
 # Validación del hogar: lo imposible se rechaza en español; lo posible pero insuficiente se responde.
 ok "chequeo edad negativa" "$(curl -s -X POST $U/api/chequeo -d '{"age":-5}')" 'la edad debe ser un número entero entre 1 y 120'
@@ -105,6 +120,12 @@ R="$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')"
 ok "consulta con el paso de la gestión" "$R" '"gestion": {"estado": "esperando_antecedentes".*"siguiente_paso": "Lleva los documentos del terreno"'
 no "consulta sin evidencia interna" "$R" '"evidencia"\|"historial_gestion"\|"telefono"'
 ok "render de la bandeja: expedientes nuevos y antiguos" "$("$PY" pruebas/render_bandeja.py 2>&1)" 'render de la bandeja: todo ok'
+# Bandeja dañada: se aparta sin borrarla y el envío sigue funcionando; un error del servidor no queda sin registrar.
+printf '{roto' > "$CASOS_PRUEBA"
+ok "bandeja dañada: el envío sigue" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":34},"contacto":{"nombre":"Prueba","telefono":"900000000"},"autoriza":true}')" '"codigo": "HAB-127-'
+ok "bandeja dañada: queda apartada" "$(ls "$CASOS_PRUEBA".ilegible-* 2>/dev/null)" 'ilegible-'
+rm -f "$CASOS_PRUEBA".ilegible-*
+no "servidor sin errores no previstos" "$(cat "$REGISTRO")" 'Traceback\|error interno en'
 if [ ! -d ../../datos/vivienda ]; then echo "--    motor territorial: omitido, necesita los datos crudos (no están en este repositorio)"
 elif "$PY" territorio/probar_motor.py >/dev/null 2>&1; then echo "ok    motor territorial"; else echo "FALLA motor territorial"; F=1; fi
 exit ${F:-0}

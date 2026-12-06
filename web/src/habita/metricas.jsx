@@ -21,7 +21,8 @@ const ETIQUETA = Object.fromEntries(PREGUNTAS.map(p => [p.k, p.c]))
 const CON_NO_SE = new Set(PREGUNTAS.filter(p => p.ns).map(p => p.k))
 const MODOS = {
   respuesta_verificada: 'Respuesta con cita verificada', elegibilidad: 'Revisión de requisitos', seguimiento: 'Plazo de un subsidio ganado',
-  comuna: 'Cifras de la comuna', fragmentos: 'Mostró textos oficiales', sin_respaldo: 'Se abstuvo: sin respaldo', rechazada: 'Se abstuvo: no pasó el verificador', otro: 'Otro',
+  comuna: 'Cifras de la comuna', fragmentos: 'Mostró textos oficiales', sin_respaldo: 'Se abstuvo: sin respaldo', rechazada: 'Se abstuvo: no pasó el verificador',
+  llamados: 'Llamados abiertos', limite: 'Frase fija (fuera de tema, claves, promesas)', otro: 'Otro',
 }
 
 function Barra({ t, clase = '' }) {

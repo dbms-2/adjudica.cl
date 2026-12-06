@@ -1,22 +1,25 @@
-# Demo: necesidad → rutas → revisión humana → familia
+# Rutas: necesidad → 4 caminos → revisión humana → familia
 
-La demo usa `/habita` y la bandeja existente. Duración sugerida: 90 segundos dentro del pitch.
+La demo usa el portal en la raíz (`/`) y la bandeja existente. Duración sugerida: 90 segundos dentro del pitch.
 Usar exclusivamente casos ficticios: el ingreso municipal usa una cuenta de demostración (la bandeja y todos sus
 cambios exigen esa sesión en el servidor), no una autenticación de producción.
+El guion vigente, el plan B y la lista de comprobación están en [demo/README.md](../demo/README.md); el ensayo general automático es `demo/ensayo.sh`.
+
+Este documento conserva los comportamientos que deben mantenerse y cómo verificarlos.
 
 ## Preparación
 
-Compilar con `cd web && npm run build`. Desde la raíz, iniciar un archivo de prueba independiente:
-
 ```sh
+(cd web && npm run build)
+.venv/bin/python server.py --revisar                              # qué está activo; código 0 = listo
 env -u MISTRAL_API_KEY -u ELEVENLABS_API_KEY -u LLM_API_KEY -u INKLING_API_KEY -u VELUM_API_KEY \
   DEMO_NO_ENV=1 HABITA_CASOS=/tmp/habita-demo-rutas.json \
   .venv/bin/python server.py --puerto 8946
 ```
 
-Abrir `http://127.0.0.1:8946/habita`. No se necesita un modelo de lenguaje ni enviar datos a terceros.
+Abrir `http://127.0.0.1:8946/`. No se necesita un modelo de lenguaje ni enviar datos a terceros.
 
-## Guion
+## Recorrido mínimo (sitio familiar)
 
 1. **Familia, 20 s:** usar Recoleta; necesidad de independencia; posible sitio familiar; prioridad de cuidados.
    Datos ficticios: 34 años, 3 personas, RSH 40, ahorro 12 UF, cuenta 14 meses, ingreso 14 UF, sin vivienda propia.
@@ -64,6 +67,8 @@ No afirmar ahorro monetario, reducción de espera ni elegibilidad DS27 ya verifi
 - La industrialización es una opción constructiva, no un programa independiente.
 - Los expedientes guardados con `rutas-1`, `rutas-2` o `rutas-3` se leen y se orientan tal cual, sin recalcular.
   Actualizar alternativas es explícito: conserva la evaluación y orientación anteriores y exige nueva revisión de esta última.
+- Los llamados abiertos van fuera de `evaluacion` y no cambian su `id`. Si `llamados.json` falta o está dañado, el
+  resultado sigue sin llamados.
 - La prioridad de cercanía modifica la sugerencia, nunca los requisitos básicos.
 - No se calcula factibilidad a partir de haber declarado un terreno ni se presupone su ubicación.
 - Guardar exige una ruta registrada, motivo, responsable y siguiente paso. No acepta rutas `no_aplica`.
@@ -76,6 +81,7 @@ No afirmar ahorro monetario, reducción de espera ni elegibilidad DS27 ya verifi
 ## Verificación
 
 ```sh
+demo/ensayo.sh                          # flujo completo con 3 familias; código ≠ 0 si algo falla
 .venv/bin/python -m unittest discover -s tests -v
 node --test web/src/habita/*.test.js
 DEMO_NO_ENV=1 .venv/bin/python pruebas/render_bandeja.py
@@ -83,13 +89,7 @@ env -u MISTRAL_API_KEY -u ELEVENLABS_API_KEY -u LLM_API_KEY -u INKLING_API_KEY -
 (cd web && npm run build)
 ```
 
-Pruebas de API con `fastapi.testclient` (requiere `httpx`); no tocan `datos_locales/casos.json`.
-Para medir cobertura del nuevo evaluador, instalar `coverage` en el entorno de desarrollo y ejecutar:
-
-```sh
-COVERAGE_FILE=/tmp/habita-cobertura .venv/bin/python -m coverage run --branch --include='motor/rutas.py' -m unittest discover -s tests
-COVERAGE_FILE=/tmp/habita-cobertura .venv/bin/python -m coverage report -m
-```
+Las pruebas de API usan `fastapi.testclient` (necesita `httpx`, que llega con `langgraph`); no tocan `datos_locales/casos.json`.
 
 Fuera del alcance: banco de suelo, scraping, mapa avanzado, asignación automática, comprobación documental,
 elegibilidad completa de DS27 y construcción en sitio familiar, cupos reales y autenticación de producción.

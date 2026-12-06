@@ -32,18 +32,32 @@ GLOSSARY = {
     "cobrar": "cobro alguno prohibido honorarios", "cobran": "cobro alguno prohibido honorarios",
     "cobro": "cobro alguno prohibido", "tiempo": "plazo periodo vigencia meses", "usarlo": "vigencia aplicar periodo",
     "vencio": "vigencia nuevo plazo prorroga", "prorroga": "nuevo plazo vigencia", "renuncio": "renuncia renuncie renunciado",
+    "sueldo": "ingreso familiar mensual", "sueldos": "ingreso familiar mensual", "gano": "ingreso familiar mensual",
+    "ganamos": "ingreso familiar mensual", "tarjeta": "banco materiales modalidad", "sitio": "sitio propio densificacion predial",
+    "cede": "densificacion predial cesion derechos", "ceder": "densificacion predial cesion derechos",
+    "patio": "densificacion predial sitio", "allegada": "allegamiento nucleo familiar", "allegado": "allegamiento nucleo familiar",
+    "autismo": "discapacidad registro nacional", "invalidez": "discapacidad registro nacional",
+    "postrado": "discapacidad registro nacional", "postrada": "discapacidad registro nacional",
+    "comite": "grupo organizado postulacion colectiva", "edad": "anos", "ahorro": "ahorro minimo", "viuda": "viudez", "viudo": "viudez",
 }
+# Frases que el glosario palabra por palabra entiende mal: «banco de materiales» no es un banco que da créditos.
+PHRASES = {"banco de materiales": ("banco", "banco materiales modalidad adquisicion materiales")}
 # Siglas: "DS49", "D.S. N° 49", "ds 49" -> un único token "ds49"
 SIGLA_RE = re.compile(r"\b(?:d\.?\s?s\.?|decreto supremo)\s*(?:n[º°o]?\.?\s*)?(\d{1,3})\b", re.I)
 PROGRAM_DOCS = {
     "ds49": {"ds49", "ca37960", "ca82745"}, "ds1": {"ds01", "ca19094", "ca5172", "ca5436", "ca147994"},
     "ds52": {"ds52", "ca29888", "ca53223"}, "ds27": {"ds27", "ca5180"}, "ds10": {"ds10"}, "ds19": {"ds19"},
 }
+# El primero que calza manda: las siglas dichas por la persona antes que las palabras sueltas, y el campo antes que
+# «arreglar» (mejorar una casa rural es DS 10, no DS 27).
 PROGRAM_HINTS = [
     (r"\bds\s?49\b|fondo solidario", "ds49"), (r"\bds\s?1\b|sectores medios|tramo [1234]\b", "ds1"),
-    (r"arriendo|arrendar", "ds52"), (r"arreglar|mejorar|ampliar|techo|reparar", "ds27"),
-    (r"campo|rural", "ds10"), (r"\bds\s?19\b|integraci[oó]n social", "ds19"),
+    (r"\bds\s?19\b|integracion social", "ds19"), (r"\bds\s?27\b|banco de materiales", "ds27"),
+    (r"\bds\s?10\b|\bcampo\b|rural", "ds10"), (r"arriendo|arrendar", "ds52"),
+    (r"arreglar|mejorar|ampliar|techo|reparar|gotera", "ds27"),
+    (r"sitio propio|densificacion|\b(mi|su|un|el) (sitio|terreno)\b", "ds49"),
 ]
+DEFINE_RE = re.compile(r"^\W*(que es|que son|en que consiste|de que se trata|para que sirve|como funciona)\b")
 
 
 def norm(text: str) -> str:
@@ -57,8 +71,20 @@ def tokenize(text: str):
 
 
 def expand(query: str) -> str:
-    extra = [GLOSSARY[t] for t in tokenize(query) if t in GLOSSARY]
+    q = norm(query)
+    frases = [(mal, bien) for frase, (mal, bien) in PHRASES.items() if frase in q]
+    omitir = {mal for mal, _ in frases}
+    extra = [GLOSSARY[t] for t in tokenize(query) if t in GLOSSARY and t not in omitir] + [bien for _, bien in frases]
     return query + " " + " ".join(extra)
+
+
+def prior(chunks, query, define=1.5):
+    """Multiplicador por fragmento: ante «¿qué es…?», el artículo 1 o la descripción explican el programa.
+    Medido con pruebas/chat_eval.py. Subir además las fichas de ChileAtiende (x1,3) se probó y se descartó:
+    mejoraba las preguntas de ajuste y empeoraba las de reserva."""
+    if not DEFINE_RE.search(norm(query)):
+        return 1.0
+    return np.array([define if c["article"] in ("Artículo 1", "Descripción") else 1.0 for c in chunks])
 
 
 def detect_program(query: str):

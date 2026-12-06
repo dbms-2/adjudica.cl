@@ -2,7 +2,7 @@
    La lógica vive en dos módulos sin React: `bandeja-datos.js` (necesidad, tarea y filtros de la gestión) y
    `bandeja.js` (urgencia, espera, llamados que corren, búsqueda y textos de partida). */
 import { useMemo, useState } from 'react'
-import { Rutas } from './rutas.jsx'
+import { OtraPestana, Rutas } from './rutas.jsx'
 import { llamadosDe, PREGUNTAS, textoCierre, valTxt } from './datos.js'
 import { ESTADOS_TRABAJO, NECESIDADES, necesidadCaso, resumenBandeja, filtrarCasos } from './bandeja-datos.js'
 import {
@@ -75,7 +75,7 @@ function Chequeo({ c }) {
               <span className="nota">
                 {p.fails?.length ? ' · ' + p.fails.join('; ') : p.missing?.length ? ' · Falta saber: ' + p.missing.join(' ') : ' · Cumple los requisitos básicos revisados.'}
                 {p.note && <> · {p.note}</>}
-                {p.source && <> · <a href={p.source} target="_blank" rel="noopener noreferrer">ficha oficial{p.valid_as_of ? ` (${p.valid_as_of})` : ''}</a></>}
+                {p.source && <> · <a href={p.source} target="_blank" rel="noopener noreferrer">ficha oficial{p.valid_as_of ? ` (${p.valid_as_of})` : ''}<OtraPestana /></a></>}
               </span>
             </li>
           )
@@ -203,7 +203,7 @@ function Expediente({ c, responsable, alGestionar, alActualizarEvaluacion, alSeg
         </div>)}</div>
         {desfavorable ? <p className="aviso">Hay un antecedente desfavorable. Revisa la alternativa o solicita aclaración antes de orientar o derivar.</p> : confirmados===vs.length && vs.length>0 ? <p className="aviso">Antecedentes registrados: puedes revisar la orientación. Esto no confirma acceso al programa.</p> : null}
         <button type="button" className="btn sec" disabled={ocupado} onClick={()=>guardar('guardar')}>{ocupado ? 'Guardando…' : 'Guardar verificaciones'}</button>
-        <details className="fuentes-trabajo"><summary>Fuentes y condiciones de esta alternativa</summary>{ruta.aviso_requisitos && <p>{ruta.aviso_requisitos}</p>}{ruta.modalidades?.map(m=><p key={m.id}><b>{m.nombre}:</b> {m.condicion}</p>)}{ruta.opcion_constructiva && <p>{ruta.opcion_constructiva}</p>}<ul>{(ruta.fuentes || []).map(f=><li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}</a> · {f.consultada}</li>)}</ul></details>
+        <details className="fuentes-trabajo"><summary>Fuentes y condiciones de esta alternativa</summary>{ruta.aviso_requisitos && <p>{ruta.aviso_requisitos}</p>}{ruta.modalidades?.map(m=><p key={m.id}><b>{m.nombre}:</b> {m.condicion}</p>)}{ruta.opcion_constructiva && <p>{ruta.opcion_constructiva}</p>}<ul>{(ruta.fuentes || []).map(f=><li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}<OtraPestana /></a> · {f.consultada}</li>)}</ul></details>
       </>}
     </section>
     <section className="paso-trabajo"><p className="paso-num">3 · Dejar un siguiente paso</p>

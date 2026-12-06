@@ -10,6 +10,8 @@ graph TD;
 	elegibilidad(elegibilidad)
 	seguimiento(seguimiento)
 	comuna(comuna)
+	limite(limite)
+	llamados(llamados)
 	buscar(buscar)
 	reformular(reformular)
 	redactar(redactar)
@@ -21,6 +23,8 @@ graph TD;
 	enrutar -. &nbsp;norma&nbsp; .-> buscar;
 	enrutar -.-> comuna;
 	enrutar -.-> elegibilidad;
+	enrutar -.-> limite;
+	enrutar -.-> llamados;
 	enrutar -.-> seguimiento;
 	limpiar --> enrutar;
 	redactar --> verificar;
@@ -31,6 +35,8 @@ graph TD;
 	abstenerse --> __end__;
 	comuna --> __end__;
 	elegibilidad --> __end__;
+	limite --> __end__;
+	llamados --> __end__;
 	seguimiento --> __end__;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
