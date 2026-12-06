@@ -255,9 +255,11 @@ export default function App() {
         texto = otras[Math.floor(Math.random() * otras.length)]
       }
       ultimoConsejo.current = texto
-      setConsejo({ texto, sale: false })
-      despues(() => setConsejo(c => c && { ...c, sale: true }), 5200)
-      despues(() => setConsejo(null), 5600)
+      // Primero «escribe» (tres puntos) y después muestra la frase.
+      setConsejo({ texto, sale: false, escribiendo: true })
+      despues(() => setConsejo(c => c && { ...c, escribiendo: false }), 900)
+      despues(() => setConsejo(c => c && { ...c, sale: true }), 6000)
+      despues(() => setConsejo(null), 6400)
       despues(hablar, 14000 + Math.random() * 8000)
     }
     if (!aviso) avisoDicho.current = false
@@ -363,7 +365,9 @@ export default function App() {
       {/* Adi: solo su cara en un círculo; los globos salen de su lado y llevan al chat. */}
       <div className="abrir-adi" hidden={abierto || !vista || vista === 'm-login'}>
         {consejo && (
-          <button type="button" className={'burbuja' + (consejo.sale ? ' sale' : '')} key={consejo.texto} onClick={abrir}>{consejo.texto}</button>
+          <button type="button" className={'burbuja' + (consejo.sale ? ' sale' : '')} key={consejo.texto} onClick={abrir} aria-label={consejo.texto}>
+            {consejo.escribiendo ? <span className="escribiendo" aria-hidden="true"><i /><i /><i /></span> : <span className="frase">{consejo.texto}</span>}
+          </button>
         )}
         <button className={consejo && !consejo.sale ? 'habla' : ''} id="abrir" type="button" onClick={abrir}
           aria-label={'Abrir el chat con Adi, tu guía de vivienda' + (aviso ? ' (hay una recomendación nueva)' : '')}>
@@ -371,34 +375,40 @@ export default function App() {
         </button>
       </div>
       <aside id="asistente" hidden={!abierto} aria-label="Adi, asistente de vivienda">
-        <header>
-          <span className="adi-cab"><span className="cara"><Robot pensando={mensajes.some(m => m.pensando)} /></span><span><b>Adi</b><small>Tu guía de vivienda · no pide RUT ni claves</small></span></span>
-          <button id="cerrar" type="button" aria-label="Cerrar" onClick={() => setAbierto(false)}>✕</button>
-        </header>
-        <div id="hilo" aria-live="polite" ref={refHilo}>
-          {mensajes.map(m => (
-            <div className={'fila ' + m.quien} key={m.id}>
-            {m.quien === 'el' && <span className="cara chica"><Robot pensando={m.pensando} /></span>}
-            <div className={'msj ' + m.quien + (m.recomienda ? ' recomienda' : '')}>
-              {m.recomienda && <b className="etq">Recomendación de Adi</b>}
-              {m.texto}
-              {m.oficial && (
-                <cite>Explicación en simple de la Oficina de Vivienda. <a href="#" onClick={e => { e.preventDefault(); oficial(m.oficial) }}>Ver el texto oficial</a></cite>
-              )}
-              {m.fuentes?.map((f, i) => (
-                <cite key={i}>«{(f.quote || '').slice(0, 220)}{(f.quote || '').length > 220 ? '…' : ''}»<br />{f.doc}, {f.article || ''} · <a href={f.url} target="_blank" rel="noopener">ver fuente</a></cite>
-              ))}
-            </div>
-            </div>
-          ))}
+        <button id="cerrar" type="button" aria-label="Cerrar el chat" onClick={() => setAbierto(false)}>✕</button>
+        <div className="adi-tarjeta">
+          <div className="adi-cab">
+            <span className="cara"><Robot pensando={mensajes.some(m => m.pensando)} /></span>
+            <span><b>Adi</b><small>Tu guía de vivienda · no pide RUT ni claves</small></span>
+          </div>
+          <div id="hilo" aria-live="polite" ref={refHilo}>
+            {mensajes.map(m => (
+              <div className={'fila ' + m.quien} key={m.id}>
+                <div className={'msj ' + m.quien + (m.recomienda ? ' recomienda' : '')}>
+                  {m.recomienda && <b className="etq">Recomendación de Adi</b>}
+                  {m.texto}
+                  {m.oficial && (
+                    <cite>Explicación en simple de la Oficina de Vivienda. <a href="#" onClick={e => { e.preventDefault(); oficial(m.oficial) }}>Ver el texto oficial</a></cite>
+                  )}
+                  {m.fuentes?.map((f, i) => (
+                    <cite key={i}>«{(f.quote || '').slice(0, 220)}{(f.quote || '').length > 220 ? '…' : ''}»<br />{f.doc}, {f.article || ''} · <a href={f.url} target="_blank" rel="noopener">ver fuente</a></cite>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="sugeridas" id="sugeridas">
+            {vista && (sugeridas || SUG[vista[0]]).map(s => <button type="button" key={s} onClick={() => preguntar(s)}>{s}</button>)}
+          </div>
+          <form id="f" onSubmit={e => { e.preventDefault(); preguntar(pregunta) }}>
+            <input id="pregunta" ref={refPregunta} placeholder="Escribe tu duda…" autoComplete="off" aria-label="Tu pregunta" value={pregunta} onChange={e => setPregunta(e.target.value)} />
+            <button className="enviar" aria-label="Enviar pregunta" disabled={!pregunta.trim()}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 19V5" /><path d="m6 11 6-6 6 6" />
+              </svg>
+            </button>
+          </form>
         </div>
-        <div className="sugeridas" id="sugeridas">
-          {vista && (sugeridas || SUG[vista[0]]).map(s => <button type="button" key={s} onClick={() => preguntar(s)}>{s}</button>)}
-        </div>
-        <form id="f" onSubmit={e => { e.preventDefault(); preguntar(pregunta) }}>
-          <input id="pregunta" ref={refPregunta} placeholder="Escribe tu duda con tus palabras" autoComplete="off" aria-label="Tu pregunta" value={pregunta} onChange={e => setPregunta(e.target.value)} />
-          <button className="btn" style={{ padding: '10px 18px' }}>Enviar</button>
-        </form>
       </aside>
     </AyudaCtx.Provider>
   )
