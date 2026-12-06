@@ -16,8 +16,14 @@ Tres piezas, separadas a propósito:
   /api/casos/{codigo}/orientacion la oficina aprueba o modifica la orientación, con motivo y responsable.
   /api/casos/{codigo}/consulta    la familia ve su orientación con el código y los 4 últimos dígitos del teléfono.
 
+  /api/salud     qué está activo en este servidor (modelo, voz, UF, llamados, corpus, casos), sin secretos.
+
 Uso: python server.py [--puerto 8000]   (o: uvicorn server:app --reload)
+     python server.py --revisar         imprime en una pantalla qué está activo y termina (0 = listo para la demo)
 Documentación interactiva de la API en /docs.
+Variables de operación (todas opcionales): HABITA_CASOS (archivo de la bandeja), HABITA_LLAMADOS (archivo de
+llamados), UF_URL (proveedor de la UF) y HABITA_HOY=AAAA-MM-DD (fija el «hoy» de llamados, plazos y catastro
+para ensayar o grabar la demo otro día; el servidor lo avisa al arrancar y en /api/salud).
 Modelo (opcional): MISTRAL_API_KEY (o INKLING_API_KEY) en el entorno o en el .env de la raíz; ver .env.example.
 """
 import argparse
@@ -25,8 +31,10 @@ import json
 import math
 import os
 import secrets
+import socket
+import tempfile
 import threading
-from datetime import datetime
+from datetime import date, datetime
 import re
 import sys
 import time
@@ -61,6 +69,13 @@ RUT_RE = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}\s*-\s*[\dkK]\b")
 
 
 GRAFO = None  # se construye al final, cuando ya existen las funciones que usa
+
+# «Hoy» fijo, solo para ensayar o grabar la demo en otra fecha: los llamados abiertos dependen del calendario.
+# Vacío (lo normal) = la fecha real. Vale para los llamados de /api/chequeo, /api/plazo y /api/catastro; el chat
+# sigue usando la fecha real. Nunca se activa solo y se avisa al arrancar y en /api/salud.
+HOY_FIJO = (os.environ.get("HABITA_HOY") or "").strip() or None
+if HOY_FIJO and llamados.fecha(HOY_FIJO) is None:
+    sys.exit(f"HABITA_HOY debe tener la forma AAAA-MM-DD (por ejemplo 2026-12-06); llegó «{HOY_FIJO}».")
 
 
 def recuperar(pregunta, k=6):
@@ -233,6 +248,10 @@ def comuna(cut):
     return {"datos": c, "proyectos": proyectos, "oficinas": TERRITORIO["oficinas"], "fuente": TERRITORIO["fuente"]}
 
 
+class AlmacenNoDisponible(RuntimeError):
+    """El archivo de casos no se puede leer o escribir (carpeta sin permiso, disco lleno…). Responde 503."""
+
+
 class Json(Response):
     """JSON con tildes legibles y el mismo formato que antes de migrar a FastAPI."""
     media_type = "application/json; charset=utf-8"
@@ -255,6 +274,19 @@ async def datos_no_validos(_: Request, exc: Exception):
     if isinstance(exc, HogarNoValido):
         cuerpo["campos"] = exc.campos
     return Json(cuerpo, status_code=400)
+
+
+@app.exception_handler(AlmacenNoDisponible)
+async def almacen_no_disponible(_: Request, exc: Exception):
+    return Json({"error": "En este momento no podemos guardar ni abrir los casos. No es por tus respuestas: "
+                          "avisa a quien te atiende o inténtalo de nuevo en unos minutos."}, status_code=503)
+
+
+@app.exception_handler(Exception)
+async def error_inesperado(_: Request, exc: Exception):
+    """Un error no previsto responde JSON en español (la página muestra `error`); el detalle queda en la terminal."""
+    return Json({"error": "Algo falló en el servidor. Inténtalo de nuevo; si sigue igual, avisa a quien te atiende."},
+                status_code=500)
 
 
 async def cuerpo_json(request: Request) -> dict:
@@ -291,30 +323,33 @@ def api_catastro(cut: Optional[str] = None):
     if not archivo.exists():
         return Json({"error": "comuna sin catastro"}, status_code=404)
     crudo = json.loads(archivo.read_text(encoding="utf-8"))
-    return crudo if cut == "indice" else catastro.procesar(crudo)
+    return crudo if cut == "indice" else catastro.procesar(crudo, llamados.fecha(HOY_FIJO))
 
 
 # ---------- valor de la UF en pesos (para el conversor del formulario) ----------
 UF_URL = os.environ.get("UF_URL", "https://mindicador.cl/api/uf")
 UF_ARCHIVO = AQUI / "datos_locales" / "uf.json"
-_uf = {"dia": "", "dato": None}
+UF_REINTENTO = 600  # segundos: si el proveedor no respondió, se vuelve a intentar pasado este rato
+_uf = {"dia": "", "dato": None, "fresco": False, "reintento": 0.0}
 _uf_candado = threading.Lock()
 
 
 def valor_uf():
     """Valor de la UF de hoy según mindicador.cl, una consulta por día. Si no hay red se usa el último valor
-    guardado en datos_locales/uf.json; si tampoco existe, devuelve None y el portal no muestra el conversor."""
+    guardado en datos_locales/uf.json; si tampoco existe, devuelve None y el portal no muestra el conversor.
+    Cuando el proveedor falla no se da por perdido el día: se reintenta cada UF_REINTENTO segundos."""
     hoy = datetime.now().date().isoformat()
     with _uf_candado:
-        if _uf["dia"] == hoy:
+        if _uf["dia"] == hoy and (_uf["fresco"] or time.monotonic() < _uf["reintento"]):
             return _uf["dato"]
-        dato = None
+        dato, fresco = None, False
         try:
             with urllib.request.urlopen(urllib.request.Request(UF_URL, headers={"User-Agent": "habita-plus/0.2"}), timeout=4) as r:
                 serie = json.load(r)["serie"][0]
             valor = float(serie["valor"])
             if 10000 < valor < 200000:  # un valor absurdo no se muestra
                 dato = {"valor": valor, "fecha": str(serie["fecha"])[:10], "fuente": "mindicador.cl"}
+                fresco = True
                 UF_ARCHIVO.parent.mkdir(parents=True, exist_ok=True)
                 UF_ARCHIVO.write_text(json.dumps(dato), encoding="utf-8")
         except Exception:  # sin red, respuesta rara o disco de solo lectura: se intenta con lo guardado
@@ -324,7 +359,7 @@ def valor_uf():
                 dato = json.loads(UF_ARCHIVO.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 dato = None
-        _uf.update(dia=hoy, dato=dato)
+        _uf.update(dia=hoy, dato=dato, fresco=fresco, reintento=time.monotonic() + UF_REINTENTO)
         return dato
 
 
@@ -365,8 +400,8 @@ def lectura_firmada(texto):
 @api.post("/chequeo")
 async def api_chequeo(request: Request):
     datos = await cuerpo_json(request)
-    # `hoy` solo existe para que las pruebas sean reproducibles; la página no lo envía
-    hoy = datos.get("hoy") or None
+    # `hoy` solo existe para que las pruebas sean reproducibles; la página no lo envía (ver HABITA_HOY)
+    hoy = datos.get("hoy") or HOY_FIJO
     if hoy is not None and llamados.fecha(hoy) is None:
         raise ValueError("la fecha de hoy debe tener la forma AAAA-MM-DD")
     r = chequear(validar_hogar(datos))
@@ -381,7 +416,7 @@ async def api_chequeo(request: Request):
 async def api_plazo(request: Request):
     datos = await cuerpo_json(request)
     # `hoy` solo existe para que las pruebas sean reproducibles; la página no lo envía
-    return plazos.calcular(str(datos.get("programa", "")), str(datos.get("fecha", "")), datos.get("hoy") or None)
+    return plazos.calcular(str(datos.get("programa", "")), str(datos.get("fecha", "")), datos.get("hoy") or HOY_FIJO)
 
 
 MODOS_CON_LECTURA = ("respuesta_verificada", "seguimiento", "elegibilidad")  # no los avisos de «no encontré»
@@ -426,17 +461,60 @@ ESTADO_FAMILIA = {"recibido": "Recibido, la oficina aún no te contacta", "conta
 VERSION_REGLAS = "chileatiende-" + max(p["valid_as_of"] for p in rules.PROGRAMS.values())
 
 
+def aviso_operacion(texto):
+    """Lo que debe ver quien opera la demo, en la terminal del servidor. Nunca lleva datos de las familias."""
+    print(f"AVISO  {texto}", file=sys.stderr, flush=True)
+
+
 def leer_casos():
-    texto = CASOS.read_text(encoding="utf-8") if CASOS.exists() else ""
-    return json.loads(texto) if texto.strip() else []
+    """Lista de casos tal como está en el archivo. Un archivo dañado (no es JSON o no es una lista) no bota la
+    bandeja: se aparta con otro nombre, sin borrarlo, y se sigue con una bandeja vacía."""
+    try:
+        texto = CASOS.read_text(encoding="utf-8") if CASOS.exists() else ""
+    except (OSError, UnicodeDecodeError) as exc:
+        if isinstance(exc, OSError):
+            raise AlmacenNoDisponible(f"no se puede leer {CASOS}: {exc.strerror}") from None
+        texto = "\0"  # bytes que no son texto: se trata como archivo dañado
+    if not texto.strip():
+        return []
+    try:
+        casos = json.loads(texto)
+    except ValueError:
+        casos = None
+    if isinstance(casos, list):
+        return casos
+    apartado = CASOS.with_name(f"{CASOS.name}.ilegible-{datetime.now():%Y%m%d-%H%M%S}")
+    try:
+        os.replace(CASOS, apartado)
+        aviso_operacion(f"{CASOS.name} estaba dañado: quedó guardado como {apartado.name} y la bandeja parte vacía.")
+    except FileNotFoundError:  # otra petición lo apartó primero
+        pass
+    except OSError as exc:
+        raise AlmacenNoDisponible(f"{CASOS} está dañado y no se pudo apartar: {exc.strerror}") from None
+    return []
+
+
+CAMPOS_CASO = ("codigo", "cut", "comuna", "recibido", "titulo", "detalle")
+
+
+def caso_legible(x):
+    """Un expediente con lo mínimo para mostrarse. Los que no lo tienen se saltan en las vistas, pero siguen
+    en el archivo: guardar otro caso no los borra."""
+    return (isinstance(x, dict) and all(isinstance(x.get(c), str) for c in CAMPOS_CASO)
+            and isinstance(x.get("programas"), list) and isinstance(x.get("contacto"), dict)
+            and isinstance(x["contacto"].get("telefono"), str))
 
 
 def guardar_casos(casos):
     """Escritura atómica: primero a un temporal y luego se reemplaza, para no dejar el archivo a medias."""
-    CASOS.parent.mkdir(parents=True, exist_ok=True)
     temporal = CASOS.parent / (CASOS.name + ".tmp")
-    temporal.write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(temporal, CASOS)
+    try:
+        CASOS.parent.mkdir(parents=True, exist_ok=True)
+        temporal.write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temporal, CASOS)
+    except OSError as exc:
+        aviso_operacion(f"no se pudo guardar en {CASOS}: {exc.strerror}. Revisa los permisos de la carpeta o usa HABITA_CASOS.")
+        raise AlmacenNoDisponible(f"no se puede escribir {CASOS}: {exc.strerror}") from None
 
 
 def ahora():
@@ -447,6 +525,14 @@ def con_evaluacion(caso):
     """Compatibilidad con expedientes antiguos: no inventar respuestas ni rehacer decisiones."""
     return {**caso, "revision": caso.get("revision", 0),
             "evaluacion": caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])}
+
+
+def vista_de_bandeja(caso):
+    """El caso como lo ve la oficina; None si un expediente antiguo o dañado no se puede evaluar."""
+    try:
+        return con_evaluacion(caso)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
 
 
 NINGUNO_MEJORAR = "No cumple los requisitos básicos de los programas de mejoramiento cargados."
@@ -533,7 +619,7 @@ async def api_caso_nuevo(request: Request):
     lista, detalle = clasificar_caso(programas, evaluacion["situacion"])
     with CANDADO_CASOS:
         casos = leer_casos()
-        usados = {x["codigo"] for x in casos}
+        usados = {x.get("codigo") for x in casos if isinstance(x, dict)}
         codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
         while codigo in usados:
             codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
@@ -553,7 +639,8 @@ def api_casos(cut: Optional[str] = None):
     """Casos de una comuna, del más nuevo al más antiguo. Trae el contacto de la familia: en un producto
     real esta ruta exige que el funcionario inicie sesión."""
     cut = solo_digitos(cut)
-    return {"casos": [con_evaluacion(x) for x in leer_casos() if x["cut"] == cut][::-1]}
+    return {"casos": [vista for x in leer_casos() if caso_legible(x) and x["cut"] == cut
+                      and (vista := vista_de_bandeja(x))][::-1]}
 
 
 @api.post("/casos/{codigo}")
@@ -571,7 +658,7 @@ async def api_caso_seguimiento(codigo: str, request: Request):
         raise ValueError("falta un estado nuevo o una nota")
     with CANDADO_CASOS:
         casos = leer_casos()
-        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        caso = next((x for x in casos if caso_legible(x) and x["codigo"] == codigo and x["cut"] == cut), None)
         if not caso:
             raise ValueError("no hay un caso con ese código en esta comuna")
         notas = caso.setdefault("notas", [])
@@ -608,7 +695,7 @@ async def api_caso_orientacion(codigo: str, request: Request):
         raise ValueError("falta quién revisa el caso")
     with CANDADO_CASOS:
         casos = leer_casos()
-        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        caso = next((x for x in casos if caso_legible(x) and x["codigo"] == codigo and x["cut"] == cut), None)
         if not caso:
             raise ValueError("no hay un caso con ese código en esta comuna")
         evaluacion = con_evaluacion(caso)["evaluacion"]
@@ -656,10 +743,12 @@ async def api_caso_consulta(codigo: str, request: Request):
     codigo = codigo.strip().upper()
     if len(digitos) != 4:
         raise ValueError("escribe los 4 últimos dígitos del teléfono que dejaste")
-    caso = next((x for x in leer_casos() if x["codigo"] == codigo), None)
+    caso = next((x for x in leer_casos() if caso_legible(x) and x["codigo"] == codigo), None)
     if not caso or not caso["contacto"]["telefono"].endswith(digitos):
         raise ValueError("no encontramos un caso con ese código y ese teléfono")
-    caso = con_evaluacion(caso)
+    caso = vista_de_bandeja(caso)
+    if caso is None:
+        raise ValueError("no pudimos abrir tu caso; pide en la Oficina de Vivienda que lo revisen contigo")
     o = caso.get("orientacion")
     return {"codigo": caso["codigo"], "recibido": caso["recibido"], "comuna": caso["comuna"],
             # Si la oficina ya dejó su orientación, «aún no te contacta» confundiría a la familia.
@@ -727,6 +816,128 @@ async def api_habla(request: Request):
     return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
+# ---------- salud: qué está activo, en una pantalla ----------
+def _carpeta_escribible(carpeta):
+    try:
+        carpeta.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=carpeta, prefix=".prueba-"):
+            return True
+    except OSError:
+        return False
+
+
+def salud(uf=True):
+    """Estado del servidor para quien opera la demo. Solo conteos y sí/no: ni llaves ni datos de familias.
+    `listo` es True cuando funciona el flujo de demo (vecino → resultado → guía → envío → bandeja); lo demás
+    (modelo, voz, UF) es opcional y su falta va en `avisos`."""
+    hoy = llamados.fecha(HOY_FIJO) or date.today()
+    avisos, fallas = [], []
+    # llamados
+    cargados = llamados.leer()
+    todos = sum(len(v) for v in llamados.abiertos(hoy, rutas.RUTAS).values())
+    # Los que ve un vecino en su resultado: postulación individual, según su zona (igual que /api/chequeo).
+    vistos = {}
+    for zona in ("urbana", "rural"):
+        for r, lista in llamados.abiertos(hoy, rutas.RUTAS, zona=zona, grupos=False).items():
+            for x in lista:
+                vistos.setdefault((r, x["cierra"], x["nombre"]), {"ruta": r, "nombre": x["nombre"], "cierra": x["cierra"],
+                                                                   "dias": x["dias"], "zonas": []})["zonas"].append(zona)
+    abiertos = sorted(vistos.values(), key=lambda x: (rutas.RUTAS.index(x["ruta"]), x["cierra"], x["nombre"]))
+    individuales = [x for x in cargados if not x.get("solo_grupos")]
+    cambios = sorted({(x["abre"], "abre", x["nombre"]) for x in individuales if x.get("abre") and x["abre"] > hoy.isoformat()}
+                     | {(x["cierra"], "cierra", x["nombre"]) for x in individuales
+                        if x["cierra"] >= hoy.isoformat() and (not x.get("abre") or x["abre"] <= hoy.isoformat())})
+    if not llamados.ARCHIVO.exists():
+        avisos.append(f"Falta {llamados.ARCHIVO.name}: el resultado no mostrará llamados abiertos.")
+    elif not cargados:
+        avisos.append(f"{llamados.ARCHIVO.name} está dañado o vacío: el resultado no mostrará llamados abiertos.")
+    elif not abiertos:
+        avisos.append(f"Ningún llamado individual está abierto el {hoy.isoformat()}: el resultado dirá que hoy no hay llamado. "
+                      "Para ensayar con la fecha de la demo: HABITA_HOY=2026-12-06.")
+    if HOY_FIJO:
+        avisos.append(f"Fecha fijada con HABITA_HOY={HOY_FIJO}: llamados, plazos y catastro NO usan la fecha real ({date.today().isoformat()}).")
+    # casos
+    escribible = _carpeta_escribible(CASOS.parent)
+    try:
+        crudos = leer_casos()
+        legibles = sum(1 for x in crudos if caso_legible(x))
+        casos = {"archivo": CASOS.name, "existe": CASOS.exists(), "guardados": legibles, "ilegibles": len(crudos) - legibles}
+    except AlmacenNoDisponible:
+        casos = {"archivo": CASOS.name, "existe": CASOS.exists(), "guardados": None, "ilegibles": None}
+        fallas.append(f"No se puede leer el archivo de casos ({CASOS.name}).")
+    casos["se_puede_guardar"] = escribible
+    casos["apartados"] = len(list(CASOS.parent.glob(CASOS.name + ".ilegible-*"))) if CASOS.parent.is_dir() else 0
+    if not escribible:
+        fallas.append(f"No se puede escribir en {CASOS.parent}: los vecinos no podrán enviar su caso. "
+                      "Da permiso de escritura a la carpeta o apunta HABITA_CASOS a otro archivo.")
+    if casos["ilegibles"]:
+        avisos.append(f"{casos['ilegibles']} expediente(s) incompleto(s) en {CASOS.name}: no se muestran en la bandeja, pero no se borran.")
+    if casos["apartados"]:
+        avisos.append(f"Hay {casos['apartados']} archivo(s) {CASOS.name}.ilegible-*: una bandeja dañada que se apartó. Revísalos o bórralos.")
+    # frontend
+    paginas = {ruta: (WEB / archivo).exists() for ruta, archivo in PAGINAS.items() if not ruta.endswith(".html")}
+    if not all(paginas.values()):
+        fallas.append("Falta compilar el frontend: cd web && npm install && npm run build")
+    if not CHUNKS:
+        fallas.append("El corpus está vacío (datos_demo/chunks.jsonl).")
+    # servicios opcionales
+    if not LLAVE:
+        avisos.append("Sin llave de modelo: el asistente muestra los fragmentos oficiales en vez de redactar. "
+                      "Reglas, rutas, llamados, guía, envío y bandeja no usan modelo.")
+    dato_uf = valor_uf() if uf else None
+    if uf and not dato_uf:
+        avisos.append("Sin valor de la UF (no hay red hacia el proveedor ni un valor guardado): el portal oculta el conversor de pesos a UF.")
+    elif uf and dato_uf.get("fecha") != date.today().isoformat():
+        avisos.append(f"La UF es la guardada del {dato_uf.get('fecha')}: no hay red hacia el proveedor.")
+    return {
+        "listo": not fallas, "fallas": fallas, "avisos": avisos,
+        "hoy": hoy.isoformat(), "hoy_fijado": bool(HOY_FIJO),
+        "modelo": {"activo": bool(LLAVE), "proveedor": M.PROVEEDOR or None, "nombre": LLM_MODEL if LLAVE else None},
+        "voz": bool(M.VOZ), "lectura_documentos": bool(M.DOCUMENTOS), "lectura_en_voz_alta": bool(M.HABLA),
+        "uf": dato_uf,
+        "llamados": {"archivo": llamados.ARCHIVO.name, "cargados": len(cargados), "abiertos_hoy": todos,
+                     "abiertos_para_vecinos": len(abiertos), "abiertos": abiertos, "proximos_cambios": [{"fecha": f, "que": q, "nombre": n} for f, q, n in cambios[:4]]},
+        "corpus": {"fragmentos": len(CHUNKS), "documentos": len({c["doc_title"] for c in CHUNKS}),
+                   "comunas": len(TERRITORIO["comunas"])},
+        "reglas": {"version": VERSION_REGLAS, "rutas": rutas.VERSION, "programas": len(rules.PROGRAMS)},
+        "casos": casos, "frontend": paginas,
+    }
+
+
+def pantalla_salud(s, puerto=None):
+    """El mismo estado, en texto para la terminal: cabe en una pantalla."""
+    def si(valor, activo="activo", inactivo="no activo"):
+        return activo if valor else inactivo
+    m, ll, c = s["modelo"], s["llamados"], s["casos"]
+    lineas = [
+        "HABITA+ · estado del servidor" + (f" (puerto {puerto})" if puerto else ""),
+        f"  Hoy            {s['hoy']}" + ("  ← FIJADO con HABITA_HOY, no es la fecha real" if s["hoy_fijado"] else ""),
+        f"  Modelo         {si(m['activo'], str(m['proveedor']) + ' · ' + str(m['nombre']), 'sin llave: el asistente muestra fragmentos oficiales')}",
+        f"  Dictado (voz)  {si(s['voz'])}    Lectura de documentos  {si(s['lectura_documentos'], 'activa', 'no activa')}"
+        f"    Lectura en voz alta  {si(s['lectura_en_voz_alta'], 'activa', 'no activa')}",
+        "  UF             " + (f"$ {s['uf']['valor']:,.2f}".replace(",", " ").replace(".", ",") + f" · valor del {s['uf'].get('fecha')} · {s['uf'].get('fuente', '')}"
+                               if s["uf"] else "sin valor: el conversor no se muestra"),
+        f"  Llamados       {ll['cargados']} cargados, {ll['abiertos_hoy']} abiertos hoy; un vecino que postula solo ve {ll['abiertos_para_vecinos']}:"]
+    lineas += [f"                   · {x['ruta']:14s} cierra {x['cierra']} (faltan {x['dias']:>2} días) "
+               f"{'' if len(x['zonas']) == 2 else '[solo ' + x['zonas'][0] + '] '}{x['nombre'][:60]}" for x in ll["abiertos"]]
+    lineas += [f"                   → el {x['fecha']} {x['que']}: {x['nombre'][:60]}" for x in ll["proximos_cambios"]]
+    lineas += [
+        f"  Corpus         {s['corpus']['fragmentos']} fragmentos de {s['corpus']['documentos']} documentos · {s['corpus']['comunas']} comunas"
+        f" · {s['reglas']['programas']} programas · {s['reglas']['rutas']} · reglas {s['reglas']['version']}",
+        f"  Casos          {si(c['guardados'] is not None, str(c['guardados']) + ' guardados', 'no se pueden leer')} en {c['archivo']}"
+        f" · {si(c['se_puede_guardar'], 'se puede guardar', 'NO SE PUEDE GUARDAR')}",
+        "  Páginas        " + "  ".join(f"{ruta} {si(ok, 'ok', 'FALTA')}" for ruta, ok in s["frontend"].items())]
+    lineas += [f"  FALLA  {x}" for x in s["fallas"]] + [f"  aviso  {x}" for x in s["avisos"]]
+    lineas.append("  LISTO: el flujo vecino → resultado → guía → envío → bandeja funciona." if s["listo"]
+                  else "  NO ESTÁ LISTO para la demo: corrige las líneas FALLA.")
+    return "\n".join(lineas)
+
+
+@api.get("/salud")
+async def api_salud():
+    return await run_in_threadpool(salud)
+
+
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)
 def api_no_existe(resto: str):
     return Json({"error": "no existe"}, status_code=404)
@@ -759,12 +970,34 @@ import grafo  # noqa: E402
 GRAFO = grafo.construir(sys.modules[__name__])
 
 
+def puerto_libre(puerto):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", puerto))
+            return True
+        except OSError:
+            return False
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--puerto", type=int, default=8000)
-    puerto = ap.parse_args().puerto
-    print(f"Orientador de subsidios en http://localhost:{puerto}  ·  {len(CHUNKS)} fragmentos oficiales  ·  "
-          f"modelo: {'activo (' + LLM_MODEL + ')' if LLAVE else 'sin llave, se muestran fragmentos'}")
+    ap = argparse.ArgumentParser(description="Servidor de HABITA+ (API y páginas compiladas).")
+    ap.add_argument("--puerto", type=int, default=int(os.environ.get("PUERTO") or 8000))
+    ap.add_argument("--revisar", action="store_true",
+                    help="imprime qué está activo (modelo, UF, llamados, casos…) y termina; código 0 si la demo puede correr")
+    args = ap.parse_args()
+    puerto, libre = args.puerto, puerto_libre(args.puerto)
+    estado = salud()
+    print(pantalla_salud(estado, puerto), flush=True)
+    if args.revisar:
+        print(f"  Puerto {puerto}     {'libre' if libre else 'OCUPADO: ya hay un programa escuchando ahí (¿otro servidor de la demo?)'}")
+        sys.exit(0 if estado["listo"] else 1)
+    if not libre:
+        sys.exit(f"\nNo se puede arrancar: el puerto {puerto} ya está en uso. Quizás el servidor ya está corriendo "
+                 f"(abre http://localhost:{puerto}/habita).\nPara ver quién lo usa: lsof -nP -iTCP:{puerto} -sTCP:LISTEN"
+                 f"\nPara usar otro: python server.py --puerto {puerto + 1}")
+    print(f"\nAbre http://localhost:{puerto}/habita   (panel: /municipio · API: /docs · estado: /api/salud)   Ctrl+C para detener",
+          flush=True)
     uvicorn.run(app, host="127.0.0.1", port=puerto, log_level="warning")

@@ -3,7 +3,7 @@
 !include ../ESTILO.iuml
 title Diagrama 4 — Un caso tiene dos ejes independientes: el estado de seguimiento\ny la orientacion; la oficina puede moverlos en cualquier orden
 
-state "Seguimiento (lo anota el funcionario, server.py:281)" as S {
+state "Seguimiento (lo anota el funcionario: api_caso_seguimiento)" as S {
   [*] --> recibido : POST /api/casos
   recibido --> contactado
   contactado --> derivado
@@ -17,23 +17,25 @@ note bottom of S
   El codigo acepta **cualquier** salto entre los cuatro
   estados, tambien hacia atras: valida que el estado exista,
   que venga un estado o una nota, y que codigo y comuna
-  coincidan (server.py:373). Las flechas son el uso previsto.
+  coincidan. Las flechas son el uso previsto.
   Cada cambio queda en el historial con fecha y responsable.
 end note
 
-state "Orientacion (server.py:402)" as O {
+state "Orientacion (api_caso_orientacion)" as O {
   [*] --> sin_revisar
-  sin_revisar --> aprobada : motivo + siguiente paso\n+ responsable
-  sin_revisar --> modificada : los mismos tres campos;\nla ruta es opcional en ambas
-  aprobada --> modificada : reemplaza; del anterior queda\nuna nota (decision, ruta, motivo)
+  sin_revisar --> aprobada : camino sugerido + motivo\n+ siguiente paso + responsable
+  sin_revisar --> modificada : otro de los 4 caminos\n(nunca uno `no_aplica`) y los mismos campos
+  aprobada --> modificada : reemplaza; cada revision queda\nen `revisiones` con su evaluacion
   modificada --> aprobada
   sin_revisar : la familia ve solo el\ndiagnostico preliminar
 }
 note bottom of O
   Una orientacion puede revisarse de nuevo con la misma
-  decision; el siguiente paso anterior no se conserva.
+  decision. Cada guardado exige el `evaluacion_id` y el numero
+  de `revision` que se vieron: si otra persona guardo antes,
+  responde 409 y no sobrescribe.
   Si hay orientacion y el seguimiento sigue en «recibido»,
-  la familia lee «Tu caso ya fue revisado» (server.py:442).
+  la familia lee «Tu caso ya fue revisado» (api_caso_consulta).
   La lista del motor (listo, falta_dato, falta_poco, no_cumple)
   se fija al enviar y no cambia con la revision.
 end note
