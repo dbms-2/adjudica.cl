@@ -22,6 +22,26 @@ ok "chequeo comuna desconocida" "$(curl -s -X POST $U/api/chequeo -d '{"age":34,
 ok "chequeo menor de edad responde" "$(curl -s -X POST $U/api/chequeo -d '{"age":17,"cut":"13119"}')" 'Edad mínima 18 años'
 ok "caso con datos imposibles" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":130,"family_size":0},"contacto":{"nombre":"Prueba","telefono":"900000000"},"autoriza":true}')" 'la edad debe ser.*las personas del hogar'
 ok "caso imposible no se guarda" "$(curl -s "$U/api/casos?cut=13127")" '"casos": \[\]'
+# Caminos nuevos: mejorar (DS 27), rural (DS 10), terreno propio (DS 49 sitio propio) y llamados abiertos.
+SEIS='{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false'
+R="$(curl -s -X POST $U/api/chequeo -d "$SEIS}")"
+ok "chequeo sin contexto: seis programas" "$R" '"total": 6'
+ok "chequeo con cuatro rutas" "$R" '"version": "rutas-3".*"id": "mejorar"'
+ok "chequeo trae llamados por ruta" "$R" '"llamados": {"sitio_familiar": \[.*"otra_vivienda": \[.*"arriendo": \[.*"mejorar": \['
+no "chequeo sin contexto no evalúa mejoramiento" "$R" '"key": "ds27_\|"key": "ds10_\|"key": "ds49_sitio_propio"'
+R="$(curl -s -X POST $U/api/chequeo -d '{"age":52,"family_size":3,"rsh_percent":50,"savings_uf":6,"owns_home":true,"situacion":{"necesidad":"mejorar","zona":"urbana"}}')"
+ok "mejorar: sugiere la ruta mejorar" "$R" '"sugerida": "mejorar"'
+ok "mejorar: cumple el DS 27" "$R" '"key": "ds27_mejoramiento", "ruta": "mejorar", "program": "[^"]*", "status": "cumple_requisitos_basicos"'
+R="$(curl -s -X POST $U/api/chequeo -d '{"age":72,"family_size":1,"rsh_percent":40,"savings_uf":0,"owns_home":true,"situacion":{"necesidad":"mejorar","zona":"rural"}}')"
+ok "rural: DS 10 sin ahorro desde los 60" "$R" '"key": "ds10_mejoramiento", "ruta": "mejorar", "program": "[^"]*", "status": "cumple_requisitos_basicos"'
+ok "rural: nombra la Entidad de Gestión Rural" "$R" '"zona": "rural".*Entidad de Gestión Rural'
+no "rural: no evalúa el DS 27" "$R" '"key": "ds27_'
+R="$(curl -s -X POST $U/api/chequeo -d "$SEIS"',"situacion":{"necesidad":"independencia","sitio_familiar":"propio","zona":"rural"}}')"
+ok "terreno propio: DS 49 sitio propio y DS 10" "$R" '"key": "ds49_sitio_propio".*"key": "ds10_sitio_residente".*"sugerida": "sitio_familiar"'
+ok "terreno propio: texto distinto al familiar" "$R" '"nombre": "Construir en tu terreno"'
+ok "chequeo zona inventada" "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"situacion":{"zona":"campo"}}')" 'valor no válido para zona'
+ok "chequeo fecha de hoy mal escrita" "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"hoy":"mañana"}')" 'la fecha de hoy debe tener la forma AAAA-MM-DD'
+ok "llamados: lectura, orden y días" "$("$PY" motor/llamados.py)" '^ok  llamados'
 ok "comuna"   "$(curl -s "$U/api/comuna?cut=13119")" '"sin_usar": 2042'
 ok "pregunta" "$(curl -s -X POST $U/api/pregunta -d '{"q":"¿En cuántos años puedo vender la casa del DS49?"}')" 'plazo de cinco años'
 ok "sin rut"  "$(curl -s -X POST $U/api/pregunta -d '{"q":"mi rut es 12.345.678-9"}')" 'RUT omitido'

@@ -1,7 +1,8 @@
 """Demo: orientador de subsidios de vivienda. API con FastAPI; el frontend React vive en web/.
 
 Tres piezas, separadas a propósito:
-  /api/chequeo   reglas en código (motor/rules.py): qué requisitos cumple el hogar y qué le falta.
+  /api/chequeo   reglas en código (motor/rules.py): qué requisitos cumple el hogar y qué le falta; las cuatro
+                 rutas (motor/rutas.py) y los llamados abiertos hoy por ruta (motor/llamados.py).
   /api/pregunta  búsqueda en decretos y fichas oficiales; si hay modelo, redacta y un verificador
                  comprueba que cada cita exista literal en la fuente. Sin modelo, muestra los fragmentos.
   /api/comuna    cifras y proyectos de la comuna desde tablas (datos_demo/territorio.json).
@@ -43,6 +44,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI / "motor"))
 import answer as A  # noqa: E402
 import catastro  # noqa: E402
+import llamados  # noqa: E402
 import modelo as M  # noqa: E402
 import plazos  # noqa: E402
 import retrieval as R  # noqa: E402
@@ -119,7 +121,9 @@ def preguntar(pregunta):
     return salida
 
 
-CAMPOS = {f.name: f.type for f in fields(rules.Household)}
+# Lo que el formulario puede declarar del hogar. El contexto del caso (zona, terreno, querer mejorar) no entra
+# por aquí: chequear() lo deriva de `situacion`, que rutas.normalizar ya validó contra su catálogo.
+CAMPOS = {f.name: f.type for f in fields(rules.Household) if f.name not in rules.CONTEXT_FIELDS}
 
 # Límites de lo que un hogar puede declarar: (mínimo, máximo, ¿entero?, mensaje en simple).
 # Fuera de estos rangos el dato es imposible o un error de tipeo y se rechaza con 400.
@@ -195,6 +199,14 @@ def validar_hogar(datos):
     return {**limpio, "cut": cut, "situacion": rutas.normalizar(datos.get("situacion"))}
 
 
+def contexto_del_caso(situacion):
+    """Lo que las reglas necesitan saber de la situación declarada para decidir qué programas aplican."""
+    zona, sitio = situacion["zona"], situacion["sitio_familiar"]
+    return {"rural": None if zona is None else zona == "rural",
+            "has_land": None if sitio is None else sitio in ("propio", "si"),
+            "wants_improvement": situacion["necesidad"] == "mejorar"}
+
+
 def chequear(datos):
     hogar = {}
     for nombre in CAMPOS:
@@ -202,10 +214,11 @@ def chequear(datos):
         if v in (None, ""):
             continue
         hogar[nombre] = bool(v) if isinstance(v, bool) else float(v) if "savings_uf" in nombre or "income" in nombre else int(v)
-    h = rules.Household(**hogar)
+    situacion = rutas.normalizar(datos.get("situacion"))
+    h = rules.Household(**hogar, **contexto_del_caso(situacion))
     resultados = rules.check_all(h)
     cumple = [r for r in resultados if r["status"] == "cumple_requisitos_basicos"]
-    return {"programas": resultados, "evaluacion": rutas.evaluar(datos.get("situacion"), resultados), "resumen": {
+    return {"programas": resultados, "evaluacion": rutas.evaluar(situacion, resultados), "resumen": {
         "cumple": len(cumple), "total": len(resultados),
         "aviso": "Cumplir los requisitos básicos no asegura el subsidio: la selección depende del puntaje y de los cupos de cada llamado."},
         "comuna": comuna(datos.get("cut"))}
@@ -351,9 +364,16 @@ def lectura_firmada(texto):
 
 @api.post("/chequeo")
 async def api_chequeo(request: Request):
-    r = chequear(validar_hogar(await cuerpo_json(request)))
+    datos = await cuerpo_json(request)
+    # `hoy` solo existe para que las pruebas sean reproducibles; la página no lo envía
+    hoy = datos.get("hoy") or None
+    if hoy is not None and llamados.fecha(hoy) is None:
+        raise ValueError("la fecha de hoy debe tener la forma AAAA-MM-DD")
+    r = chequear(validar_hogar(datos))
     e = r["evaluacion"]  # se firma lo mismo que ve el vecino: el resumen en «tú» más el cierre de adi.jsx
-    return {**r, "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
+    # Los llamados van en la raíz y no dentro de `evaluacion`: cambian con el calendario y no deben mover su id.
+    return {**r, "llamados": llamados.abiertos(hoy, [ruta["id"] for ruta in e["rutas"]]),
+            "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
 
 
 @api.post("/plazo")
@@ -428,9 +448,19 @@ def con_evaluacion(caso):
             "evaluacion": caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])}
 
 
-def clasificar_caso(programas):
+NINGUNO_MEJORAR = "No cumple los requisitos básicos de los programas de mejoramiento cargados."
+
+
+def clasificar_caso(programas, situacion=None):
     """Misma lógica que las listas de la bandeja: primero lo que cumple, luego lo que falta saber,
-    luego lo que solo falla por ahorro o antigüedad de la cuenta."""
+    luego lo que solo falla por ahorro o antigüedad de la cuenta.
+    Quien pidió mejorar su vivienda se clasifica por los programas de mejoramiento: que además cumpla un
+    subsidio de arriendo no lo deja «listo», y cumplir el DS 27 o el DS 10 sí."""
+    ninguno = "No cumple los requisitos básicos de ningún programa cargado."
+    if (situacion or {}).get("necesidad") == "mejorar":
+        de_mejora = [p for p in programas if p.get("ruta") == "mejorar"]
+        if de_mejora:
+            programas, ninguno = de_mejora, NINGUNO_MEJORAR
     si = [p["program"] for p in programas if p["status"] == "cumple_requisitos_basicos"]
     if si:
         return "listo", "Cumple lo básico en: " + "; ".join(si) + "."
@@ -440,7 +470,7 @@ def clasificar_caso(programas):
     cerca = [p for p in programas if p["fails"] and all(f.startswith(SOLO_AHORRO) for f in p["fails"])]
     if cerca:
         return "falta_poco", f"{cerca[0]['program']}: " + "; ".join(cerca[0]["fails"]) + "."
-    return "no_cumple", "No cumple los requisitos básicos de ningún programa cargado."
+    return "no_cumple", ninguno
 
 
 # Lo que lee la familia al consultar su caso: el mismo resultado de la bandeja, dicho en «tú».
@@ -450,6 +480,7 @@ TITULO_FAMILIA = {"listo": "Cumples lo básico", "falta_dato": "Falta un dato",
 
 def detalle_familia(detalle):
     return (str(detalle or "").replace("Cumple lo básico en:", "Cumples lo básico en:")
+            .replace(NINGUNO_MEJORAR, "Hoy no cumples los requisitos básicos de los programas para mejorar la vivienda que revisamos.")
             .replace("No cumple los requisitos básicos de ningún programa cargado.",
                      "Hoy no cumples los requisitos básicos de los programas que revisamos."))
 
@@ -498,7 +529,7 @@ async def api_caso_nuevo(request: Request):
     # Conservar el mismo resultado que vio el vecino, incluidas las notas sobre los llamados.
     resultado = chequear(limpio)
     programas, evaluacion = resultado["programas"], resultado["evaluacion"]
-    lista, detalle = clasificar_caso(programas)
+    lista, detalle = clasificar_caso(programas, evaluacion["situacion"])
     with CANDADO_CASOS:
         casos = leer_casos()
         usados = {x["codigo"] for x in casos}

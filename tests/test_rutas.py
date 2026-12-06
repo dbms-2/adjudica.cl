@@ -7,9 +7,10 @@ class RutasTest(unittest.TestCase):
     def evaluar(self, **situacion):
         return rutas.evaluar(situacion, [])
 
-    def test_tres_rutas_estables_y_sitio_preliminar(self):
+    def test_cuatro_rutas_estables_y_sitio_preliminar(self):
         e = self.evaluar(necesidad='independencia', sitio_familiar='si', prioridad='cuidados')
-        self.assertEqual({r['id'] for r in e['rutas']}, {'sitio_familiar', 'otra_vivienda', 'arriendo'})
+        self.assertEqual([r['id'] for r in e['rutas']], ['sitio_familiar', 'otra_vivienda', 'arriendo', 'mejorar'])
+        self.assertEqual(tuple(r['id'] for r in e['rutas']), rutas.RUTAS)
         self.assertEqual(e['sugerida'], 'sitio_familiar')
         sitio = e['rutas'][0]
         self.assertEqual(sitio['estado'], 'por_verificar')
@@ -52,9 +53,11 @@ class RutasTest(unittest.TestCase):
 
     def test_mejora_no_se_disfraza_de_construccion_nueva(self):
         e = self.evaluar(necesidad='mejorar', prioridad='colegio')
-        self.assertIsNone(e['sugerida'])
+        self.assertEqual(e['sugerida'], 'mejorar')
         self.assertIn('mejoramiento', e['resumen'].lower())
-        self.assertTrue(all(r['estado'] == 'no_aplica' for r in e['rutas']))
+        self.assertEqual({r['id']: r['estado'] for r in e['rutas']},
+                         {'sitio_familiar': 'no_aplica', 'otra_vivienda': 'no_aplica', 'arriendo': 'no_aplica',
+                          'mejorar': 'por_verificar'})
 
     def test_valores_ajenos_al_catalogo_se_rechazan(self):
         for s in [{'necesidad':'invento'}, {'prioridad':False}, {'sitio_familiar':{'x':1}}]:
@@ -71,7 +74,13 @@ class RutasTest(unittest.TestCase):
     SITUACIONES = [{}, {'necesidad':'mejorar'}, {'necesidad':'arriendo'},
                    {'necesidad':'independencia'}, {'necesidad':'independencia', 'sitio_familiar':'no'},
                    {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'cuidados'},
-                   {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'flexible'}]
+                   {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'flexible'},
+                   {'necesidad':'independencia', 'sitio_familiar':'propio'},
+                   {'necesidad':'independencia', 'sitio_familiar':'propio', 'zona':'rural'},
+                   {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'cuidados', 'zona':'rural'},
+                   {'necesidad':'independencia', 'zona':'rural'}, {'zona':'rural'}, {'zona':'urbana'},
+                   {'necesidad':'mejorar', 'zona':'rural'}, {'necesidad':'mejorar', 'zona':'urbana'},
+                   {'necesidad':'arriendo', 'zona':'rural'}]
 
     def textos_vecino(self, e):
         textos = [e['vecino']['resumen'], e['vecino']['aviso']]
@@ -122,7 +131,7 @@ class RutasTest(unittest.TestCase):
     def test_lo_dicho_a_la_familia_tambien_queda_identificado_por_el_id(self):
         import copy, hashlib, json
         e = self.evaluar(necesidad='arriendo')
-        self.assertEqual(e['version'], 'rutas-2')
+        self.assertEqual(e['version'], 'rutas-3')
         def huella(x):
             x = {k: v for k, v in x.items() if k != 'id'}
             return hashlib.sha256(json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
