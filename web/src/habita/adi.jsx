@@ -79,7 +79,7 @@ export function recomendarMuni({ vista, recibidos, comuna }) {
 }
 
 // Frases cortas que Adi dice de vez en cuando en un globo junto a su cara, según dónde está la persona.
-export function consejosAdi({ vista, fase, recibidos }) {
+export function consejosAdi({ vista, fase, recibidos, aviso }) {
   if (vista?.[0] === 'm') {
     const casos = recibidos?.casos || []
     const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido').length
@@ -88,8 +88,24 @@ export function consejosAdi({ vista, fase, recibidos }) {
       nuevos ? `Tienes ${nuevos} ${nuevos === 1 ? 'caso' : 'casos'} sin contactar.` : '¡La bandeja está al día!',
       sinOrientar ? `${sinOrientar} ${sinOrientar === 1 ? 'caso espera' : 'casos esperan'} tu orientación.` : 'Todas las orientaciones están listas.',
       '¿Te ayudo a decidir a quién llamar primero?',
+      'Si llamas a alguien, deja una nota en su caso.',
+      'Mira «Mi comuna»: tengo datos frescos.',
     ]
   }
-  if (fase === 'resultado') return ['¿Te explico tu resultado?', 'Envía tu caso y la oficina te llama.', 'No retires plata de tu cuenta de ahorro.']
-  return ['¡Hola! Soy Adi. ¿Te ayudo?', '¿No sabes tu tramo? Pregúntame.', 'Postular es gratis: nadie puede cobrarte.', 'Nunca te pido RUT ni claves.']
+  if (fase === 'resultado') {
+    return [
+      aviso ? 'Tengo una recomendación para ti.' : '¿Te explico tu resultado?',
+      'Envía tu caso y la oficina te llama.',
+      'No retires plata de tu cuenta de ahorro.',
+      '¿Dudas con una palabra? Pregúntame.',
+    ]
+  }
+  return [
+    '¡Hola! Soy Adi. ¿Te ayudo?',
+    '¿No sabes tu tramo? Pregúntame.',
+    'Postular es gratis: nadie puede cobrarte.',
+    'Nunca te pido RUT ni claves.',
+    'Una pregunta a la vez, sin apuro.',
+    '¿Qué es una UF? Te lo explico.',
+  ]
 }

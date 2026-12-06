@@ -45,13 +45,13 @@ export default function App() {
   const [pregunta, setPregunta] = useState('')
   const [contraste, setContraste] = useState(false)
   const [aviso, setAviso] = useState(false) // Adi tiene una recomendación nueva sin leer
-  const [consejo, setConsejo] = useState(null) // frase que Adi dice de vez en cuando
-  const nConsejo = useRef(0)
+  const [consejo, setConsejo] = useState(null) // { texto, sale }: frase que Adi dice de vez en cuando
+  const ultimoConsejo = useRef(''), avisoDicho = useRef(false)
   const zoom = useRef(1), nMsj = useRef(0), refHilo = useRef(null), refPregunta = useRef(null), dichos = useRef(new Set())
 
   // Valores vigentes para las funciones asíncronas y los manejadores que se llaman en cadena.
   const est = useRef({})
-  est.current = { ...est.current, vista, fase, recibidos, comuna, sesion, cutVecino: hogar.cut }
+  est.current = { ...est.current, vista, fase, recibidos, comuna, sesion, aviso, cutVecino: hogar.cut }
 
   const pintarPaso = n => {
     if (n !== undefined) setPasoN(n)
@@ -239,20 +239,31 @@ export default function App() {
   const abrirYPreguntar = q => { abrir(); preguntar(q) }
   const preguntarGlosario = useCallback(t => abrirYPreguntar(GLOSARIO[t][0]), []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // De vez en cuando Adi dice algo en un globo junto a su cara; se cierra solo a los seis segundos.
+  // Adi habla por momentos: un globo con una frase distinta cada vez, que aparece, dura unos
+  // segundos y se va. Si tiene una recomendación nueva, esa es la primera frase que dice.
   useEffect(() => {
     setConsejo(null)
     if (abierto || !vista || vista === 'm-login') return
-    let apagar
+    const relojes = []
+    const despues = (f, ms) => relojes.push(setTimeout(f, ms))
     const hablar = () => {
       const lista = consejosAdi(est.current)
-      setConsejo(lista[nConsejo.current++ % lista.length])
-      clearTimeout(apagar); apagar = setTimeout(() => setConsejo(null), 6000)
+      let texto
+      if (est.current.aviso && !avisoDicho.current) { texto = lista[0]; avisoDicho.current = true }
+      else {
+        const otras = lista.filter(x => x !== ultimoConsejo.current)
+        texto = otras[Math.floor(Math.random() * otras.length)]
+      }
+      ultimoConsejo.current = texto
+      setConsejo({ texto, sale: false })
+      despues(() => setConsejo(c => c && { ...c, sale: true }), 5200)
+      despues(() => setConsejo(null), 5600)
+      despues(hablar, 14000 + Math.random() * 8000)
     }
-    const primero = setTimeout(hablar, 3000), cada = setInterval(hablar, 18000)
-    return () => { clearTimeout(primero); clearInterval(cada); clearTimeout(apagar) }
-  }, [abierto, vista])
-  const globo = aviso ? (rol === 'muni' ? 'Te sugiero por dónde partir' : 'Tengo una recomendación para ti') : consejo
+    if (!aviso) avisoDicho.current = false
+    despues(hablar, aviso && !avisoDicho.current ? 1200 : 3500)
+    return () => relojes.forEach(clearTimeout)
+  }, [abierto, vista, aviso])
 
   useEffect(() => { if (refHilo.current) refHilo.current.scrollTop = 1e6 }, [mensajes])
   useEffect(() => { if (foco) refPregunta.current?.focus() }, [foco])
@@ -351,10 +362,12 @@ export default function App() {
 
       {/* Adi: solo su cara en un círculo; los globos salen de su lado y llevan al chat. */}
       <div className="abrir-adi" hidden={abierto || !vista || vista === 'm-login'}>
-        {globo && <button type="button" className="burbuja" key={globo} onClick={abrir}>{globo}</button>}
-        <button className={(aviso ? 'llama' : '') + (consejo ? ' habla' : '')} id="abrir" type="button" onClick={abrir}
+        {consejo && (
+          <button type="button" className={'burbuja' + (consejo.sale ? ' sale' : '')} key={consejo.texto} onClick={abrir}>{consejo.texto}</button>
+        )}
+        <button className={consejo && !consejo.sale ? 'habla' : ''} id="abrir" type="button" onClick={abrir}
           aria-label={'Abrir el chat con Adi, tu guía de vivienda' + (aviso ? ' (hay una recomendación nueva)' : '')}>
-          <Robot />{aviso && <i className="punto" aria-hidden="true" />}
+          <Robot />
         </button>
       </div>
       <aside id="asistente" hidden={!abierto} aria-label="Adi, asistente de vivienda">
