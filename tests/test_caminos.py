@@ -50,9 +50,11 @@ class ProgramasNuevosTest(unittest.TestCase):
     def test_ds49_sitio_propio(self):
         base = dict(age=18, family_size=2, owns_home=False, has_land=True)
         self.assertEqual(estado('ds49_sitio_propio', **base, rsh_percent=40, savings_uf=10), CUMPLE)
-        self.assertEqual(estado('ds49_sitio_propio', **base, rsh_percent=50, savings_uf=15), CUMPLE)   # hasta el 50 %
-        r = rules.check(H(**base, rsh_percent=50, savings_uf=14), 'ds49_sitio_propio')                # sobre el 40 % pide 15 UF
-        self.assertEqual(r['fails'], ['Ahorro mínimo de 15 UF (le faltan 1 UF)'])
+        # hasta el 50 % y con las 10 UF de la postulación individual (las 15 UF son de la postulación en grupo)
+        self.assertEqual(estado('ds49_sitio_propio', **base, rsh_percent=50, savings_uf=10), CUMPLE)
+        r = rules.check(H(**base, rsh_percent=50, savings_uf=9), 'ds49_sitio_propio')
+        self.assertEqual(r['fails'], ['Ahorro mínimo de 10 UF (le faltan 1 UF)'])
+        self.assertIn('15 UF', r['note'])
         self.assertEqual(rules.check(H(**base, rsh_percent=40, savings_uf=9.5), 'ds49_sitio_propio')['fails'],
                          ['Ahorro mínimo de 10 UF (le faltan 0.5 UF)'])
         self.assertIn('El tramo del RSH no puede superar el 50 %',

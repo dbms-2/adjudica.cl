@@ -329,8 +329,8 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
                       <li key={(p.key || p.program) + p.status}>
                         <b>{p.program}<Ayuda t={TERM(p.program)} /></b>
                         {caminos[p.ruta] && <p className="chequeo-camino">Camino: {caminos[p.ruta]}</p>}
-                        {p.fails?.length > 0 && <ul className="falta">{p.fails.map((f, i) => <li key={i}>{f}</li>)}</ul>}
-                        {!p.fails?.length && estado === 'falta_dato' && <ul className="falta">{(p.missing || []).map((f, i) => <li key={i}>Falta saber: {f}</li>)}</ul>}
+                        {p.fails?.length > 0 && <ul className="falta">{p.fails.map((f, i) => <li key={i}>{p.faltas?.[i]?.texto || f}</li>)}</ul>}
+                        {!p.fails?.length && estado === 'falta_dato' && <ul className="falta">{(p.missing || []).map((f, i) => <li key={i}>Falta saber: {p.por_saber?.[i]?.texto || f}</li>)}</ul>}
                         {p.note && <p className="chequeo-nota">{p.note}</p>}
                         <a href={p.source} target="_blank" rel="noopener">Ver la ficha oficial (leída el {p.valid_as_of})</a>
                       </li>
