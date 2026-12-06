@@ -45,6 +45,7 @@ import re
 import sys
 import time
 import traceback
+import unicodedata
 import urllib.request
 from collections import OrderedDict
 from dataclasses import fields
@@ -82,8 +83,9 @@ RUT_RE = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}\s*-\s*[\dkK]\b")
 GRAFO = None  # se construye al final, cuando ya existen las funciones que usa
 
 # «Hoy» fijo, solo para ensayar o grabar la demo en otra fecha: los llamados abiertos dependen del calendario.
-# Vacío (lo normal) = la fecha real. Vale para los llamados de /api/chequeo, /api/plazo y /api/catastro; el chat
-# sigue usando la fecha real. Nunca se activa solo y se avisa al arrancar y en /api/salud.
+# Vacío (lo normal) = la fecha real. Vale para los llamados de /api/chequeo, la bandeja y la consulta de la familia,
+# /api/plazo, /api/catastro y lo que el asistente dice de llamados y plazos. Nunca se activa solo y se avisa al
+# arrancar y en /api/salud.
 HOY_FIJO = (os.environ.get("HABITA_HOY") or "").strip() or None
 if HOY_FIJO and llamados.fecha(HOY_FIJO) is None:
     sys.exit(f"HABITA_HOY debe tener la forma AAAA-MM-DD (por ejemplo 2026-12-06); llegó «{HOY_FIJO}».")
@@ -91,7 +93,7 @@ if HOY_FIJO and llamados.fecha(HOY_FIJO) is None:
 
 def recuperar(pregunta, k=6):
     consulta = R.expand(pregunta)
-    puntajes = BM25.scores(consulta)
+    puntajes = BM25.scores(consulta) * R.prior(CHUNKS, pregunta)
     mascara = R.program_mask(CHUNKS, pregunta)
     orden = R.rank(puntajes, mascara)[:k]
     if mascara is not None:  # red de seguridad si el filtro por programa enrutó mal
@@ -99,17 +101,54 @@ def recuperar(pregunta, k=6):
     return [CHUNKS[i] for i in orden]
 
 
-def mejor_pasaje(texto, pregunta, largo=320):
-    """Frases del fragmento que más comparten palabras con la pregunta (ya ampliada con el glosario)."""
-    claves = set(R.tokenize(R.expand(pregunta)))
+PIDE_CIFRA_RE = re.compile(r"cu[aá]nt|qu[eé] (edad|tramo|porcentaje|monto|plazo)|hasta (qu[eé]|cu[aá]ndo)|desde (qu[eé]|cu[aá]ndo)", re.I)
+
+
+VISIBLE = 220  # caracteres de la cita que pinta la página (web/src/habita/App.jsx)
+CANTIDAD_RE = re.compile(r"\d|\b(un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|quince|veinte) (años|meses|días)", re.I)
+DEPENDE_RE = re.compile(r"(No obstante|Sin embargo|En estos casos|Lo anterior|En ambos casos|En los casos)\b")  # frases que no se entienden solas
+
+
+def mejor_pasaje(texto, pregunta, largo=320, cabecera=""):
+    """La frase del fragmento que mejor contesta: suma el peso (IDF) de las palabras que comparte con la pregunta
+    (ya ampliada con el glosario); las palabras raras pesan más que «subsidio». Si se pregunta por una cantidad,
+    una frase con cifras vale más. La cabecera del fragmento (título de la norma y de la sección, que repite las
+    palabras de la pregunta sin contestar nada) no cuenta como frase."""
+    titulo = set(R.tokenize(cabecera))
+    todas = set(R.tokenize(R.expand(pregunta)))
+    claves = (todas - titulo) or todas  # «subsidio de arriendo» está en todo el fragmento: no distingue una frase de otra
     frases = [f.strip() for f in re.split(r"(?<=[.;:])\s+|\n+", texto) if len(f.strip()) > 25]
+    if titulo:  # frase hecha casi solo con palabras del título, o que cita el nombre de la norma: es cabecera
+        utiles = [f for f in frases if len(set(R.tokenize(f)) - titulo) >= 3 and "(continuación" not in f]
+        frases = utiles or frases
     if not frases:
         return texto[:largo]
-    mejor = max(range(len(frases)), key=lambda i: len(claves & set(R.tokenize(frases[i]))))
+    idf, cifra = BM25.bm25.idf, bool(PIDE_CIFRA_RE.search(pregunta))
+
+    def puntaje(frase):
+        comunes = claves & set(R.tokenize(frase))
+        peso = 1.3 if cifra and comunes and CANTIDAD_RE.search(frase) else 1.0
+        return sum(max(idf.get(t, 0.0), 0.1) for t in comunes) * peso * (0.6 if DEPENDE_RE.match(frase) else 1.0)
+
+    mejor = max(range(len(frases)), key=lambda i: puntaje(frases[i]))
+    # La frase anterior entra si también habla de lo preguntado o si la elegida depende de ella («No obstante lo anterior…»)
+    if mejor and len(frases[mejor - 1]) <= 200 and (puntaje(frases[mejor - 1]) > 0 or DEPENDE_RE.match(frases[mejor])):
+        return (frases[mejor - 1] + " " + frases[mejor])[:largo] + ("…" if len(frases[mejor - 1]) + len(frases[mejor]) + 1 > largo else "")
     pasaje = frases[mejor]
+    if len(pasaje) > VISIBLE:  # frase larga: se muestra el tramo donde está la palabra más rara de la pregunta
+        llano = "".join(unicodedata.normalize("NFD", ch)[0] for ch in pasaje).lower()
+        comunes = sorted(claves & set(R.tokenize(pasaje)), key=lambda t: -idf.get(t, 0.0))
+        donde = llano.find(comunes[0]) if comunes else -1
+        if donde > VISIBLE - 60:
+            inicio = pasaje.find(" ", max(0, donde - 110)) + 1
+            return "…" + pasaje[inicio:inicio + largo] + ("…" if len(pasaje) > inicio + largo else "")
     if len(pasaje) < 140 and mejor + 1 < len(frases):
         pasaje += " " + frases[mejor + 1]
     return pasaje[:largo] + ("…" if len(pasaje) > largo else "")
+
+
+def pasaje_de(c, pregunta):
+    return mejor_pasaje(c["text"], pregunta, cabecera=f"ChileAtiende {c['doc_title']} {c['article']} {c['path']}")
 
 
 def fuente(c, cita):
@@ -129,7 +168,7 @@ def preguntar(pregunta):
     if not pregunta:
         return {"modo": "vacio", "texto": "Escribe una pregunta.", "fuentes": []}
     seleccion = recuperar(pregunta.replace("[RUT omitido]", ""))
-    fragmentos = [fuente(c, mejor_pasaje(c["text"], pregunta)) for c in seleccion[:3]]
+    fragmentos = [fuente(c, pasaje_de(c, pregunta)) for c in seleccion[:3]]
     salida = {"modo": "fragmentos", "fuentes": fragmentos, "aviso": A.DISCLAIMER,
               "texto": "Estos son los textos oficiales más cercanos a tu pregunta. Léelos en su fuente antes de decidir."}
     if LLAVE:
@@ -600,7 +639,8 @@ async def api_plazo(request: Request):
     return plazos.calcular(str(datos.get("programa", "")), str(datos.get("fecha", "")), datos.get("hoy") or HOY_FIJO)
 
 
-MODOS_CON_LECTURA = ("respuesta_verificada", "seguimiento", "elegibilidad")  # no los avisos de «no encontré»
+# Se pueden oír las respuestas con contenido, todas escritas por reglas o verificadas; no los avisos de «no encontré».
+MODOS_CON_LECTURA = ("respuesta_verificada", "seguimiento", "elegibilidad", "llamados", "comuna", "limite")
 # La memoria de cada conversación (lo que la persona contó de su hogar) vive en el proceso. Cada hilo queda
 # atado a la conexión que lo abrió, para que nadie lea el de otro adivinando su nombre; sin hilo no hay
 # memoria compartida; y solo se recuerdan los MAX_HILOS más recientes, para que la memoria no crezca sin fin.
@@ -1425,6 +1465,8 @@ if (WEB / "assets").is_dir():
 import grafo  # noqa: E402
 
 GRAFO = grafo.construir(sys.modules[__name__])
+if HOY_FIJO:  # la fecha fijada vale también para lo que el asistente dice de llamados y plazos
+    grafo.HOY = HOY_FIJO
 
 
 def puerto_libre(puerto):

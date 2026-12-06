@@ -33,7 +33,7 @@ RUTAS = ("sitio_familiar", "otra_vivienda", "arriendo", "mejorar", "proyecto_nue
          "adecuacion", "diagnostico_reconstruccion", "ninguna")
 RESULTADOS = ("ok", "inactiva", "rechazada", "error")
 MODOS_CHAT = ("respuesta_verificada", "elegibilidad", "seguimiento", "comuna", "fragmentos", "sin_respaldo",
-              "rechazada", "otro")
+              "rechazada", "llamados", "limite", "otro")
 CHAT_SIN_RESPUESTA = ("sin_respaldo", "rechazada")  # el asistente se abstuvo: no encontró respaldo o no pasó el verificador
 
 # nombre del evento -> {etiqueta: valores permitidos}. Las etiquetas son obligatorias y no se acepta ninguna otra.

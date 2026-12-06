@@ -40,7 +40,7 @@ Variables de operación, todas opcionales (las llaves van en `.env`; ver `.env.e
 |---|---|
 | `HABITA_CASOS` | Archivo de la bandeja. Por defecto `datos_locales/casos.json` (no se sube). |
 | `HABITA_LLAMADOS` | Archivo de llamados. Por defecto `datos_demo/llamados.json`. |
-| `HABITA_HOY=AAAA-MM-DD` | Fija el «hoy» de los llamados, `/api/plazo` y el catastro, para ensayar o grabar la demo otro día. El chat sigue con la fecha real. Se avisa al arrancar y en `/api/salud`. Sin la variable se usa la fecha real. |
+| `HABITA_HOY=AAAA-MM-DD` | Fija el «hoy» de los llamados, `/api/plazo` y el catastro, para ensayar o grabar la demo otro día. Vale también para la bandeja, la consulta de la familia y el asistente. Se avisa al arrancar y en `/api/salud`. Sin la variable se usa la fecha real. |
 | `UF_URL` | Proveedor del valor de la UF (por defecto mindicador.cl). |
 | `DEMO_NO_ENV=1` | Ignora el `.env`: corre sin modelo, voz ni lectura de documentos. |
 | `PUERTO` | Puerto por defecto si no se pasa `--puerto`. |
