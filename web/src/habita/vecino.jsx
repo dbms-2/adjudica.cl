@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { ETAPAS_GUIA, ETI, GLOSARIO, ORDEN, preguntasPara, TERM, valTxt } from './datos.js'
+import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, ORDEN, preguntasPara, TERM, valTxt } from './datos.js'
 import { LeerDocumento } from './documento.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
 
@@ -117,34 +117,55 @@ export function Guia({ etapa }) {
 export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
   const preguntas = preguntasPara(hogar)
   const p = preguntas[pasoN], v = hogar[p.k], ult = pasoN === preguntas.length - 1
-  const [valor, setValor] = useState(v == null ? '' : String(v))
+  const [valor, setValor] = useState(v == null ? '' : String(v).replace('.', ','))
+  // El error se muestra junto al campo y no borra lo escrito: el vecino corrige sobre su propio texto.
+  const [error, setError] = useState('')
   const campo = useRef(null)
+  const cuenta = contador(preguntas, pasoN)
   // En la primera pregunta no saltamos: así el vecino ve primero la explicación de arriba.
   useEffect(() => { campo.current?.focus({ preventScroll: pasoN === 0 }) }, [])
 
-  const mover = d => { setValor(String(Math.max(0, (Number(valor) || 0) + d))); campo.current.focus() }
+  const escribir = texto => { setValor(texto); setError('') }
+  const fallar = mensaje => { setError(mensaje); campo.current.focus() }
+  // Los botones − y + nunca salen del rango de la pregunta.
+  const mover = d => {
+    const actual = Number(valor.trim().replace(',', '.')) || 0
+    const nuevo = Math.min(p.max, Math.max(p.min, (p.entero ? Math.round(actual) : actual) + d))
+    escribir(String(nuevo).replace('.', ','))
+    campo.current.focus()
+  }
   const siguiente = () => {
     if (p.tipo === 'comuna') {
-      if (!valor) return campo.current.focus()
+      if (!valor) return fallar('Elige tu comuna en la lista para continuar.')
       alResponder(valor)
     } else if (!p.op) {
-      if (valor === '' || Number(valor) < 0) return campo.current.focus()
-      alResponder(Number(valor))
+      const r = leerNumero(p, valor)
+      if (r.error) return fallar(r.error)
+      alResponder(r.valor)
     } else if (v !== undefined) alResponder(v)
   }
+  // El dato leído de un documento pasa por la misma revisión que el escrito a mano.
+  const usarDocumento = dato => {
+    if (p.tipo !== 'num') return alResponder(dato)
+    const r = leerNumero(p, String(dato))
+    if (r.error) { setValor(String(dato)); return fallar(r.error) }
+    alResponder(r.valor)
+  }
+  const describe = error ? 'ayuda-campo error-campo' : 'ayuda-campo'
 
   return (
     <div className="paso" id="paso">
-      <div className="progreso" role="img" aria-label={`Pregunta ${pasoN + 1} de ${preguntas.length}`}>
-        {preguntas.map((_, i) => <i key={i} className={i < pasoN ? 'h' : i === pasoN ? 'a' : ''}></i>)}
+      <div className="progreso" role="img" aria-label={cuenta.texto}>
+        {Array.from({ length: cuenta.total }, (_, i) => <i key={i} className={i < cuenta.n - 1 ? 'h' : i === cuenta.n - 1 ? 'a' : ''}></i>)}
       </div>
       <div className="cuerpo">
-        <p className="nota" style={{ margin: '0 0 10px' }}>Pregunta {pasoN + 1} de {preguntas.length}</p>
+        <p className="nota" style={{ margin: '0 0 10px' }}>{cuenta.texto}</p>
         <label htmlFor="campo">{p.t}{p.g && <Ayuda t={p.g} />}</label>
-        <p className="ayuda">{p.a}</p>
-        <LeerDocumento campo={p.k} alUsar={alResponder} />
+        <p className="ayuda" id="ayuda-campo">{p.a}</p>
+        <LeerDocumento campo={p.k} alUsar={usarDocumento} />
         {p.tipo === 'comuna' ? (
-          <select id="campo" ref={campo} className="elige-comuna" value={valor} onChange={e => setValor(e.target.value)}
+          <select id="campo" ref={campo} className="elige-comuna" value={valor} onChange={e => escribir(e.target.value)}
+            aria-invalid={error ? 'true' : undefined} aria-describedby={describe}
             onKeyDown={e => { if (e.key === 'Enter') siguiente() }}>
             <option value="">Elige tu comuna</option>
             {comunas.map(x => <option key={x.cut} value={x.cut}>{x.comuna}</option>)}
@@ -157,14 +178,19 @@ export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
             {p.ns && <button type="button" className="ns" aria-pressed={v === null} onClick={() => alResponder(null)}>No lo sé todavía</button>}
           </div>
         ) : (
-          <div className="campo">
+          <div className={`campo ${error ? 'con-error' : ''}`}>
             <button type="button" id="menos" aria-label="Restar uno" onClick={() => mover(-1)}>−</button>
-            <input type="number" id="campo" ref={campo} min="0" inputMode="decimal" placeholder="0" value={valor}
-              onChange={e => setValor(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') siguiente() }} />
+            {/* type="text" y no "number": así la coma decimal funciona igual en todos los navegadores y lo escrito
+                nunca se pierde. min, max y step van como datos; la revisión real la hace leerNumero (datos.js). */}
+            <input type="text" id="campo" ref={campo} inputMode={p.entero ? 'numeric' : 'decimal'} autoComplete="off"
+              placeholder="0" maxLength={12} value={valor} data-min={p.min} data-max={p.max} data-step={p.entero ? 1 : 'any'}
+              aria-invalid={error ? 'true' : undefined} aria-describedby={describe}
+              onChange={e => escribir(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') siguiente() }} />
             <span className="u">{p.u}</span>
             <button type="button" id="mas" aria-label="Sumar uno" onClick={() => mover(1)}>+</button>
           </div>
         )}
+        {error && <p className="error-campo" id="error-campo" role="alert"><b>Revisa tu respuesta.</b> {error}</p>}
         {p.por && <p className="por"><b>Por qué te lo preguntamos.</b> {p.por}</p>}
         <div className="pie-paso">
           <button className="btn gris" type="button" id="atras" hidden={!pasoN} onClick={alAtras}>Atrás</button>

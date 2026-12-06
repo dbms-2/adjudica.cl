@@ -43,7 +43,11 @@ export const GLOSARIO = {
   vence: ['¿Un subsidio ganado se vence?', 'Sí. El certificado tiene un plazo de vigencia (21 meses en los programas principales). Si no se usa a tiempo se puede perder, aunque en algunos casos se puede pedir un nuevo plazo.'],
 }
 
-/* vecino: diagnóstico. `a` dice cómo responder; `por`, para qué sirve el dato (sale de motor/rules.py). */
+/* vecino: diagnóstico. `a` dice cómo responder; `por`, para qué sirve el dato (sale de motor/rules.py).
+   En las preguntas numéricas, `min` y `max` son los límites de lo que se puede escribir y `entero` prohíbe decimales.
+   Son los mismos de LIMITES_HOGAR en server.py: si cambias uno, cambia el otro. No son requisitos de los subsidios:
+   un menor de 18 puede responder y recibe su «hoy no cumples» con la explicación.
+   `extra` marca una pregunta que solo aparece según la respuesta anterior: no cuenta en el total (ver `contador`). */
 export const PREGUNTAS = [
   { k: 'cut', c: 'Comuna', t: '¿En qué comuna vives?', a: 'La comuna donde vive hoy tu familia.', tipo: 'comuna',
     por: 'Si envías tu caso, llega a la Oficina de Vivienda de tu comuna, que es la que te orienta.' },
@@ -51,7 +55,7 @@ export const PREGUNTAS = [
     a: 'Elige lo más importante para ti hoy.',
     op: [['independencia', 'Tener una vivienda independiente'], ['mejorar', 'Mejorar o ampliar donde vivimos'], ['arriendo', 'Ayuda para pagar un arriendo']],
     por: 'Con esto comparamos los caminos posibles. Si cumples los requisitos de un subsidio se revisa aparte.' },
-  { k: 'sitio_familiar', c: 'Terreno de la familia', ns: 1, t: '¿Tu familia tiene un terreno donde quizás se pueda construir?',
+  { k: 'sitio_familiar', c: 'Terreno de la familia', ns: 1, extra: 1, t: '¿Tu familia tiene un terreno donde quizás se pueda construir?',
     a: 'Puede ser el terreno donde viven tus familiares. Decir que sí no prueba de quién es el terreno ni que haya permiso para construir.',
     op: [['si', 'Sí, hay un terreno'], ['no', 'No']],
     por: 'La oficina tendrá que revisar de quién es el terreno y si se puede construir ahí.' },
@@ -59,17 +63,17 @@ export const PREGUNTAS = [
     a: 'Elige lo más importante para ti. Sirve para conversar con la oficina.',
     op: [['cuidados', 'Familia o personas que nos cuidan'], ['colegio', 'Colegio'], ['trabajo', 'Trabajo'], ['flexible', 'Podemos evaluar otro barrio']],
     por: 'Con tu respuesta ordenamos los caminos. No cambia los requisitos de los subsidios.' },
-  { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años',
+  { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años', min: 1, max: 120, entero: 1,
     por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
   { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
     por: 'Algunos programas exigen postular con un grupo familiar.' },
   { k: 'rsh_percent', c: 'Tramo del registro social', ns: 1, corta: 1, t: '¿En qué tramo del Registro Social de Hogares está tu hogar?', a: 'Lo ves gratis en registrosocial.gob.cl o en tu municipalidad. Si no lo sabes, elige «No lo sé todavía» y seguimos igual.', g: 'rsh', op: [[40, '40 %'], [50, '50 %'], [60, '60 %'], [70, '70 %'], [80, '80 %'], [90, '90 %'], [100, '100 %']],
     por: 'Cada programa tiene un tramo máximo: por ejemplo, el DS 49 llega hasta el 40 % y el arriendo hasta el 70 %.' },
-  { k: 'savings_uf', c: 'Ahorro', t: '¿Cuánto tienes ahorrado para la vivienda, en UF?', a: 'Lo que hay en tu cuenta de ahorro para la vivienda; tu banco te lo muestra en UF. Si no tienes, escribe 0.', g: 'uf', tipo: 'num', u: 'UF',
+  { k: 'savings_uf', c: 'Ahorro', t: '¿Cuánto tienes ahorrado para la vivienda, en UF?', a: 'Lo que hay en tu cuenta de ahorro para la vivienda; tu banco te lo muestra en UF. Si no tienes, escribe 0.', g: 'uf', tipo: 'num', u: 'UF', min: 0, max: 10000,
     por: 'Casi todos los subsidios piden un ahorro mínimo: desde 4 UF en el arriendo hasta 80 UF en el tramo más alto del DS 1.' },
-  { k: 'savings_account_months', c: 'Antigüedad de la cuenta', t: '¿Hace cuántos meses abriste esa cuenta?', a: 'Aproximado está bien. Si no tienes cuenta, escribe 0.', g: 'cuenta', tipo: 'num', u: 'meses',
+  { k: 'savings_account_months', c: 'Antigüedad de la cuenta', t: '¿Hace cuántos meses abriste esa cuenta?', a: 'Aproximado está bien. Si no tienes cuenta, escribe 0.', g: 'cuenta', tipo: 'num', u: 'meses', min: 0, max: 720, entero: 1,
     por: 'El subsidio para sectores medios (DS 1) pide que la cuenta tenga al menos 12 meses.' },
-  { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo. Si lo sabes en pesos, divídelo por el valor de la UF del día, que publican el SII y el Banco Central.', g: 'uf', tipo: 'num', u: 'UF al mes',
+  { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo. Si lo sabes en pesos, divídelo por el valor de la UF del día, que publican el SII y el Banco Central.', g: 'uf', tipo: 'num', u: 'UF al mes', min: 0, max: 1000,
     por: 'El subsidio de arriendo pide un ingreso dentro de un rango, para que el arriendo se pueda pagar.' },
   { k: 'owns_home', c: 'Vivienda propia', t: '¿Tú o tu pareja son dueños de una vivienda?', a: 'Cuenta también si la propiedad está a nombre de tu cónyuge o conviviente.', op: [[false, 'No'], [true, 'Sí']],
     por: 'Los subsidios para comprar o construir son para quienes todavía no tienen vivienda. El de arriendo no lo exige.' },
@@ -80,6 +84,35 @@ export const preguntasPara = hogar => PREGUNTAS.filter(p => p.k !== 'sitio_famil
 // La evaluación trae cada texto dos veces: el técnico (oficina) y el del bloque `vecino` («tú», sin jerga).
 // Esto deja a la vista los del vecino. Un expediente antiguo («rutas-1») no los trae: se ve el texto técnico.
 export const paraVecino = e => e && { ...e, ...e.vecino, rutas: (e.rutas || []).map(r => ({ ...r, ...r.vecino })) }
+
+/* Contador estable: el total son las preguntas que responde todo el mundo, así no cambia a mitad de camino.
+   La pregunta `extra` conserva el número de la anterior y se anuncia como «una más sobre lo que elegiste». */
+export const contador = (preguntas, pasoN) => {
+  const n = Math.max(1, preguntas.slice(0, pasoN + 1).filter(p => !p.extra).length)
+  const total = preguntas.filter(p => !p.extra).length
+  const extra = Boolean(preguntas[pasoN]?.extra)
+  return { n, total, extra, texto: extra ? `Pregunta ${n} de ${total} · una más sobre lo que elegiste` : `Pregunta ${n} de ${total}` }
+}
+
+/* Lee lo que el vecino escribió en una pregunta numérica. Devuelve { valor } o { error } con la forma de corregirlo.
+   Acepta coma o punto decimal («7,5» o «7.5»). Un punto seguido de tres cifras («1.500») es ambiguo en Chile
+   (¿mil quinientos o uno coma cinco?): se pide escribirlo sin puntos en vez de adivinar. */
+export const leerNumero = (p, texto) => {
+  const t = String(texto ?? '').trim().replace(/\s+/g, '')
+  const rango = `entre ${fmt(p.min)} y ${fmt(p.max)}`
+  const ejemplo = p.entero ? '' : ' Para decimales usa coma, por ejemplo 7,5.'
+  if (!t) return { error: `Escribe un número ${rango} para continuar.${p.min === 0 ? ' Si no tienes, escribe 0.' : ''}` }
+  if (/^-/.test(t)) return { error: `El número no puede ser negativo. Escribe uno ${rango}.` }
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return { error: `Escribe el número sin puntos de miles: por ejemplo 1500 en vez de 1.500.${ejemplo}` }
+  if (!/^\d+([.,]\d+)?$/.test(t)) return { error: `Escribe solo números, sin letras ni signos.${ejemplo}` }
+  const valor = Number(t.replace(',', '.'))
+  if (p.entero && !Number.isInteger(valor)) return { error: `Escribe un número entero, sin decimales: por ejemplo ${Math.round(valor)}.` }
+  if (valor < p.min || valor > p.max) {
+    const pesos = /UF/.test(p.u || '') && valor > p.max ? ' Recuerda que es en UF, no en pesos.' : ''
+    return { error: `Escribe un número ${rango} ${p.u}.${pesos}` }
+  }
+  return { valor }
+}
 
 // La necesidad y las preferencias no son requisitos del subsidio.
 export const separarRespuestas = respuestas => {
