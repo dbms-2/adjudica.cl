@@ -2,8 +2,11 @@
 # Prueba de humo del flujo de demo: levanta el servidor, revisa los tres servicios y lo apaga.
 cd "$(dirname "$0")" || exit 1
 PY="${PY:-.venv/bin/python}"; P="${P:-8931}"; U="http://127.0.0.1:$P"
-DEMO_NO_ENV=1 "$PY" server.py --puerto $P >/dev/null 2>&1 & S=$!
-trap 'kill $S 2>/dev/null' EXIT; sleep 3
+# Los casos de prueba van a un archivo temporal, para no ensuciar la bandeja de la demo.
+CASOS_PRUEBA="$(mktemp)"; rm -f "$CASOS_PRUEBA"
+HABITA_CASOS="$CASOS_PRUEBA" DEMO_NO_ENV=1 "$PY" server.py --puerto $P >/dev/null 2>&1 & S=$!
+trap 'kill $S 2>/dev/null; rm -f "$CASOS_PRUEBA" "$CASOS_PRUEBA.tmp"' EXIT
+for _ in $(seq 1 30); do curl -s -o /dev/null "$U/api/comunas" && break; sleep 1; done
 ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; F=1; fi; }
 ok "comunas"  "$(curl -s $U/api/comunas)" '"Maipú"'
 ok "chequeo"  "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false,"cut":"13119"}')" 'le faltan 18 UF'
@@ -30,6 +33,11 @@ ok "página orientador" "$(curl -s $U/)" 'id="root"'
 ok "página vecino" "$(curl -s $U/habita)" 'id="root"'
 ok "página municipio" "$(curl -s $U/municipio)" 'id="root"'
 ok "api docs" "$(curl -s $U/openapi.json)" '/api/chequeo'
+ok "caso enviado" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false},"contacto":{"nombre":"Prueba","telefono":"+56 9 0000 0000"},"autoriza":true}')" '"codigo": "HAB-127-'
+ok "caso sin autorizacion" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{},"contacto":{"nombre":"Prueba","telefono":"900000000"}}')" 'falta tu autorizaci'
+ok "caso sin telefono" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{},"contacto":{"nombre":"Prueba"},"autoriza":true}')" 'debe tener entre 8 y 12'
+ok "bandeja con el caso" "$(curl -s "$U/api/casos?cut=13127")" '"lista": "listo".*"telefono": "+56900000000"'
+ok "bandeja de otra comuna" "$(curl -s "$U/api/casos?cut=13101")" '"casos": \[\]'
 if [ ! -d ../../datos/vivienda ]; then echo "--    motor territorial: omitido, necesita los datos crudos (no están en este repositorio)"
 elif "$PY" territorio/probar_motor.py >/dev/null 2>&1; then echo "ok    motor territorial"; else echo "FALLA motor territorial"; F=1; fi
 exit ${F:-0}

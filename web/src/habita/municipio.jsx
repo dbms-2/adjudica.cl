@@ -50,7 +50,48 @@ export function Resumen({ comuna }) {
   )
 }
 
-/* ---------- bandeja de casos ---------- */
+/* ---------- bandeja: casos enviados por vecinos desde su diagnóstico ---------- */
+
+const LISTA_SELLO = { listo: 'ok', falta_dato: 'ojo2', falta_poco: 'ojo2', no_cumple: 'no' }
+const fecha = iso => (iso ? `${iso.slice(8, 10)}-${iso.slice(5, 7)} ${iso.slice(11, 16)}` : '')
+const hogarTxt = h => [
+  h.age != null && `${h.age} años`,
+  h.family_size != null && `${h.family_size} ${h.family_size === 1 ? 'persona' : 'personas'}`,
+  h.rsh_percent != null ? `tramo ${h.rsh_percent} %` : 'tramo: no lo sabe',
+  h.savings_uf != null && `${fmt(h.savings_uf)} UF ahorradas`,
+].filter(Boolean).join(' · ')
+
+export function Recibidos({ datos, alActualizar }) {
+  const casos = datos?.casos || []
+  return (
+    <div className="seccion">
+      <p className="ojo">Bandeja de casos</p><h2>Casos enviados por vecinos</h2>
+      <p className="sub">Llegan desde el diagnóstico del portal, ya clasificados con las mismas reglas. Traen cómo contactar a la familia, con su autorización.</p>
+      <p style={{ margin: '0 0 14px' }}><button className="btn gris" type="button" id="r-actualizar" onClick={alActualizar}>Actualizar</button></p>
+      {casos.length ? (
+        <div className="tabla"><table>
+          <thead><tr><th>Código</th><th>Recibido</th><th>Contacto</th><th>Hogar</th><th>Resultado</th><th>Siguiente paso</th></tr></thead>
+          <tbody id="r-filas">
+            {casos.map(c => (
+              <tr key={c.codigo}>
+                <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{c.codigo}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{fecha(c.recibido)}</td>
+                <td><b>{c.contacto.nombre}</b><br />{c.contacto.telefono}{c.contacto.correo && <><br />{c.contacto.correo}</>}</td>
+                <td>{hogarTxt(c.hogar)}</td>
+                <td><span className={`sello ${LISTA_SELLO[c.lista] || ''}`}>{c.titulo}</span><br />{c.detalle}</td>
+                <td>{c.accion}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      ) : (
+        <p className="tarjeta" id="r-vacio">{datos ? 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.' : 'Cargando…'}</p>
+      )}
+    </div>
+  )
+}
+
+/* ---------- catastro de ejemplo ---------- */
 
 export function Casos({ catastro, lista, setLista }) {
   const actual = catastro ? lista || catastro.listas.find(l => l.hogares)?.id : null
@@ -60,7 +101,7 @@ export function Casos({ catastro, lista, setLista }) {
     : []
   return (
     <div className="seccion">
-      <p className="ojo">Bandeja de casos</p><h2>A quién contactar hoy</h2>
+      <p className="ojo">Catastro de ejemplo</p><h2>A quién contactar hoy</h2>
       <p className="sub">Cada hogar llega clasificado: qué programa le corresponde, qué le falta y qué hacer. El sistema ordena; la decisión es del equipo.</p>
       <div className="filtros" id="c-filtros">
         {catastro?.listas.map(l => (

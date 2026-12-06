@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
-  CASOS_EJEMPLO, CODIGO_EJEMPLO, GLOSARIO, HILO, INST, NAV, PREGUNTAS, SALUDO, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
+  GLOSARIO, HILO, INST, NAV, PREGUNTAS, SALUDO, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
-import { Casos, Proyectos, Resumen, Simulador } from './municipio.jsx'
-import { AyudaCtx, Inicio, Paso, Respuestas, Resultado, Seguimiento } from './vecino.jsx'
+import { Casos, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
+import { Ayuda, AyudaCtx, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 
 export default function App() {
   /* ---------- navegación y comuna ---------- */
@@ -22,10 +22,12 @@ export default function App() {
   const [fase, setFase] = useState('preguntas') // preguntas | cargando | resultado
   const [pintado, setPintado] = useState(0) // cada «pintar paso» vuelve a montar la pregunta
   const [res, setRes] = useState(null)
-  const [enviado, setEnviado] = useState(null)
-  const [casos, setCasos] = useState(CASOS_EJEMPLO)
-  const [codigo, setCodigo] = useState('')
-  const [buscado, setBuscado] = useState(null)
+  const [envio, setEnvio] = useState(null) // null | 'form' | 'enviando'
+  const [enviado, setEnviado] = useState(null) // respuesta del servidor: código, comuna y fecha
+  const [errorEnvio, setErrorEnvio] = useState('')
+
+  /* ---------- municipio: casos enviados por vecinos ---------- */
+  const [recibidos, setRecibidos] = useState(null)
 
   /* ---------- municipio: simulador ---------- */
   const [sim, setSim] = useState(SIM_INICIAL)
@@ -42,22 +44,17 @@ export default function App() {
 
   // Valores vigentes para las funciones asíncronas y los manejadores que se llaman en cadena.
   const est = useRef({})
-  est.current = { ...est.current, vista, fase, codigo }
+  est.current = { ...est.current, vista, fase }
 
   const pintarPaso = n => {
     if (n !== undefined) setPasoN(n)
     setFase('preguntas'); est.current.fase = 'preguntas'
     setPintado(x => x + 1)
   }
-  const pintarSeg = (valor = est.current.codigo) => {
-    const cod = valor.trim().toUpperCase() || CODIGO_EJEMPLO
-    setCodigo(cod); setBuscado(cod)
-  }
-  const ir = (id, codigoSeg) => {
+  const ir = id => {
     setVista(id); est.current.vista = id
     history.replaceState(null, '', '#' + id); window.scrollTo(0, 0)
     if (id === 'v-diag' && est.current.fase !== 'resultado') pintarPaso()
-    if (id === 'v-seg') pintarSeg(codigoSeg)
     setSugeridas(null)
   }
 
@@ -77,7 +74,7 @@ export default function App() {
       setComunas(c.comunas)
       await cargarComuna(new URLSearchParams(location.search).get('cut') || '13127')
       const h = location.hash.slice(1)
-      ir(VISTAS.includes(h) ? h : 'v-inicio')
+      ir(VISTAS.includes(h) ? h : 'v-diag')
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -90,13 +87,25 @@ export default function App() {
     return () => { vivo = false }
   }, [vista, comuna, catastro, cut])
 
+  // Los casos enviados por vecinos se piden cada vez que se abre la bandeja o cambia la comuna.
+  const cargarRecibidos = async () => {
+    const pedido = est.current.cut
+    const r = await getJson('/api/casos?cut=' + pedido)
+    if (est.current.cut === pedido) setRecibidos(r)
+  }
+  useEffect(() => {
+    if (vista === 'm-casos' && cut) cargarRecibidos()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vista, cut])
+
   /* ---------- vecino: diagnóstico ---------- */
   const calcular = async h => {
     setFase('cargando'); est.current.fase = 'cargando'
     const r = await postJson('/api/chequeo', { ...Object.fromEntries(Object.entries(h).filter(([, v]) => v !== null)), cut: est.current.cut })
-    setRes({ r, hogar: h }); setEnviado(null)
+    setRes({ r, hogar: h }); setEnviado(null); setEnvio(null); setErrorEnvio('')
     setFase('resultado'); est.current.fase = 'resultado'
     setSugeridas(SUG_RESULTADO)
+    window.scrollTo(0, 0)
   }
   const responder = valor => {
     const h = { ...hogar, [PREGUNTAS[pasoN].k]: valor }
@@ -106,10 +115,21 @@ export default function App() {
     else if (falta >= 0) pintarPaso(falta)
     else calcular(h)
   }
-  const enviar = () => {
-    const c = 'HAB-' + cut.slice(-3) + '-' + Math.floor(1000 + Math.random() * 9000)
-    setCasos(cs => ({ ...cs, [c]: { n: 'Tu caso (simulado)', e: 0, dias: 0, quien: 'Oficina de Vivienda', ep: 'Sin entidad: postulación individual' } }))
-    setEnviado(c)
+  // El caso queda guardado en el servidor y aparece en la bandeja de la oficina de la misma comuna.
+  const enviar = async contacto => {
+    setEnvio('enviando'); setErrorEnvio('')
+    try {
+      const r = await postJson('/api/casos', { cut: est.current.cut, hogar: res.hogar, contacto, autoriza: true })
+      if (r.error) {
+        setErrorEnvio('No pudimos enviar tu caso: ' + r.error.replace('datos no válidos: ', '') + '.')
+        setEnvio('form')
+      } else {
+        setEnviado(r); setEnvio(null)
+      }
+    } catch {
+      setErrorEnvio('No pudimos conectar con la oficina. Revisa tu conexión e intenta de nuevo.')
+      setEnvio('form')
+    }
   }
 
   /* ---------- asistente ---------- */
@@ -166,7 +186,7 @@ export default function App() {
         <div className="barra">
           <div className="marca"><span className="escudo" aria-hidden="true">H</span><span>HABITA+<small id="muni">{comuna?.comuna ? 'Municipalidad de ' + comuna.comuna : 'Municipalidad'}</small></span></div>
           <div className="rol" role="group" aria-label="Quién usa el sistema">
-            <button type="button" aria-pressed={vista ? rol === 'vecino' : undefined} onClick={() => ir('v-inicio')}>Soy vecino</button>
+            <button type="button" aria-pressed={vista ? rol === 'vecino' : undefined} onClick={() => ir('v-diag')}>Soy vecino</button>
             <button type="button" aria-pressed={vista ? rol === 'muni' : undefined} onClick={() => ir('m-resumen')}>Soy funcionario</button>
           </div>
           <label className="nota" htmlFor="cut">Comuna</label>
@@ -182,30 +202,33 @@ export default function App() {
       </header>
 
       <main id="main" tabIndex={-1}>
-        {/* ================= VECINO ================= */}
-        <section id="v-inicio" hidden={oculto('v-inicio')}><Inicio ir={ir} /></section>
-
+        {/* ================= VECINO: una sola pestaña, información y recorrido guiado ================= */}
         <section id="v-diag" hidden={oculto('v-diag')}>
+          {fase === 'preguntas' && <Intro comuna={comuna?.comuna} />}
+          <Guia etapa={fase !== 'resultado' ? 0 : enviado ? 3 : envio ? 2 : 1} />
           <div className="diag" id="diag" hidden={fase !== 'preguntas'}>
             <Paso key={pintado} pasoN={pasoN} hogar={hogar} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
             <Respuestas pasoN={pasoN} hogar={hogar} alElegir={pintarPaso} />
           </div>
-          {fase === 'resultado' && res && (
-            <Resultado r={res.r} hogar={res.hogar} enviado={enviado}
-              alCambiar={() => pintarPaso(0)}
-              alEnviar={enviar}
-              alOtra={() => { setHogar({}); pintarPaso(0) }}
-              alVerSeguimiento={() => ir('v-seg', enviado)} />
+          {fase === 'preguntas' && (
+            <p className="gratis" style={{ marginTop: 24 }}><b>Este trámite es gratuito.</b> Nadie puede cobrarte por inscribirte, por postular ni por «asegurar un cupo». Si alguien te pide dinero, avisa a la Oficina de Vivienda. <Ayuda t="cobros" etiqueta="Explícame por qué es gratuito" /></p>
           )}
-        </section>
-
-        <section id="v-seg" hidden={oculto('v-seg')}>
-          <Seguimiento codigo={codigo} setCodigo={setCodigo} buscado={buscado} casos={casos} alBuscar={pintarSeg} alPreguntar={abrirYPreguntar} />
+          {fase === 'resultado' && res && (
+            <Resultado r={res.r} hogar={res.hogar} comuna={comuna?.comuna} envio={envio} enviado={enviado} errorEnvio={errorEnvio}
+              alCambiar={() => pintarPaso(0)}
+              alAbrirEnvio={() => { setEnvio('form'); setErrorEnvio('') }}
+              alEnviar={enviar}
+              alCancelarEnvio={() => { setEnvio(null); setErrorEnvio('') }}
+              alOtra={() => { setHogar({}); setEnviado(null); setEnvio(null); pintarPaso(0) }} />
+          )}
         </section>
 
         {/* ================= MUNICIPIO ================= */}
         <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} />}</section>
-        <section id="m-casos" hidden={oculto('m-casos')}><Casos catastro={catastroListo} lista={lista} setLista={setLista} /></section>
+        <section id="m-casos" hidden={oculto('m-casos')}>
+          <Recibidos datos={recibidos} alActualizar={cargarRecibidos} />
+          <Casos catastro={catastroListo} lista={lista} setLista={setLista} />
+        </section>
         <section id="m-sim" hidden={oculto('m-sim')}>
           <Simulador comuna={comunaLista} catastro={comunaLista && catastroListo} sim={sim} setSim={setSim} costos={costos} setCostos={setCostos} />
         </section>

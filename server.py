@@ -9,6 +9,8 @@ Tres piezas, separadas a propósito:
                  (motor/catastro.py): listas de trabajo para la oficina de vivienda.
   /api/plazo     subsidio ya ganado: vencimiento, días restantes y qué se puede pedir, con reglas
                  guardadas como datos (motor/plazos.json) y la cita literal de cada plazo.
+  /api/casos     casos que los vecinos envían desde su diagnóstico (POST) y bandeja de la oficina (GET).
+                 Se guardan en datos_locales/casos.json, que no se sube al repositorio.
 
 Uso: python server.py [--puerto 8000]   (o: uvicorn server:app --reload)
 Documentación interactiva de la API en /docs.
@@ -17,6 +19,9 @@ Modelo (opcional): INKLING_API_KEY en el entorno o en un .env junto a server.py.
 import argparse
 import json
 import os
+import secrets
+import threading
+from datetime import datetime
 import re
 import sys
 import time
@@ -253,6 +258,95 @@ async def api_chat(request: Request):
 async def api_pregunta(request: Request):
     datos = await cuerpo_json(request)
     return await run_in_threadpool(preguntar, str(datos.get("q", "")))
+
+
+# ---------- casos enviados por vecinos ----------
+# El vecino envía su diagnóstico y cómo contactarlo; la oficina lo ve en su bandeja. Nada sale de este
+# computador: el archivo no se sube al repositorio y estos datos nunca van al modelo de lenguaje.
+CASOS = Path(os.environ.get("HABITA_CASOS") or AQUI / "datos_locales" / "casos.json")
+CANDADO_CASOS = threading.Lock()
+TELEFONO_RE = re.compile(r"^\+?\d{8,12}$")
+CORREO_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SOLO_AHORRO = ("Ahorro mínimo", "Cuenta de ahorro")
+LISTAS_CASO = {
+    "listo": ("Cumple lo básico", "Llamar para orientar sobre el próximo llamado."),
+    "falta_dato": ("Falta un dato", "Llamar para ayudar a conseguir el dato que falta."),
+    "falta_poco": ("Le falta ahorro o antigüedad", "Orientar sobre la cuenta de ahorro para la vivienda."),
+    "no_cumple": ("No cumple hoy", "Revisar el caso en la oficina."),
+}
+
+
+def leer_casos():
+    texto = CASOS.read_text(encoding="utf-8") if CASOS.exists() else ""
+    return json.loads(texto) if texto.strip() else []
+
+
+def clasificar_caso(programas):
+    """Misma lógica que las listas de la bandeja: primero lo que cumple, luego lo que falta saber,
+    luego lo que solo falla por ahorro o antigüedad de la cuenta."""
+    si = [p["program"] for p in programas if p["status"] == "cumple_requisitos_basicos"]
+    if si:
+        return "listo", "Cumple lo básico en: " + "; ".join(si) + "."
+    duda = sorted({m for p in programas for m in p["missing"]})
+    if duda:
+        return "falta_dato", "Falta saber: " + " ".join(duda)
+    cerca = [p for p in programas if p["fails"] and all(f.startswith(SOLO_AHORRO) for f in p["fails"])]
+    if cerca:
+        return "falta_poco", f"{cerca[0]['program']}: " + "; ".join(cerca[0]["fails"]) + "."
+    return "no_cumple", "No cumple los requisitos básicos de ningún programa cargado."
+
+
+def texto_limpio(valor, largo):
+    return re.sub(r"\s+", " ", RUT_RE.sub("[RUT omitido]", str(valor or ""))).strip()[:largo]
+
+
+@api.post("/casos")
+async def api_caso_nuevo(request: Request):
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    c = TERRITORIO["comunas"].get(cut)
+    if not c:
+        raise ValueError("falta la comuna")
+    contacto = datos.get("contacto") or {}
+    nombre = texto_limpio(contacto.get("nombre"), 60)
+    telefono = re.sub(r"[\s\-().]", "", str(contacto.get("telefono") or ""))
+    correo = str(contacto.get("correo") or "").strip()[:120]
+    if not nombre:
+        raise ValueError("falta un nombre para llamarte")
+    if not TELEFONO_RE.match(telefono):
+        raise ValueError("el teléfono debe tener entre 8 y 12 dígitos")
+    if correo and not CORREO_RE.match(correo):
+        raise ValueError("el correo no parece válido")
+    if datos.get("autoriza") is not True:
+        raise ValueError("falta tu autorización para que la oficina te contacte")
+    hogar = {k: v for k, v in (datos.get("hogar") or {}).items() if k in CAMPOS}
+    programas = [{k: p[k] for k in ("program", "status", "fails", "missing")}
+                 for p in chequear({**hogar, "cut": cut})["programas"]]
+    lista, detalle = clasificar_caso(programas)
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        usados = {x["codigo"] for x in casos}
+        codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
+        while codigo in usados:
+            codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
+        caso = {"codigo": codigo, "recibido": datetime.now().isoformat(timespec="minutes"), "cut": cut,
+                "comuna": c["comuna"], "hogar": hogar, "programas": programas, "lista": lista,
+                "titulo": LISTAS_CASO[lista][0], "detalle": detalle, "accion": LISTAS_CASO[lista][1],
+                "contacto": {"nombre": nombre, "telefono": telefono, "correo": correo}, "estado": "recibido"}
+        casos.append(caso)
+        CASOS.parent.mkdir(parents=True, exist_ok=True)
+        temporal = CASOS.parent / (CASOS.name + ".tmp")
+        temporal.write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(temporal, CASOS)
+    return {"codigo": codigo, "recibido": caso["recibido"], "comuna": c["comuna"]}
+
+
+@api.get("/casos")
+def api_casos(cut: Optional[str] = None):
+    """Casos de una comuna, del más nuevo al más antiguo. Trae el contacto de la familia: en un producto
+    real esta ruta exige que el funcionario inicie sesión."""
+    cut = solo_digitos(cut)
+    return {"casos": [x for x in leer_casos() if x["cut"] == cut][::-1]}
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)

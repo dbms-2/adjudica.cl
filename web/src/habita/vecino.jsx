@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { ETAPAS, ETI, GLOSARIO, ORDEN, PREGUNTAS, TERM, valTxt } from './datos.js'
+import { ETAPAS_GUIA, ETI, GLOSARIO, ORDEN, PREGUNTAS, TERM, valTxt } from './datos.js'
 
 // El «?» junto a cada palabra técnica abre el asistente con la pregunta del glosario.
 export const AyudaCtx = createContext(() => {})
@@ -11,38 +11,39 @@ export function Ayuda({ t, etiqueta }) {
   )
 }
 
-export function Inicio({ ir }) {
+/* ---------- una sola pestaña: información arriba, recorrido guiado abajo ---------- */
+
+export function Intro({ comuna }) {
   return (
-    <>
-      <div className="hero">
-        <div className="cuerpo">
-          <p className="ojo">Oficina de Vivienda</p>
-          <h1>Tu camino a la vivienda, explicado en simple.</h1>
-          <p className="bajada">Responde siete preguntas y te decimos a qué subsidio puedes postular, qué te falta y cuál es el siguiente paso. Sin letra chica.</p>
-          <p className="acciones">
-            <button className="btn" onClick={() => ir('v-diag')}>Empezar mi diagnóstico</button>
-            <button className="btn sec" onClick={() => ir('v-seg')}>Ya tengo un código de seguimiento ›</button>
-          </p>
-          <ul className="garantias"><li>Toma unos 5 minutos</li><li>No pedimos RUT ni claves</li><li>Es gratuito</li></ul>
-        </div>
-        <figure className="muestra" style={{ margin: 0 }}>
-          <div className="m-carta"><span className="sello ok">Puedes postular</span><b>Subsidio de arriendo</b><span className="t">Cumples los requisitos básicos.</span></div>
-          <div className="m-carta"><span className="sello no">Hoy no cumples</span><b>Subsidio para comprar una vivienda</b><span className="t">Te faltan 10 UF de ahorro.</span></div>
-          <div className="m-carta"><span className="t">Tu trámite · etapa 3 de 7</span><div className="m-etapas"><i className="h"></i><i className="h"></i><i className="a"></i><i></i><i></i><i></i><i></i></div></div>
-          <figcaption>Así se ve un resultado. Es un ejemplo, no tu caso.</figcaption>
-        </figure>
+    <div className="intro">
+      <div>
+        <p className="ojo">Oficina de Vivienda{comuna ? ` · ${comuna}` : ''}</p>
+        <h1>Tu camino a la vivienda, explicado en simple.</h1>
+        <p className="bajada">Responde siete preguntas, una a la vez. Te decimos a qué subsidio puedes postular, qué te falta y cómo seguir. Si quieres, envías tu caso y la Oficina de Vivienda te contacta.</p>
+        <ul className="garantias"><li>Toma unos 5 minutos</li><li>No pedimos RUT ni claves</li><li>Es gratuito</li></ul>
       </div>
-      <div className="rejilla pasos3">
-        <div className="tarjeta"><div className="n">1</div><h3>Cuéntanos de tu hogar</h3><p>Siete preguntas sobre edad, familia, ahorro y tu tramo del registro social. Una a la vez.</p></div>
-        <div className="tarjeta"><div className="n">2</div><h3>Recibe tu ruta</h3><p>Qué puedes postular y qué te falta, con las reglas oficiales de cada programa y el enlace a la fuente.</p></div>
-        <div className="tarjeta"><div className="n">3</div><h3>Sigue tu trámite</h3><p>Con un código, sin intermediarios: mira en qué etapa va tu caso y quién lo tiene hoy.</p></div>
+      <div className="a-mano">
+        <h3>Antes de empezar, ten a mano</h3>
+        <ul>
+          <li><b>Tu tramo del registro social <Ayuda t="rsh" etiqueta="Explícame qué es el tramo del Registro Social de Hogares" /></b>Si no lo sabes, igual puedes avanzar.</li>
+          <li><b>Tu ahorro para la vivienda <Ayuda t="uf" etiqueta="Explícame qué es una UF" /></b>Cuántas UF tienes en la cuenta.</li>
+          <li><b>Hace cuánto abriste la cuenta <Ayuda t="cuenta" etiqueta="Explícame qué es la antigüedad de la cuenta" /></b>En meses, aproximado.</li>
+        </ul>
       </div>
-      <div className="a-mano"><h3>Ten a mano</h3><ul>
-        <li><b>Tu tramo del registro social <Ayuda t="rsh" etiqueta="Explícame qué es el tramo del Registro Social de Hogares" /></b>Si no lo sabes, igual puedes avanzar.</li>
-        <li><b>Tu ahorro para la vivienda <Ayuda t="uf" etiqueta="Explícame qué es una UF" /></b>Cuántas UF tienes en la cuenta.</li>
-        <li><b>Hace cuánto abriste la cuenta <Ayuda t="cuenta" etiqueta="Explícame qué es la antigüedad de la cuenta" /></b>En meses, aproximado.</li></ul></div>
-      <p className="gratis" style={{ marginTop: 16 }}><b>Este trámite es gratuito.</b> Nadie puede cobrarte por inscribirte, por postular ni por «asegurar un cupo». Si alguien te pide dinero, avisa a la Oficina de Vivienda. <Ayuda t="cobros" etiqueta="Explícame por qué es gratuito" /></p>
-    </>
+    </div>
+  )
+}
+
+// Las tres etapas del recorrido; `etapa` es la actual (0, 1 o 2) y 3 significa que terminó.
+export function Guia({ etapa }) {
+  return (
+    <ol className="guia" aria-label="Etapas del diagnóstico">
+      {ETAPAS_GUIA.map(([t, x], i) => (
+        <li key={t} className={i < etapa ? 'hecho' : i === etapa ? 'ahora' : ''} aria-current={i === etapa ? 'step' : undefined}>
+          <span className="n" aria-hidden="true">{i < etapa ? '✓' : i + 1}</span><b>{t}</b><small>{x}</small>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -54,7 +55,8 @@ export function Paso({ pasoN, hogar, alResponder, alAtras }) {
   const p = PREGUNTAS[pasoN], v = hogar[p.k], ult = pasoN === PREGUNTAS.length - 1
   const [valor, setValor] = useState(v == null ? '' : String(v))
   const campo = useRef(null)
-  useEffect(() => { campo.current?.focus() }, [])
+  // En la primera pregunta no saltamos: así el vecino ve primero la explicación de arriba.
+  useEffect(() => { campo.current?.focus({ preventScroll: pasoN === 0 }) }, [])
 
   const mover = d => { setValor(String(Math.max(0, (Number(valor) || 0) + d))); campo.current.focus() }
   const siguiente = () => {
@@ -89,6 +91,7 @@ export function Paso({ pasoN, hogar, alResponder, alAtras }) {
             <button type="button" id="mas" aria-label="Sumar uno" onClick={() => mover(1)}>+</button>
           </div>
         )}
+        {p.por && <p className="por"><b>Por qué te lo preguntamos.</b> {p.por}</p>}
         <div className="pie-paso">
           <button className="btn gris" type="button" id="atras" hidden={!pasoN} onClick={alAtras}>Atrás</button>
           <span></span>
@@ -117,11 +120,70 @@ export function Respuestas({ pasoN, hogar, alElegir }) {
   )
 }
 
-const PASOS_SI = ['Envía tu caso a la Oficina de Vivienda: te orientan sin costo.', 'Revisa en la ficha oficial de cada programa si la postulación está abierta.', 'Guarda tu código para seguir el trámite.']
+/* ---------- resultado y envío a la oficina ---------- */
+
+const PASOS_SI = ['Envía tu caso a la Oficina de Vivienda: te llaman y te orientan sin costo.', 'Revisa en la ficha oficial de cada programa si la postulación está abierta.', 'Si envías tu caso, guarda el código que te damos: te sirve si llamas o vas a la oficina.']
 const PASOS_DUDA = ['Consigue el dato que falta: tu tramo se ve gratis en registrosocial.gob.cl o en la municipalidad.', 'Vuelve y cambia esa respuesta: el resto queda guardado mientras no cierres la página.', 'Si prefieres, envía tu caso y la Oficina de Vivienda te ayuda a obtenerlo.']
 const PASOS_NO = ['Mira qué le falta a cada programa: es tu lista de tareas.', 'Envía tu caso: la Oficina de Vivienda te orienta sin costo sobre cómo completarlo.', 'Vuelve a hacer el diagnóstico cuando algo cambie.']
 
-export function Resultado({ r, hogar, enviado, alCambiar, alEnviar, alOtra, alVerSeguimiento }) {
+const soloDigitos = s => s.replace(/[\s\-().]/g, '')
+
+// Formulario de contacto: lo mínimo para que la oficina pueda llamar, con autorización explícita y sin RUT.
+export function Envio({ comuna, enviando, error, alEnviar, alCancelar }) {
+  const [nombre, setNombre] = useState('')
+  const [telefono, setTelefono] = useState('')
+  const [correo, setCorreo] = useState('')
+  const [autoriza, setAutoriza] = useState(false)
+  const [errores, setErrores] = useState({})
+  const primero = useRef(null)
+  useEffect(() => { primero.current?.focus() }, [])
+
+  const enviar = e => {
+    e.preventDefault()
+    const err = {}
+    if (!nombre.trim()) err.nombre = 'Escribe cómo te llamamos.'
+    if (!/^\+?\d{8,12}$/.test(soloDigitos(telefono))) err.telefono = 'Escribe un teléfono de 8 a 12 dígitos, por ejemplo +56 9 1234 5678.'
+    if (correo.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo.trim())) err.correo = 'Revisa el correo o déjalo en blanco.'
+    if (!autoriza) err.autoriza = 'Sin tu autorización la oficina no puede contactarte.'
+    setErrores(err)
+    if (!Object.keys(err).length) alEnviar({ nombre: nombre.trim(), telefono: soloDigitos(telefono), correo: correo.trim() })
+  }
+  const limpiar = k => setErrores(x => ({ ...x, [k]: undefined }))
+
+  return (
+    <form className="envio cuerpo" id="envio" onSubmit={enviar} noValidate>
+      <div>
+        <h3>Envía tu caso a la Oficina de Vivienda{comuna ? ` de ${comuna}` : ''}</h3>
+        <p className="sub">Se envían tus respuestas y tu resultado, más cómo contactarte. Una persona de la oficina revisa tu caso y te llama. No pedimos RUT ni claves.</p>
+      </div>
+      <label>¿Cómo te llamamos?
+        <input type="text" ref={primero} autoComplete="given-name" maxLength={60} value={nombre} onChange={e => { setNombre(e.target.value); limpiar('nombre') }} aria-invalid={Boolean(errores.nombre)} />
+        <span className="nota">Basta tu nombre de pila.</span>
+        {errores.nombre && <span className="error">{errores.nombre}</span>}
+      </label>
+      <label>Teléfono
+        <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+56 9 1234 5678" value={telefono} onChange={e => { setTelefono(e.target.value); limpiar('telefono') }} aria-invalid={Boolean(errores.telefono)} />
+        {errores.telefono && <span className="error">{errores.telefono}</span>}
+      </label>
+      <label>Correo <span className="nota">(opcional)</span>
+        <input type="email" autoComplete="email" value={correo} onChange={e => { setCorreo(e.target.value); limpiar('correo') }} aria-invalid={Boolean(errores.correo)} />
+        {errores.correo && <span className="error">{errores.correo}</span>}
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={autoriza} onChange={e => { setAutoriza(e.target.checked); limpiar('autoriza') }} />
+        <span>Autorizo a la Oficina de Vivienda a contactarme por este caso. Mis datos se usan solo para esto.
+          {errores.autoriza && <span className="error">{errores.autoriza}</span>}</span>
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="botones">
+        <button className="btn" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar mi caso'}</button>
+        <button className="btn sec" type="button" onClick={alCancelar}>Cancelar</button>
+      </div>
+    </form>
+  )
+}
+
+export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCambiar, alAbrirEnvio, alEnviar, alCancelarEnvio, alOtra }) {
   const refEnviado = useRef(null)
   useEffect(() => {
     if (enviado) refEnviado.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -170,64 +232,22 @@ export function Resultado({ r, hogar, enviado, alCambiar, alEnviar, alOtra, alVe
         <div className="ahora-que" id="ahora-que">
           <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO).map(x => <li key={x}>{x}</li>)}</ol></div>
           <div>
-            <button className="btn" id="enviar" hidden={Boolean(enviado)} onClick={alEnviar}>Enviar mi caso a la Oficina de Vivienda</button>
+            <button className="btn" id="enviar" hidden={Boolean(enviado) || Boolean(envio)} onClick={alAbrirEnvio}>Enviar mi caso a la Oficina de Vivienda</button>
             <button className="btn sec" id="otra" onClick={alOtra}>Responder de nuevo</button>
           </div>
         </div>
-        <div className="codigo" id="enviado" ref={refEnviado} hidden={!enviado}>
-          {enviado && <>
-            <div><span className="sello ok">Enviado (simulado)</span><strong>{enviado}</strong><p>Este sería tu código de seguimiento. En el producto real el caso llegaría a la bandeja de la Oficina de Vivienda.</p></div>
-            <button className="btn" type="button" id="ver-seg" onClick={alVerSeguimiento}>Ver mi seguimiento</button>
-          </>}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ---------- seguimiento (casos de ejemplo) ---------- */
-
-export function Seguimiento({ codigo, setCodigo, buscado, casos, alBuscar, alPreguntar }) {
-  const c = buscado ? casos[buscado] : null, N = ETAPAS.length
-  return (
-    <div className="seccion">
-      <p className="ojo">Seguimiento</p><h2>¿En qué va mi trámite?</h2>
-      <p className="sub">Escribe el código que te entregó la Oficina de Vivienda. El código no contiene tu RUT ni tu nombre.</p>
-      <form className="buscar" id="seg-form" onSubmit={e => { e.preventDefault(); alBuscar() }}>
-        <input id="codigo" placeholder="Por ejemplo, HAB-127-4182" autoComplete="off" aria-label="Código de seguimiento" value={codigo} onChange={e => setCodigo(e.target.value)} />
-        <button className="btn">Buscar</button>
-      </form>
-      <div className="ejemplos" id="seg-ejemplos">
-        {buscado && <>Códigos de ejemplo: {Object.keys(casos).map(k => (
-          <button type="button" key={k} aria-pressed={k === buscado} onClick={() => alBuscar(k)}>{k}</button>
-        ))}</>}
-      </div>
-      <div className="dos" id="seg-cuerpo">
-        {buscado && !c && (
-          <div className="tarjeta" style={{ gridColumn: '1/-1' }}><h3>No encontramos el código {buscado}</h3><p>Revisa que esté escrito igual que en tu comprobante, con los guiones. Si sigue sin aparecer, la Oficina de Vivienda puede buscarlo contigo.</p></div>
+        {envio && !enviado && (
+          <Envio comuna={comuna} enviando={envio === 'enviando'} error={errorEnvio} alEnviar={alEnviar} alCancelar={alCancelarEnvio} />
         )}
-        {c && <>
-          <div className="tarjeta cuerpo" key={buscado}>
-            <span className="sello az">{buscado} · ejemplo</span><h3 style={{ marginTop: 12 }}>{c.n}</h3>
-            <div className="estado"><b>Etapa {c.e + 1} de {N}</b><span className="nota">{c.dias ? `hace ${c.dias} días en esta etapa` : 'recibido hoy'}</span></div>
-            <div className="m-etapas g" role="img" aria-label={`Etapa ${c.e + 1} de ${N}`}>
-              {ETAPAS.map((_, i) => <i key={i} className={i < c.e ? 'h' : i === c.e ? 'a' : ''}></i>)}
+        {enviado && (
+          <div className="codigo" id="enviado" ref={refEnviado}>
+            <div>
+              <span className="sello ok">Recibido por la Oficina de Vivienda</span>
+              <strong>{enviado.codigo}</strong>
+              <p>La Oficina de Vivienda de {enviado.comuna} te llamará al teléfono que dejaste. Guarda este código: si llamas o vas a la oficina, con él encuentran tu caso.</p>
             </div>
-            <p style={{ marginTop: 14 }}>Hoy tu caso está en manos de <b style={{ color: 'var(--tinta)' }}>{c.quien}</b>.{c.dias > 90 ? ' Lleva más tiempo de lo habitual: la Oficina de Vivienda ya fue avisada.' : ''}</p>
-            <ol className="linea">
-              {ETAPAS.map(([t, x], i) => (
-                <li key={t} className={i < c.e ? 'hecho' : i === c.e ? 'ahora' : ''}>
-                  <i></i><b>{t}</b><span>{i < c.e ? 'Listo' : i === c.e ? 'En curso' : 'Pendiente'}</span>{i === c.e && <em>{x}</em>}
-                </li>
-              ))}
-            </ol>
           </div>
-          <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-            <div className="tarjeta"><div className="n">Quién te acompaña</div><h3>{c.ep}<Ayuda t="ep" /></h3><p>{/^Sin entidad/.test(c.ep) ? 'Postulas por tu cuenta: la Oficina de Vivienda te orienta directamente.' : 'Es la única organización autorizada para representarte en este trámite.'}</p></div>
-            <p className="gratis" style={{ margin: 0 }}><b>Recuerda: es gratuito.</b> Nadie puede cobrarte por avanzar tu caso.<Ayuda t="cobros" /></p>
-            <div className="tarjeta"><div className="n">¿Dudas con esta etapa?</div><p>Pregúntale al asistente qué significa cada paso y quién interviene.</p><p style={{ marginTop: 12 }}><button className="btn gris" type="button" id="seg-pregunta" onClick={() => alPreguntar('¿Qué es el SERVIU?')}>Preguntar</button></p></div>
-          </div>
-        </>}
+        )}
       </div>
     </div>
   )

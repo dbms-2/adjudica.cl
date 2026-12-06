@@ -9,7 +9,7 @@ export const plano = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase
 export const HILO = 'habita-' + Math.random().toString(36).slice(2, 8)
 
 export const NAV = {
-  vecino: [['v-inicio', 'Inicio'], ['v-diag', 'Mi diagnóstico'], ['v-seg', 'Seguimiento']],
+  vecino: [['v-diag', 'Mi diagnóstico']],
   muni: [['m-resumen', 'Mi comuna'], ['m-casos', 'Bandeja de casos'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos']],
 }
 export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id)
@@ -33,15 +33,29 @@ export const GLOSARIO = {
   vence: ['¿Un subsidio ganado se vence?', 'Sí. El certificado tiene un plazo de vigencia (21 meses en los programas principales). Si no se usa a tiempo se puede perder, aunque en algunos casos se puede pedir un nuevo plazo.'],
 }
 
-/* vecino: diagnóstico */
+/* vecino: diagnóstico. `a` dice cómo responder; `por`, para qué sirve el dato (sale de motor/rules.py). */
 export const PREGUNTAS = [
-  { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La persona que postula debe ser mayor de 18 años.', tipo: 'num', u: 'años' },
-  { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']] },
-  { k: 'rsh_percent', c: 'Tramo del registro social', ns: 1, corta: 1, t: '¿En qué tramo del Registro Social de Hogares está tu hogar?', a: 'Lo ves gratis en registrosocial.gob.cl o en tu municipalidad. Si no lo sabes, elige «No lo sé» y seguimos igual.', g: 'rsh', op: [[40, '40 %'], [50, '50 %'], [60, '60 %'], [70, '70 %'], [80, '80 %'], [90, '90 %'], [100, '100 %']] },
-  { k: 'savings_uf', c: 'Ahorro', t: '¿Cuánto tienes ahorrado para la vivienda, en UF?', a: 'Lo que hay en tu cuenta de ahorro para la vivienda. Si no tienes, escribe 0.', g: 'uf', tipo: 'num', u: 'UF' },
-  { k: 'savings_account_months', c: 'Antigüedad de la cuenta', t: '¿Hace cuántos meses abriste esa cuenta?', a: 'Si no tienes cuenta, escribe 0.', g: 'cuenta', tipo: 'num', u: 'meses' },
-  { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo.', g: 'uf', tipo: 'num', u: 'UF al mes' },
-  { k: 'owns_home', c: 'Vivienda propia', t: '¿Tú o tu pareja son dueños de una vivienda?', a: 'Cuenta también si la propiedad está a nombre de tu cónyuge o conviviente.', op: [[false, 'No'], [true, 'Sí']] },
+  { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años',
+    por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
+  { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
+    por: 'Algunos programas exigen postular con un grupo familiar.' },
+  { k: 'rsh_percent', c: 'Tramo del registro social', ns: 1, corta: 1, t: '¿En qué tramo del Registro Social de Hogares está tu hogar?', a: 'Lo ves gratis en registrosocial.gob.cl o en tu municipalidad. Si no lo sabes, elige «No lo sé todavía» y seguimos igual.', g: 'rsh', op: [[40, '40 %'], [50, '50 %'], [60, '60 %'], [70, '70 %'], [80, '80 %'], [90, '90 %'], [100, '100 %']],
+    por: 'Cada programa tiene un tramo máximo: por ejemplo, el DS 49 llega hasta el 40 % y el arriendo hasta el 70 %.' },
+  { k: 'savings_uf', c: 'Ahorro', t: '¿Cuánto tienes ahorrado para la vivienda, en UF?', a: 'Lo que hay en tu cuenta de ahorro para la vivienda; tu banco te lo muestra en UF. Si no tienes, escribe 0.', g: 'uf', tipo: 'num', u: 'UF',
+    por: 'Casi todos los subsidios piden un ahorro mínimo: desde 4 UF en el arriendo hasta 80 UF en el tramo más alto del DS 1.' },
+  { k: 'savings_account_months', c: 'Antigüedad de la cuenta', t: '¿Hace cuántos meses abriste esa cuenta?', a: 'Aproximado está bien. Si no tienes cuenta, escribe 0.', g: 'cuenta', tipo: 'num', u: 'meses',
+    por: 'El subsidio para sectores medios (DS 1) pide que la cuenta tenga al menos 12 meses.' },
+  { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo. Si lo sabes en pesos, divídelo por el valor de la UF del día, que publican el SII y el Banco Central.', g: 'uf', tipo: 'num', u: 'UF al mes',
+    por: 'El subsidio de arriendo pide un ingreso dentro de un rango, para que el arriendo se pueda pagar.' },
+  { k: 'owns_home', c: 'Vivienda propia', t: '¿Tú o tu pareja son dueños de una vivienda?', a: 'Cuenta también si la propiedad está a nombre de tu cónyuge o conviviente.', op: [[false, 'No'], [true, 'Sí']],
+    por: 'Los subsidios para comprar o construir son para quienes todavía no tienen vivienda. El de arriendo no lo exige.' },
+]
+
+/* vecino: las tres etapas del recorrido, siempre visibles arriba del formulario */
+export const ETAPAS_GUIA = [
+  ['Responde', '7 preguntas sobre tu hogar'],
+  ['Mira tu resultado', 'Qué puedes postular y qué te falta'],
+  ['Envía tu caso', 'Opcional: la oficina te contacta'],
 ]
 
 export const valTxt = (p, hogar) => {
@@ -54,23 +68,6 @@ export const valTxt = (p, hogar) => {
 export const ETI = { cumple_requisitos_basicos: ['Puedes postular', 'ok'], no_cumple: ['Hoy no cumples', 'no'], falta_dato: ['Falta un dato', 'ojo2'] }
 export const TERM = p => (/DS 49/.test(p) ? 'ds49' : /DS 52/.test(p) ? 'ds52' : 'ds1')
 export const ORDEN = { cumple_requisitos_basicos: 0, falta_dato: 1, no_cumple: 2 }
-
-/* vecino: seguimiento (casos de ejemplo) */
-export const ETAPAS = [
-  ['Caso recibido por la Oficina de Vivienda', 'La oficina revisa tus datos y te orienta sobre el programa que te conviene.'],
-  ['Terreno identificado', 'Ya hay un terreno o una vivienda donde se haría el proyecto.'],
-  ['Factibilidad de agua y alcantarillado', 'La empresa sanitaria confirma que el terreno se puede conectar a los servicios.'],
-  ['Proyecto calificado por el SERVIU', 'El SERVIU revisa que el proyecto cumpla las normas antes de asignar los subsidios.'],
-  ['Permiso de la Dirección de Obras', 'La municipalidad autoriza la construcción.'],
-  ['Obra en construcción', 'La constructora levanta las viviendas y la entidad patrocinante supervisa.'],
-  ['Entrega de la vivienda', 'Se recibe la obra y se entregan las llaves.'],
-]
-export const CODIGO_EJEMPLO = 'HAB-127-4182'
-export const CASOS_EJEMPLO = {
-  'HAB-127-4182': { n: 'Comité de ejemplo A', e: 3, dias: 41, quien: 'SERVIU', ep: 'Entidad Patrocinante Municipal' },
-  'HAB-127-7730': { n: 'Comité de ejemplo B', e: 4, dias: 112, quien: 'Dirección de Obras Municipales', ep: 'Entidad Patrocinante Municipal' },
-  'HAB-127-2209': { n: 'Postulación individual de ejemplo', e: 0, dias: 3, quien: 'Oficina de Vivienda', ep: 'Sin entidad: postulación individual' },
-}
 
 /* simulador: costos por solución en UF (iniciales del documento del equipo, sin verificar) */
 export const INST = [
