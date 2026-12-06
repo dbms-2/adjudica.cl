@@ -4,11 +4,23 @@ Plataforma de orientación y gestión de vivienda para municipalidades, con port
 
 ## Correr
 
-```
+Backend en **FastAPI** (`server.py`), frontend en **React + Vite** (`web/`), orquestación con LangGraph (`motor/grafo.py`).
+
+```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python server.py --puerto 8040
-./probar.sh        # prueba de humo, 23 chequeos
+(cd web && npm install && npm run build)     # compila el frontend a web/dist
+.venv/bin/python server.py --puerto 8040     # sirve la API y el frontend compilado
+./probar.sh                                  # prueba de humo, 25 chequeos
 ```
+
+Para desarrollar con recarga en caliente, en dos terminales:
+
+```sh
+.venv/bin/uvicorn server:app --reload --port 8000   # API; documentación interactiva en /docs
+cd web && npm run dev                               # http://localhost:5173, reenvía /api al puerto 8000
+```
+
+El frontend son tres páginas independientes, cada una con su carpeta en `web/src/` (`orientador`, `habita`, `municipio`).
 
 | Ruta | Qué es |
 |---|---|
@@ -66,8 +78,8 @@ oficial, que traiga una cifra sin cita o que prometa elegibilidad. La página mu
 
 ```sh
 uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
-.venv/bin/python server.py            # http://localhost:8000
-./probar.sh                           # prueba de humo: 20 chequeos (P=8941 ./probar.sh para otro puerto)
+.venv/bin/python server.py            # http://localhost:8000 (requiere web/dist: cd web && npm install && npm run build)
+./probar.sh                           # prueba de humo: 25 chequeos (P=8941 ./probar.sh para otro puerto)
 .venv/bin/python motor/plazos.py      # plazos: citas literales contra el corpus y casos vigente, por vencer, vencido
 .venv/bin/python motor/plazos.py ds01 2025-03-10   # un cálculo suelto por terminal
 ```

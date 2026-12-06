@@ -4,3 +4,5 @@
 __pycache__/
 .DS_Store
 resultados_vision.json
+node_modules/
+web/dist/

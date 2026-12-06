@@ -26,7 +26,10 @@ ok "plazo sin regla" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds19","fec
 ok "chat seguimiento" "$(curl -s -X POST $U/api/chat -d '{"q":"Gané el DS1 en marzo de 2025, ¿cuándo se me vence?","hilo":"s"}')" '31 de diciembre de 2026.*enrutar:seguimiento'
 ok "chat pide fecha" "$(curl -s -X POST $U/api/chat -d '{"q":"Me salió el DS49, ¿hasta cuándo tengo para usarlo?","hilo":"s2"}')" '¿en qué mes y año'
 ok "chat recuerda programa" "$(curl -s -X POST $U/api/chat -d '{"q":"mayo de 2024","hilo":"s2"}')" '"vencimiento": "2026-02-01"'
-ok "ficha en la página" "$(curl -s $U/)" 'id="ficha-hoja"'
+ok "página orientador" "$(curl -s $U/)" 'id="root"'
+ok "página vecino" "$(curl -s $U/habita)" 'id="root"'
+ok "página municipio" "$(curl -s $U/municipio)" 'id="root"'
+ok "api docs" "$(curl -s $U/openapi.json)" '/api/chequeo'
 if [ ! -d ../../datos/vivienda ]; then echo "--    motor territorial: omitido, necesita los datos crudos (no están en este repositorio)"
 elif "$PY" territorio/probar_motor.py >/dev/null 2>&1; then echo "ok    motor territorial"; else echo "FALLA motor territorial"; F=1; fi
 exit ${F:-0}

@@ -1,4 +1,4 @@
-"""Demo: orientador de subsidios de vivienda. Servidor local sin framework.
+"""Demo: orientador de subsidios de vivienda. API con FastAPI; el frontend React vive en web/.
 
 Tres piezas, separadas a propósito:
   /api/chequeo   reglas en código (motor/rules.py): qué requisitos cumple el hogar y qué le falta.
@@ -10,7 +10,8 @@ Tres piezas, separadas a propósito:
   /api/plazo     subsidio ya ganado: vencimiento, días restantes y qué se puede pedir, con reglas
                  guardadas como datos (motor/plazos.json) y la cita literal de cada plazo.
 
-Uso: python server.py [--puerto 8000]
+Uso: python server.py [--puerto 8000]   (o: uvicorn server:app --reload)
+Documentación interactiva de la API en /docs.
 Modelo (opcional): INKLING_API_KEY en el entorno o en un .env junto a server.py. Nunca se imprime.
 """
 import argparse
@@ -21,8 +22,13 @@ import sys
 import time
 import urllib.request
 from dataclasses import fields
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI / "motor"))
@@ -152,86 +158,128 @@ def comuna(cut):
     return {"datos": c, "proyectos": proyectos, "oficinas": TERRITORIO["oficinas"], "fuente": TERRITORIO["fuente"]}
 
 
-class Manejador(BaseHTTPRequestHandler):
-    def _json(self, obj, estado=200):
-        cuerpo = json.dumps(obj, ensure_ascii=False).encode()
-        self.send_response(estado)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(cuerpo)))
-        self.end_headers()
-        self.wfile.write(cuerpo)
+class Json(Response):
+    """JSON con tildes legibles y el mismo formato que antes de migrar a FastAPI."""
+    media_type = "application/json; charset=utf-8"
 
-    def do_GET(self):
-        ruta = self.path.split("?")[0]
-        if ruta in ("/", "/index.html"):
-            cuerpo = (AQUI / "index.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(cuerpo)))
-            self.end_headers()
-            self.wfile.write(cuerpo)
-        elif ruta in ("/habita", "/habita.html"):
-            cuerpo = (AQUI / "habita.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(cuerpo)))
-            self.end_headers()
-            self.wfile.write(cuerpo)
-        elif ruta in ("/municipio", "/municipio.html"):
-            cuerpo = (AQUI / "municipio.html").read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(cuerpo)))
-            self.end_headers()
-            self.wfile.write(cuerpo)
-        elif ruta == "/api/municipio":
-            cut = re.sub(r"\D", "", self.path.split("cut=")[-1]) if "cut=" in self.path else "indice"
-            archivo = DATOS / "municipio" / f"{cut}.json"
-            if not archivo.exists():
-                return self._json({"error": "comuna sin datos"}, 404)
-            comuna_json = json.load(open(archivo, encoding="utf-8"))
-            if cut != "indice":
-                comuna_json["proyectos"] = [p for p in TERRITORIO["proyectos"] if p["cut"] == cut]
-            self._json(comuna_json)
-        elif ruta == "/api/catastro":
-            cut = re.sub(r"\D", "", self.path.split("cut=")[-1]) if "cut=" in self.path else "indice"
-            archivo = DATOS / "catastro" / f"{cut}.json"
-            if not archivo.exists():
-                return self._json({"error": "comuna sin catastro"}, 404)
-            crudo = json.load(open(archivo, encoding="utf-8"))
-            self._json(crudo if cut == "indice" else catastro.procesar(crudo))
-        elif ruta == "/api/comunas":
-            lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),
-                           key=lambda c: c["comuna"])
-            self._json({"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS)})
-        elif ruta == "/api/plazos":
-            self._json(plazos.catalogo())
-        elif ruta == "/api/comuna":
-            self._json(comuna(self.path.split("cut=")[-1]) or {})
-        else:
-            self._json({"error": "no existe"}, 404)
+    def render(self, contenido):
+        return json.dumps(contenido, ensure_ascii=False).encode()
 
-    def do_POST(self):
-        try:
-            datos = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            if self.path == "/api/chequeo":
-                self._json(chequear(datos))
-            elif self.path == "/api/plazo":
-                # `hoy` solo existe para que las pruebas sean reproducibles; la página no lo envía
-                self._json(plazos.calcular(str(datos.get("programa", "")), str(datos.get("fecha", "")), datos.get("hoy") or None))
-            elif self.path == "/api/chat":
-                t0 = time.time()
-                r = grafo.conversar(GRAFO, str(datos.get("q", "")), str(datos.get("hilo", "demo")), datos.get("cut"))
-                self._json({**r, "ms": round((time.time() - t0) * 1000)})
-            elif self.path == "/api/pregunta":
-                self._json(preguntar(str(datos.get("q", ""))))
-            else:
-                self._json({"error": "no existe"}, 404)
-        except (ValueError, TypeError) as exc:
-            self._json({"error": f"datos no válidos: {exc}"}, 400)
 
-    def log_message(self, formato, *args):
-        sys.stderr.write("  " + formato % args + "\n")
+app = FastAPI(title="HABITA+", description="Orientador de subsidios de vivienda y panel municipal.",
+              default_response_class=Json)
+api = APIRouter(prefix="/api")
+
+
+@app.exception_handler(ValueError)
+@app.exception_handler(TypeError)
+async def datos_no_validos(_: Request, exc: Exception):
+    return Json({"error": f"datos no válidos: {exc}"}, status_code=400)
+
+
+async def cuerpo_json(request: Request) -> dict:
+    """Lee el cuerpo como JSON sin exigir Content-Type, igual que el servidor anterior."""
+    datos = json.loads(await request.body() or b"{}")
+    if not isinstance(datos, dict):
+        raise ValueError("se esperaba un objeto JSON")
+    return datos
+
+
+def solo_digitos(cut: Optional[str]) -> str:
+    return re.sub(r"\D", "", cut) if cut is not None else "indice"
+
+
+@api.get("/municipio")
+def api_municipio(cut: Optional[str] = None):
+    cut = solo_digitos(cut)
+    archivo = DATOS / "municipio" / f"{cut}.json"
+    if not archivo.exists():
+        return Json({"error": "comuna sin datos"}, status_code=404)
+    comuna_json = json.loads(archivo.read_text(encoding="utf-8"))
+    if cut != "indice":
+        comuna_json["proyectos"] = [p for p in TERRITORIO["proyectos"] if p["cut"] == cut]
+    return comuna_json
+
+
+@api.get("/catastro")
+def api_catastro(cut: Optional[str] = None):
+    cut = solo_digitos(cut)
+    archivo = DATOS / "catastro" / f"{cut}.json"
+    if not archivo.exists():
+        return Json({"error": "comuna sin catastro"}, status_code=404)
+    crudo = json.loads(archivo.read_text(encoding="utf-8"))
+    return crudo if cut == "indice" else catastro.procesar(crudo)
+
+
+@api.get("/comunas")
+def api_comunas():
+    lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),
+                   key=lambda c: c["comuna"])
+    return {"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS)}
+
+
+@api.get("/plazos")
+def api_plazos():
+    return plazos.catalogo()
+
+
+@api.get("/comuna")
+def api_comuna(cut: str = ""):
+    return comuna(cut) or {}
+
+
+@api.post("/chequeo")
+async def api_chequeo(request: Request):
+    return chequear(await cuerpo_json(request))
+
+
+@api.post("/plazo")
+async def api_plazo(request: Request):
+    datos = await cuerpo_json(request)
+    # `hoy` solo existe para que las pruebas sean reproducibles; la página no lo envía
+    return plazos.calcular(str(datos.get("programa", "")), str(datos.get("fecha", "")), datos.get("hoy") or None)
+
+
+@api.post("/chat")
+async def api_chat(request: Request):
+    datos = await cuerpo_json(request)
+    t0 = time.time()
+    r = await run_in_threadpool(grafo.conversar, GRAFO, str(datos.get("q", "")), str(datos.get("hilo", "demo")),
+                                datos.get("cut"))
+    return {**r, "ms": round((time.time() - t0) * 1000)}
+
+
+@api.post("/pregunta")
+async def api_pregunta(request: Request):
+    datos = await cuerpo_json(request)
+    return await run_in_threadpool(preguntar, str(datos.get("q", "")))
+
+
+@api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)
+def api_no_existe(resto: str):
+    return Json({"error": "no existe"}, status_code=404)
+
+
+app.include_router(api)
+
+# Frontend React ya compilado (web/dist). En desarrollo lo sirve Vite en :5173 y reenvía /api a este servidor.
+WEB = AQUI / "web" / "dist"
+PAGINAS = {"/": "index.html", "/index.html": "index.html", "/habita": "habita.html", "/habita.html": "habita.html",
+           "/municipio": "municipio.html", "/municipio.html": "municipio.html"}
+
+
+def pagina(archivo):
+    def servir():
+        if not (WEB / archivo).exists():
+            return Json({"error": "falta compilar el frontend: cd web && npm install && npm run build"}, status_code=503)
+        return FileResponse(WEB / archivo, media_type="text/html; charset=utf-8")
+    return servir
+
+
+for _ruta, _archivo in PAGINAS.items():
+    app.add_api_route(_ruta, pagina(_archivo), methods=["GET"], include_in_schema=False)
+if (WEB / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
 
 
 import grafo  # noqa: E402
@@ -240,9 +288,11 @@ GRAFO = grafo.construir(sys.modules[__name__])
 
 
 if __name__ == "__main__":
+    import uvicorn
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--puerto", type=int, default=8000)
     puerto = ap.parse_args().puerto
     print(f"Orientador de subsidios en http://localhost:{puerto}  ·  {len(CHUNKS)} fragmentos oficiales  ·  "
           f"modelo: {'activo (' + LLM_MODEL + ')' if LLAVE else 'sin llave, se muestran fragmentos'}")
-    ThreadingHTTPServer(("127.0.0.1", puerto), Manejador).serve_forever()
+    uvicorn.run(app, host="127.0.0.1", port=puerto, log_level="warning")

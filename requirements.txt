@@ -1,3 +1,5 @@
 rank_bm25
 numpy
 langgraph
+fastapi
+uvicorn[standard]
