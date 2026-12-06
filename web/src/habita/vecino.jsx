@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, ORDEN, preguntasPara, TERM, valTxt } from './datos.js'
+import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, llamadosDe, NOMBRE_RUTA, ORDEN, paraVecino, preguntasPara, TERM, valTxt } from './datos.js'
 import { LeerDocumento } from './documento.jsx'
 import { ConversorUF } from './uf.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
@@ -10,7 +10,7 @@ export const AyudaCtx = createContext(() => {})
 export function Ayuda({ t, etiqueta }) {
   const preguntarGlosario = useContext(AyudaCtx)
   return (
-    <button className="q" type="button" aria-label={etiqueta || GLOSARIO[t][0]} onClick={() => preguntarGlosario(t)}>?</button>
+    <button className="q" type="button" aria-label={etiqueta || GLOSARIO[t]?.[0]} onClick={() => preguntarGlosario(t)}>?</button>
   )
 }
 
@@ -87,7 +87,8 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
               <details open={!o}>
                 <summary>Diagnóstico preliminar: {caso.preliminar?.titulo}</summary>
                 <p>{caso.preliminar?.detalle}</p>
-                <Rutas evaluacion={caso.preliminar?.evaluacion} vecino />
+                {/* un expediente antiguo no trae llamados: entonces no se dice nada sobre ellos */}
+                <Rutas evaluacion={caso.preliminar?.evaluacion} llamados={caso.preliminar?.llamados ?? caso.llamados} vecino />
               </details>
               <p className="aviso">{caso.aviso}</p>
             </div>
@@ -224,6 +225,7 @@ export function Respuestas({ pasoN, hogar, alElegir }) {
 
 /* ---------- resultado y envío a la oficina ---------- */
 
+const PASO_LLAMADO = 'Hay un llamado abierto: mira arriba la fecha en que cierra y pregunta en la oficina cómo postular antes de ese día.'
 const PASOS_SI = ['Envía tu caso a la Oficina de Vivienda: te llaman y te orientan sin costo.', 'Revisa en la ficha oficial de cada programa si la postulación está abierta.', 'Si envías tu caso, guarda el código que te damos: te sirve si llamas o vas a la oficina.']
 const PASOS_DUDA = ['Consigue el dato que falta: tu tramo se ve gratis en registrosocial.gob.cl o en la municipalidad.', 'Vuelve y cambia esa respuesta: el resto queda guardado mientras no cierres la página.', 'Si prefieres, envía tu caso y la Oficina de Vivienda te ayuda a obtenerlo.']
 const PASOS_NO = ['Mira qué le falta a cada programa: es tu lista de tareas.', 'Envía tu caso: la Oficina de Vivienda te orienta sin costo sobre cómo completarlo.', 'Vuelve a hacer el diagnóstico cuando algo cambie.']
@@ -293,6 +295,10 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
 
   const ps = [...(r.programas || [])].sort((a, b) => ORDEN[a.status] - ORDEN[b.status])
   const si = ps.filter(p => p.status === 'cumple_requisitos_basicos'), duda = ps.filter(p => p.status === 'falta_dato')
+  // Cada programa dice a qué camino pertenece (`ruta`); una respuesta antigua no lo trae y no se muestra.
+  const caminos = Object.fromEntries((paraVecino(r.evaluacion)?.rutas || []).map(x => [x.id, x.nombre || NOMBRE_RUTA[x.id]?.[0]]))
+  const hayLlamado = (r.evaluacion?.rutas || []).some(x => llamadosDe(r.llamados, x.id).length > 0)
+  const pasos = si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO
 
   return (
     <div id="resultado">
@@ -304,10 +310,11 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
         <p className="sub" id="res-sub">
           Tu necesidad y tus preferencias orientan esta comparación. Una persona de la oficina revisará contigo los requisitos y lo que falta comprobar.
         </p>
-        <Rutas evaluacion={r.evaluacion} situacion={false} vecino />
+        <Rutas evaluacion={r.evaluacion} llamados={r.llamados} situacion={false} vecino />
         <section className="chequeo" aria-labelledby="chequeo-titulo">
           <h3 id="chequeo-titulo">Subsidio por subsidio</h3>
-          <p className="chequeo-cuenta">Con lo que nos contaste, cumples lo básico en <b>{si.length} de {ps.length}</b> subsidios.</p>
+          {/* la lista cambia según tu caso (hay programas que solo se revisan si aplican): por eso se dice primero cuántos se revisaron */}
+          <p className="chequeo-cuenta">Revisamos <b>{ps.length} {ps.length === 1 ? 'subsidio' : 'subsidios'}</b> que pueden servir en tu caso. Con lo que nos contaste, cumples lo básico en <b>{si.length}</b>.</p>
           <div id="rutas">
             {Object.keys(ORDEN).sort((a, b) => ORDEN[a] - ORDEN[b]).map(estado => {
               const grupo = ps.filter(p => p.status === estado)
@@ -315,13 +322,14 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
               const [t, c] = ETI[estado]
               return (
                 <div className={`chequeo-grupo ${c}`} key={estado}>
-                  <h4><span className={`sello ${c}`}>{t}</span> <span className="chequeo-n">{grupo.length} de {ps.length}</span></h4>
+                  <h4><span className={`sello ${c}`}>{t}</span> <span className="chequeo-n">{grupo.length} {grupo.length === 1 ? 'subsidio' : 'subsidios'}</span></h4>
                   <ul>
                     {grupo.map(p => (
-                      <li key={p.program + p.status}>
+                      <li key={(p.key || p.program) + p.status}>
                         <b>{p.program}<Ayuda t={TERM(p.program)} /></b>
-                        {p.fails.length > 0 && <ul className="falta">{p.fails.map((f, i) => <li key={i}>{f}</li>)}</ul>}
-                        {!p.fails.length && estado === 'falta_dato' && <ul className="falta">{p.missing.map((f, i) => <li key={i}>Falta saber: {f}</li>)}</ul>}
+                        {caminos[p.ruta] && <p className="chequeo-camino">Camino: {caminos[p.ruta]}</p>}
+                        {p.fails?.length > 0 && <ul className="falta">{p.fails.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+                        {!p.fails?.length && estado === 'falta_dato' && <ul className="falta">{(p.missing || []).map((f, i) => <li key={i}>Falta saber: {f}</li>)}</ul>}
                         {p.note && <p className="chequeo-nota">{p.note}</p>}
                         <a href={p.source} target="_blank" rel="noopener">Ver la ficha oficial (leída el {p.valid_as_of})</a>
                       </li>
@@ -341,7 +349,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
           </div>
         </section>
         <div className="ahora-que" id="ahora-que">
-          <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO).map(x => <li key={x}>{x}</li>)}</ol></div>
+          <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(hayLlamado ? [PASO_LLAMADO, ...pasos.filter(x => !/postulación está abierta/.test(x))] : pasos).map(x => <li key={x}>{x}</li>)}</ol></div>
           <div>
             <button className="btn" id="enviar" hidden={Boolean(enviado) || Boolean(envio)} onClick={alAbrirEnvio}>Enviar mi caso a la Oficina de Vivienda</button>
             <button className="btn sec" id="otra" onClick={alOtra}>Responder de nuevo</button>

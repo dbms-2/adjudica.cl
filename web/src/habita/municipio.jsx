@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, pc } from './datos.js'
+import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, llamadosDe, NOMBRE_RUTA, pc, textoCierre } from './datos.js'
 import { Ayuda } from './vecino.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
 
@@ -158,7 +158,10 @@ function Revision({ c, responsable, alOrientar }) {
   const decision = ruta && ruta === e?.sugerida ? 'aprobada' : 'modificada'
   // El paso se escribe para la familia, no es la tarea interna de la oficina (`c.accion`).
   const sugerido = opciones.find(r => r.id === inicial)
-  const [paso, setPaso] = useState(o?.siguiente_paso || sugerido?.vecino?.siguiente_paso || sugerido?.siguiente_paso || '')
+  const pasoDe = r => r?.vecino?.siguiente_paso || r?.siguiente_paso || ''
+  const [paso, setPaso] = useState(o?.siguiente_paso || pasoDe(sugerido))
+  // Llamados abiertos hoy para la ruta elegida: la oficina ve el plazo antes de comprometer un siguiente paso.
+  const abiertos = llamadosDe(c.llamados, ruta)
   const [motivo, setMotivo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -194,11 +197,13 @@ function Revision({ c, responsable, alOrientar }) {
       <label>Ruta que revisarás con la familia
         <select value={ruta} onChange={ev => {
           setRuta(ev.target.value)
-          setPaso(opciones.find(r => r.id === ev.target.value)?.siguiente_paso || '')
+          setPaso(pasoDe(opciones.find(r => r.id === ev.target.value)))
         }} required>
-          {opciones.map(r => <option key={r.id} value={r.id}>{r.nombre}{r.id === e.sugerida ? ' · sugerida' : ''}</option>)}
+          {opciones.map(r => <option key={r.id} value={r.id}>{r.nombre || NOMBRE_RUTA[r.id]?.[1] || r.id}{r.id === e.sugerida ? ' · sugerida' : ''}</option>)}
         </select>
       </label>
+      {abiertos.map(l => <p className="llamado-linea" key={l.nombre + l.cierra}><b>Llamado abierto para esta ruta:</b> {l.nombre}. {textoCierre(l.cierra, l.dias)}.</p>)}
+      {c.llamados && typeof c.llamados === 'object' && ruta && !abiertos.length && <p className="nota">Hoy no hay un llamado abierto para esta ruta.</p>}
       {decision === 'modificada' && <p className="nota">Guardarás una alternativa a la sugerencia inicial. Explica el motivo a la familia.</p>}
       <label>Siguiente paso para la familia
         <input type="text" value={paso} onChange={ev => setPaso(ev.target.value)} maxLength={300} required />
@@ -250,8 +255,8 @@ function FichaCaso({ c, alSeguir, alOrientar, responsable }) {
         </div>
       </div>
       <details className="evaluacion" open={!c.orientacion}>
-        <summary>Comparar las tres rutas habitacionales</summary>
-        <Rutas evaluacion={c.evaluacion} />
+        <summary>Comparar las {c.evaluacion?.rutas?.length || ''} rutas habitacionales</summary>
+        <Rutas evaluacion={c.evaluacion} llamados={c.llamados} />
       </details>
       <Evaluacion c={c} />
       <Revision key={c.revision || c.orientacion?.fecha || 'nueva'} c={c} responsable={responsable} alOrientar={alOrientar} />
