@@ -3,3 +3,5 @@ numpy
 langgraph
 fastapi
 uvicorn[standard]
+mcp>=1.20,<2
+httpx>=0.28,<1
