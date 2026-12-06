@@ -62,21 +62,39 @@ Documentos de diseño e investigación en `docs/`.
 
 ## Orientación familiar y revisión humana
 
-En `/habita`, el mismo formulario pregunta necesidad, posible sitio familiar (solo al buscar independencia)
-y prioridad de cercanía. El resultado y la ficha municipal comparan tres rutas: sitio familiar, otra vivienda
-y apoyo de arriendo. Los requisitos básicos siguen separados. No hay pantallas nuevas.
+En `/habita`, el formulario pregunta necesidad y prioridad de cercanía. Solo al buscar independencia
+pregunta por sitio familiar; solo al pedir mejoras pregunta si necesita reparación, ampliación,
+accesibilidad o evaluación de daños graves. No se agregan pantallas.
 
-`motor/rutas.py` aplica una política explícita del prototipo, no una regla de asignación del MINVU:
-si declara sitio y prioridad de cercanía, propone comenzar por revisarlo; si necesita arriendo, por arriendo;
-si necesita independencia en otros casos, por otra vivienda. Si falta la necesidad no prioriza; si pide
-mejoramiento, informa que ninguna de estas tres rutas lo resuelve por sí sola. Los desconocidos permanecen pendientes.
-La ubicación del sitio, los derechos sobre él, su factibilidad y la modalidad DS49 deben verificarse humanamente.
-Las fuentes describen las alternativas; no certifican esta política ni suponen llamados abiertos.
+`motor/rutas.py` (versión `rutas-2`) compara alternativas del catálogo `motor/rutas_catalogo.json`:
+reparación, ampliación y adecuación DS27; sitio familiar DS49 (sitio propio, densificación o pequeño
+condominio); compra de vivienda existente; apoyo de arriendo; proyecto en terreno nuevo; y diagnóstico
+técnico para daños graves, aún sin programa determinado. La industrialización se muestra como opción
+constructiva condicionada al proyecto y llamado, no como subsidio independiente.
 
-La oficina selecciona una ruta evaluada y deja motivo y siguiente paso. Se conservan la evaluación completa,
-fuentes, versión y todas las revisiones; una revisión obsoleta devuelve 409. La familia consulta la orientación
-y los pendientes con su código. Esto no adjudica subsidios ni demuestra ahorros de tiempo o mejores resultados.
-Banco de suelo, scraping, mapa avanzado e integraciones con registros oficiales quedan fuera de este cambio.
+El resultado muestra hasta tres alternativas pertinentes y pliega las demás. Los requisitos básicos de
+compra y arriendo siguen separados: no se reutilizan como elegibilidad de DS27 ni de construcción.
+El llamado nacional DS27 2026 consultado figura cerrado y con resultados; se muestra esta limitación.
+No se prometen montos, cupos, plazos ni disponibilidad. Las fuentes oficiales describen las alternativas,
+pero no certifican la política de orientación del prototipo. Los desconocidos permanecen pendientes.
+
+La oficina selecciona una ruta evaluada y deja motivo y siguiente paso. Se conservan la evaluación,
+fuentes, versión y revisiones; una revisión obsoleta devuelve 409. En expedientes con catálogo antiguo,
+«Actualizar alternativas» recalcula explícitamente y conserva la evaluación anterior. Una orientación
+previa queda pendiente de nueva revisión; la familia ve ese estado al consultar con su código.
+Esto no adjudica subsidios ni demuestra ahorros de tiempo o mejores resultados habitacionales.
+Banco de suelo, scraping, mapa avanzado e integraciones con registros oficiales quedan fuera del cambio.
+
+La bandeja municipal organiza el trabajo por necesidad y estado de gestión: por revisar, esperando
+antecedentes, evaluación técnica, listo para orientar, revisar alternativa, orientado o derivado.
+Cada antecedente puede quedar pendiente, confirmado o desfavorable; resolverlo exige una referencia
+escrita por quien revisa. La siguiente acción conserva responsable, instrucciones para la familia,
+motivo y evidencia. No se envían solicitudes automáticamente a otras instituciones.
+
+La ficha muestra un expediente a la vez. El contexto comunal incluye una distribución de las necesidades
+de los casos recibidos, separada de las estimaciones poblacionales. El chequeo de compra/arriendo queda
+como referencia complementaria; no clasifica ni ordena la nueva bandeja. La consulta familiar muestra
+el siguiente paso actual sin exponer las referencias internas de verificación.
 
 Guion y verificación reproducible: [demo de rutas](docs/demo-rutas.md).
 
@@ -123,11 +141,14 @@ oficial, que traiga una cifra sin cita o que prometa elegibilidad. La página mu
 uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
 .venv/bin/python server.py            # http://localhost:8000 (requiere web/dist: cd web && npm install && npm run build)
 ./probar.sh                           # prueba de humo: 40 chequeos (P=8941 ./probar.sh para otro puerto)
+.venv/bin/pip install -r requirements-dev.txt    # dependencias adicionales para pruebas
 .venv/bin/python -m unittest discover -s tests -v  # contratos de rutas, persistencia y revisión
-node --test web/src/habita/datos.test.js          # preguntas condicionales y separación de datos
+npm test --prefix web                          # preguntas condicionales y bandeja municipal
 .venv/bin/python motor/plazos.py      # plazos: citas literales contra el corpus y casos vigente, por vencer, vencido
 .venv/bin/python motor/plazos.py ds01 2025-03-10   # un cálculo suelto por terminal
 ```
+
+La plantilla `docs/ci-github-actions.yml` está preparada, pero el CI de GitHub todavía no está activo. Para activarlo, una persona con permiso para administrar workflows debe copiarla a `.github/workflows/ci.yml`. Verifica cada push y pull request a `main`: pruebas de Python y JavaScript, compilación del frontend, cobertura mínima del 80% para rutas y gestión municipal, y prueba de integración HTTP. Usa casos temporales y funciona sin credenciales de proveedores IA. El chequeo territorial que requiere datos crudos externos se omite cuando estos no están disponibles.
 
 Plazos por API: `curl -X POST localhost:8000/api/plazo -d '{"programa":"ds01","fecha":"2025-03-10"}'`
 (`fecha` acepta `AAAA-MM-DD` o `AAAA-MM`; `hoy` es opcional y solo sirve para pruebas reproducibles).

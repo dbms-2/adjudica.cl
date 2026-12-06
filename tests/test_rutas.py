@@ -7,9 +7,10 @@ class RutasTest(unittest.TestCase):
     def evaluar(self, **situacion):
         return rutas.evaluar(situacion, [])
 
-    def test_tres_rutas_estables_y_sitio_preliminar(self):
+    def test_catalogo_ampliado_y_sitio_preliminar(self):
         e = self.evaluar(necesidad='independencia', sitio_familiar='si', prioridad='cuidados')
-        self.assertEqual({r['id'] for r in e['rutas']}, {'sitio_familiar', 'otra_vivienda', 'arriendo'})
+        self.assertTrue({'sitio_familiar', 'otra_vivienda', 'arriendo', 'proyecto_nuevo',
+                         'mejoramiento', 'ampliacion', 'adecuacion', 'diagnostico_reconstruccion'} <= {r['id'] for r in e['rutas']})
         self.assertEqual(e['sugerida'], 'sitio_familiar')
         sitio = e['rutas'][0]
         self.assertEqual(sitio['estado'], 'por_verificar')
@@ -54,7 +55,40 @@ class RutasTest(unittest.TestCase):
         e = self.evaluar(necesidad='mejorar', prioridad='colegio')
         self.assertIsNone(e['sugerida'])
         self.assertIn('mejoramiento', e['resumen'].lower())
-        self.assertTrue(all(r['estado'] == 'no_aplica' for r in e['rutas']))
+        pertinentes = {r['id'] for r in e['rutas'] if r['estado'] != 'no_aplica'}
+        self.assertEqual(pertinentes, {'mejoramiento', 'ampliacion', 'adecuacion'})
+
+    def test_cada_necesidad_tiene_una_alternativa_especifica(self):
+        for tipo, ruta_id in [('reparar','mejoramiento'), ('ampliar','ampliacion'), ('adaptar','adecuacion')]:
+            with self.subTest(tipo=tipo):
+                e = self.evaluar(necesidad='mejorar', tipo_mejora=tipo, prioridad='cuidados')
+                self.assertEqual(e['sugerida'], ruta_id)
+                ruta = next(r for r in e['rutas'] if r['id'] == ruta_id)
+                self.assertEqual(ruta['estado'], 'por_verificar')
+                self.assertIn('DS 27', ruta['programa'])
+                self.assertTrue(ruta['fuentes'])
+                self.assertTrue(ruta['pendientes'])
+                self.assertEqual(ruta['programas'], [])  # No hereda las reglas de compra.
+
+    def test_danos_graves_requieren_diagnostico_sin_asignar_ds49(self):
+        e = self.evaluar(necesidad='mejorar', tipo_mejora='reconstruir')
+        self.assertEqual(e['sugerida'], 'diagnostico_reconstruccion')
+        r = next(r for r in e['rutas'] if r['id'] == e['sugerida'])
+        self.assertEqual(r['estado'], 'requiere_datos')
+        self.assertIn('por determinar', r['programa'])
+        self.assertIn('diagnóstico', ' '.join(r['pendientes']).lower())
+
+    def test_modalidades_del_sitio_e_industrializacion_no_son_subsidios_independientes(self):
+        e = self.evaluar(necesidad='independencia', sitio_familiar='si')
+        r = next(r for r in e['rutas'] if r['id'] == 'sitio_familiar')
+        self.assertEqual({m['id'] for m in r['modalidades']}, {'sitio_propio','densificacion','condominio'})
+        self.assertIn('industrializada', r['opcion_constructiva'].lower())
+        self.assertNotIn('industrializada', {r['id'] for r in e['rutas']})
+
+    def test_tipo_de_mejora_irrelevante_no_afecta_otras_necesidades(self):
+        e = self.evaluar(necesidad='arriendo', tipo_mejora='reparar')
+        self.assertIsNone(e['situacion']['tipo_mejora'])
+        self.assertEqual(e['sugerida'], 'arriendo')
 
     def test_valores_ajenos_al_catalogo_se_rechazan(self):
         for s in [{'necesidad':'invento'}, {'prioridad':False}, {'sitio_familiar':{'x':1}}]:

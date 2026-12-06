@@ -10,7 +10,7 @@ export const HILO = 'habita-' + Math.random().toString(36).slice(2, 8)
 
 export const NAV = {
   vecino: [['v-diag', 'Mi diagnóstico']],
-  muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos']],
+  muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Escenario hipotético'], ['m-proy', 'Contexto de proyectos']],
 }
 export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('v-caso', 'm-login')
 
@@ -49,8 +49,12 @@ export const PREGUNTAS = [
     por: 'Si envías tu caso, llega a la Oficina de Vivienda de tu comuna, que es la que te orienta.' },
   { k: 'necesidad', c: 'Qué necesitas', ns: 1, t: '¿Qué necesita resolver tu familia?',
     a: 'Elige lo más importante para ti hoy.',
-    op: [['independencia', 'Tener una vivienda independiente'], ['mejorar', 'Mejorar o ampliar donde vivimos'], ['arriendo', 'Ayuda para pagar un arriendo']],
+    op: [['independencia', 'Tener una vivienda independiente'], ['mejorar', 'Reparar, ampliar o adaptar donde vivimos'], ['arriendo', 'Ayuda para pagar un arriendo']],
     por: 'La necesidad nos ayuda a comparar caminos; cumplir requisitos de un subsidio es una revisión distinta.' },
+  { k: 'tipo_mejora', c: 'Cambio en la vivienda', ns: 1, t: '¿Qué necesitan cambiar en su vivienda?',
+    a: 'Elige lo principal. Si no lo sabes, la oficina te ayudará a precisarlo.',
+    op: [['reparar', 'Reparar daños o instalaciones'], ['ampliar', 'Ampliar porque falta espacio'], ['adaptar', 'Adaptar para moverse con mayor facilidad'], ['reconstruir', 'Evaluar daños graves o reconstrucción']],
+    por: 'Cada necesidad requiere una evaluación distinta; declarar daños graves no determina por sí solo un subsidio.' },
   { k: 'sitio_familiar', c: 'Posible sitio familiar', ns: 1, t: '¿Hay un terreno familiar donde podrían evaluar construir?',
     a: 'Puede ser el sitio donde viven familiares. Decir que sí no acredita propiedad ni permiso para construir.',
     op: [['si', 'Sí, hay un posible sitio'], ['no', 'No']],
@@ -72,15 +76,18 @@ export const PREGUNTAS = [
   { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo. Si lo sabes en pesos, divídelo por el valor de la UF del día, que publican el SII y el Banco Central.', g: 'uf', tipo: 'num', u: 'UF al mes',
     por: 'El subsidio de arriendo pide un ingreso dentro de un rango, para que el arriendo se pueda pagar.' },
   { k: 'owns_home', c: 'Vivienda propia', t: '¿Tú o tu pareja son dueños de una vivienda?', a: 'Cuenta también si la propiedad está a nombre de tu cónyuge o conviviente.', op: [[false, 'No'], [true, 'Sí']],
-    por: 'Los subsidios para comprar o construir son para quienes todavía no tienen vivienda. El de arriendo no lo exige.' },
+    por: 'La propiedad se revisa de forma distinta según la alternativa. Tener vivienda no descarta solicitar evaluación de reparación, ampliación o accesibilidad.' },
 ]
 
-export const preguntasPara = hogar => PREGUNTAS.filter(p => p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia')
+export const preguntasPara = hogar => PREGUNTAS.filter(p =>
+  (p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia') &&
+  (p.k !== 'tipo_mejora' || hogar.necesidad === 'mejorar'))
 
 // La necesidad y las preferencias no son requisitos del subsidio.
 export const separarRespuestas = respuestas => {
-  const { cut, necesidad, sitio_familiar, prioridad, ...hogar } = respuestas
+  const { cut, necesidad, tipo_mejora, sitio_familiar, prioridad, ...hogar } = respuestas
   return { cut, hogar, situacion: { necesidad: necesidad ?? null,
+    tipo_mejora: necesidad === 'mejorar' ? tipo_mejora ?? null : null,
     sitio_familiar: necesidad === 'independencia' ? sitio_familiar ?? null : null, prioridad: prioridad ?? null } }
 }
 

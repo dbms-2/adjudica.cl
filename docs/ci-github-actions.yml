@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Backend, frontend e integración
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEMO_NO_ENV: '1'
+      MISTRAL_API_KEY: ''
+      ELEVENLABS_API_KEY: ''
+      LLM_API_KEY: ''
+      INKLING_API_KEY: ''
+      VELUM_API_KEY: ''
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependencias del backend
+        run: python -m pip install -r requirements-dev.txt
+      - name: Instalar dependencias del frontend
+        run: npm ci --prefix web
+      - name: Probar frontend
+        run: npm test --prefix web
+      - name: Compilar frontend
+        run: npm run build --prefix web
+      - name: Probar API, rutas y gestión municipal
+        run: python -m coverage run --branch --include='motor/rutas.py,motor/gestion.py' -m unittest discover -s tests -v
+      - name: Exigir cobertura del motor municipal
+        run: python -m coverage report --fail-under=80 -m
+      - name: Verificar integración HTTP y compatibilidad
+        run: sh probar.sh
+        env:
+          PY: python

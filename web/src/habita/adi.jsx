@@ -68,12 +68,9 @@ export function recomendarVecino(r) {
 export function recomendarMuni({ vista, recibidos, comuna }) {
   if (vista === 'm-casos') {
     const casos = recibidos?.casos || []
-    const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido')
-    if (!nuevos.length) return casos.length ? 'Todos los casos tienen seguimiento. Buen momento para revisar los «Contactados» que esperan respuesta.' : null
-    const listos = nuevos.filter(c => c.lista === 'listo').length
-    return `Tienes ${nuevos.length} ${nuevos.length === 1 ? 'caso' : 'casos'} sin contactar.` +
-      (listos ? ` Te recomiendo partir por ${listos === 1 ? 'el que cumple lo básico: puede' : `los ${listos} que cumplen lo básico: pueden`} postular en el próximo llamado.` : ' Parte por el más antiguo.') +
-      ' Después de llamar, anota cómo te fue para que el resto del equipo lo vea.'
+    if (!casos.length) return null
+    const pendientes = casos.filter(c => ['por_revisar','por_orientar','revisar_alternativa'].includes(c.trabajo?.estado)).length
+    return `Hay ${pendientes} expedientes que requieren revisión de la oficina. Abre un caso, revisa su necesidad y registra los antecedentes y el siguiente paso. La bandeja muestra primero los más antiguos.`
   }
   const urgente = comuna?.hallazgos?.find(h => h.gravedad === 'alta') || comuna?.hallazgos?.[0]
   return urgente ? `Lo primero que miraría en ${comuna.comuna}: ${urgente.titulo.charAt(0).toLowerCase() + urgente.titulo.slice(1)}. Mi recomendación: ${urgente.accion.charAt(0).toLowerCase() + urgente.accion.slice(1)}` : null
@@ -83,14 +80,14 @@ export function recomendarMuni({ vista, recibidos, comuna }) {
 export function consejosAdi({ vista, fase, recibidos, aviso }) {
   if (vista?.[0] === 'm') {
     const casos = recibidos?.casos || []
-    const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido').length
-    const sinOrientar = casos.filter(c => !c.orientacion).length
+    const nuevos = casos.filter(c => c.trabajo?.estado === 'por_revisar').length
+    const sinOrientar = casos.filter(c => !c.orientacion || c.orientacion_desactualizada).length
     return [
-      nuevos ? `Tienes ${nuevos} ${nuevos === 1 ? 'caso' : 'casos'} sin contactar.` : '¡La bandeja está al día!',
+      nuevos ? `Tienes ${nuevos} ${nuevos === 1 ? 'caso' : 'casos'} por revisar.` : 'Revisa las tareas pendientes de la bandeja.',
       sinOrientar ? `${sinOrientar} ${sinOrientar === 1 ? 'caso espera' : 'casos esperan'} tu orientación.` : 'Todas las orientaciones están listas.',
       '¿Te ayudo a decidir a quién llamar primero?',
-      'Si llamas a alguien, deja una nota en su caso.',
-      'Mira «Mi comuna»: tengo datos frescos.',
+      'Registra qué comprobaste y el siguiente paso.',
+      'En «Mi comuna» puedes ver las necesidades recibidas.',
     ]
   }
   if (fase === 'resultado') {

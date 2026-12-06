@@ -71,21 +71,29 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
           {caso && (
             <div className="mi-caso" aria-live="polite">
               <p className="nota">Caso <b>{caso.codigo}</b> · {caso.comuna} · <span className="sello az">{caso.estado}</span></p>
+              {caso.gestion && <div className="paso-familia">
+                <span className="sello az">{caso.gestion.etiqueta}</span>
+                <h3>Tu siguiente paso</h3><p>{caso.gestion.siguiente_paso}</p>
+                {caso.gestion.motivo && <p>{caso.gestion.motivo}</p>}
+                <p className="nota">A cargo de: {caso.gestion.asignado_a || 'Oficina de Vivienda'}. Es un registro de la oficina; no confirma una gestión realizada por otro organismo.</p>
+              </div>}
               {o ? (
                 <div className="oficial">
-                  <span className="sello ok">Orientación revisada por la Oficina de Vivienda</span>
+                  <span className="sello ok">{caso.orientacion_desactualizada ? 'Orientación anterior · pendiente de nueva revisión' : 'Orientación revisada por la Oficina de Vivienda'}</span>
+                  {caso.orientacion_desactualizada && <p className="aviso">La oficina está revisando tu caso. La orientación anterior queda como antecedente; sigue el paso actual indicado arriba.</p>}
                   {o.ruta && <h3>{o.ruta}</h3>}
                   <p>{o.motivo}</p>
-                  <p className="sig-paso"><b>Tu siguiente paso:</b> {o.siguiente_paso}</p>
+                  <p className="sig-paso"><b>{caso.orientacion_desactualizada ? 'Paso registrado anteriormente:' : 'Tu siguiente paso:'}</b> {o.siguiente_paso}</p>
                   <Pendientes items={o.pendientes} />
-                  <p className="nota">Revisado el {new Date(o.fecha).toLocaleDateString('es-CL')} con las reglas {o.version_reglas}.</p>
+                  <p className="nota">Revisado el {new Date(o.fecha).toLocaleDateString('es-CL')}. Catálogo: {o.version_rutas || 'versión anterior'}. Chequeo separado de compra y arriendo: {o.version_reglas}.</p>
+                  {o.fuentes?.length > 0 && <details><summary>Fuentes de esta orientación</summary><ul>{o.fuentes.map(f => <li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}</a> · Consultada: {f.consultada}</li>)}</ul></details>}
                 </div>
               ) : (
-                <p className="espera">La oficina todavía no revisa tu caso. Mientras, esto es lo que dice el diagnóstico preliminar:</p>
+                <p className="espera">{caso.gestion ? 'Tu caso está en gestión. La orientación habitacional aún está pendiente.' : 'La oficina todavía no revisa tu caso. Mientras, esto es lo que dice el diagnóstico preliminar:'}</p>
               )}
               <details open={!o}>
-                <summary>Diagnóstico preliminar: {caso.preliminar?.titulo}</summary>
-                <p>{caso.preliminar?.detalle}</p>
+                <summary>Alternativas según tu necesidad</summary>
+
                 <Rutas evaluacion={caso.preliminar?.evaluacion} />
               </details>
               <p className="aviso">{caso.aviso}</p>
@@ -264,6 +272,8 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
   }, [enviado])
 
   const ps = [...(r.programas || [])].sort((a, b) => ORDEN[a.status] - ORDEN[b.status])
+  const sugerida = r.evaluacion?.rutas.find(x => x.id === r.evaluacion.sugerida)
+  const pasos = r.evaluacion ? [sugerida?.siguiente_paso || 'Precisar con la oficina qué necesita resolver tu familia.', 'Envía tu caso para que la oficina revise las alternativas y sus condiciones.', 'Guarda tu código para consultar la orientación y el siguiente paso.'] : null
   const si = ps.filter(p => p.status === 'cumple_requisitos_basicos'), duda = ps.filter(p => p.status === 'falta_dato')
 
   return (
@@ -282,7 +292,8 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
         </div>
         <Rutas evaluacion={r.evaluacion} />
         <details>
-        <summary>Ver chequeo de requisitos básicos: {si.length} de {ps.length} programas cumplen lo revisado</summary>
+        <summary>Chequeo adicional de compra y arriendo: {si.length} de {ps.length} programas cumplen lo revisado</summary>
+        <p className="nota">Este chequeo no evalúa los requisitos de reparación, ampliación, accesibilidad ni construcción en sitio familiar.</p>
         <div className="rejilla" id="rutas" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))' }}>
           {ps.map(p => {
             const [t, c] = ETI[p.status]
@@ -304,7 +315,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
         <p className="aviso" style={{ marginTop: 16 }} id="res-aviso">{r.resumen?.aviso}</p>
         </details>
         <div className="ahora-que" id="ahora-que">
-          <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO).map(x => <li key={x}>{x}</li>)}</ol></div>
+          <div><h3>Qué hacer ahora</h3><ol id="res-pasos">{(pasos || (si.length ? PASOS_SI : duda.length ? PASOS_DUDA : PASOS_NO)).map(x => <li key={x}>{x}</li>)}</ol></div>
           <div>
             <button className="btn" id="enviar" hidden={Boolean(enviado) || Boolean(envio)} onClick={alAbrirEnvio}>Enviar mi caso a la Oficina de Vivienda</button>
             <button className="btn sec" id="otra" onClick={alOtra}>Responder de nuevo</button>

@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, pc } from './datos.js'
 import { Ayuda } from './vecino.jsx'
-import { Rutas, Pendientes } from './rutas.jsx'
+import { DemandaRecibida } from './bandeja.jsx'
+export { Recibidos } from './bandeja.jsx'
 
 /* ---------- ingreso de funcionarios (simulado) ---------- */
 
@@ -48,12 +49,13 @@ function comparar(v, med, bajoEsMejor) {
 
 const GRAVEDAD = { alta: ['Urgente', 'no'], media: ['Atención', 'ojo2'], info: ['Dato', 'az'] }
 
-export function Resumen({ comuna }) {
+export function Resumen({ comuna, casos=[] }) {
   const r = comuna.resumen, i = comuna.indicadores, m = comuna.medianas, d = comuna.demanda
   return (
     <>
       <div className="seccion">
-        <p className="ojo">Centro de comando habitacional</p>
+        <DemandaRecibida casos={casos} />
+        <p className="ojo">Contexto territorial · datos públicos</p>
         <h2 id="m-titulo">{comuna.comuna}, hoy</h2>
         <p className="sub" id="m-sub">{fmt(r.hogares_censo)} hogares en {r.unidades_vecinales} unidades vecinales. Datos públicos del MINVU, el Censo 2024 y el Registro Social de Hogares.</p>
         <div className="rejilla" id="m-cifras">
@@ -79,251 +81,6 @@ export function Resumen({ comuna }) {
         </div>
       </div>
     </>
-  )
-}
-
-/* ---------- bandeja: casos enviados por vecinos desde su diagnóstico ---------- */
-
-const LISTA_SELLO = { listo: 'ok', falta_dato: 'ojo2', falta_poco: 'ojo2', no_cumple: 'no' }
-const fecha = iso => (iso ? `${iso.slice(8, 10)}-${iso.slice(5, 7)} ${iso.slice(11, 16)}` : '')
-const hogarTxt = h => [
-  h.age != null && `${h.age} años`,
-  h.family_size != null && `${h.family_size} ${h.family_size === 1 ? 'persona' : 'personas'}`,
-  h.rsh_percent != null ? `tramo ${h.rsh_percent} %` : 'tramo: no lo sabe',
-  h.savings_uf != null && `${fmt(h.savings_uf)} UF ahorradas`,
-].filter(Boolean).join(' · ')
-
-// Seguimiento interno de la oficina. Lo registra el funcionario; no es el estado de la postulación en el SERVIU.
-const ESTADOS = [
-  ['recibido', 'Por contactar', 'ojo2'],
-  ['contactado', 'Contactado', 'az'],
-  ['derivado', 'Derivado', 'ok'],
-  ['cerrado', 'Cerrado', ''],
-]
-const ESTADO = Object.fromEntries(ESTADOS.map(([id, t, s]) => [id, { t, s }]))
-// +56912345678 → +56 9 1234 5678, para leerlo de corrido al marcar.
-const telTxt = t => (/^\+?569\d{8}$/.test(t) ? t.replace(/^\+?56(9)(\d{4})(\d{4})$/, '+56 $1 $2 $3') : t)
-const CLASES = [['listo', 'Cumple lo básico'], ['falta_dato', 'Falta un dato'], ['falta_poco', 'Le falta ahorro o antigüedad'], ['no_cumple', 'No cumple hoy']]
-
-function Filtro({ opciones, valor, alElegir, cuenta, etiqueta }) {
-  return (
-    <div className="filtros" role="group" aria-label={etiqueta}>
-      {opciones.map(([id, t]) => (
-        <button type="button" key={id} aria-pressed={valor === id} onClick={() => alElegir(id)}>{t}<b>{cuenta(id)}</b></button>
-      ))}
-    </div>
-  )
-}
-
-// «Evaluar caso»: cada ruta revisada por el motor, con su estado, la razón y la ficha oficial.
-const ETI_PROG = {
-  cumple_requisitos_basicos: ['Cumple lo revisado', 'ok'],
-  falta_dato: ['Falta información', 'ojo2'],
-  no_cumple: ['No cumple un requisito', 'no'],
-}
-function Evaluacion({ c }) {
-  const ps = c.programas || []
-  const si = ps.filter(p => p.status === 'cumple_requisitos_basicos').length
-  return (
-    <details className="evaluacion">
-      <summary>Requisitos básicos: {si} de {ps.length} programas cumplen lo revisado</summary>
-      <ul>
-        {ps.map(p => {
-          const [t, s] = ETI_PROG[p.status] || ['', '']
-          return (
-            <li key={p.program}>
-              <span className={`sello ${s}`}>{t}</span> <b>{p.program}</b>
-              <span className="nota">
-                {p.fails?.length ? ' · ' + p.fails.join('; ') : p.missing?.length ? ' · Falta saber: ' + p.missing.join(' ') : ' · Cumple los requisitos básicos revisados.'}
-                {p.note && <> · {p.note}</>}
-                {p.source && <> · <a href={p.source} target="_blank" rel="noopener">ficha oficial{p.valid_as_of ? ` (${p.valid_as_of})` : ''}</a></>}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-      <p className="nota">Diagnóstico preliminar con lo que declaró la familia; no verifica registros del Estado. Reglas: {c.version_reglas || 'sin versión'}.</p>
-    </details>
-  )
-}
-
-// Revisión humana: aprobar el diagnóstico preliminar o modificar la orientación, siempre con motivo.
-function Revision({ c, responsable, alOrientar }) {
-  const e = c.evaluacion
-  const opciones = (e?.rutas || []).filter(r => r.estado !== 'no_aplica')
-  const inicial = c.orientacion?.ruta_id || e?.sugerida || opciones[0]?.id || ''
-  const o = c.orientacion
-  const [editando, setEditando] = useState(!o)
-  const [ruta, setRuta] = useState(inicial)
-  const decision = ruta && ruta === e?.sugerida ? 'aprobada' : 'modificada'
-  // El paso se escribe para la familia, no es la tarea interna de la oficina (`c.accion`).
-  const [paso, setPaso] = useState(o?.siguiente_paso || opciones.find(r => r.id === inicial)?.siguiente_paso || '')
-  const [motivo, setMotivo] = useState('')
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState('')
-  const guardar = async ev => {
-    ev.preventDefault()
-    setGuardando(true); setError('')
-    const r = await alOrientar(c.codigo, { decision, ruta_id: ruta, evaluacion_id: e.id,
-      revision: c.revision, motivo, siguiente_paso: paso, responsable })
-    setGuardando(false)
-    if (r?.error) setError(r.error.replace('datos no válidos: ', ''))
-    else { setEditando(false); setMotivo('') }
-  }
-  if (o && !editando) {
-    return (
-      <div className="orientacion-lista">
-        <div>
-          <span className={`sello ${o.decision === 'aprobada' ? 'ok' : 'az'}`}>Orientación {o.decision}</span>
-          <span className="nota"> por {o.responsable} el {fecha(o.fecha)}</span>
-          {o.ruta && <p><b>Ruta:</b> {o.ruta}</p>}
-          <p><b>Motivo:</b> {o.motivo}</p>
-          <p><b>Siguiente paso para la familia:</b> {o.siguiente_paso}</p>
-          <Pendientes items={o.pendientes} />
-        </div>
-        <button type="button" className="btn gris" onClick={() => setEditando(true)}>Cambiar orientación</button>
-      </div>
-    )
-  }
-  if (!opciones.length) return <p className="aviso">Estas rutas no resuelven la necesidad declarada. Contacta a la familia y registra el siguiente paso en el seguimiento de abajo.</p>
-  return (
-    <form className="revision" onSubmit={guardar}>
-      <h4>Revisar y dejar la orientación</h4>
-      <p className="nota">Apruebas una orientación para revisar, no un subsidio. Las verificaciones pendientes se mantienen.</p>
-      <label>Ruta que revisarás con la familia
-        <select value={ruta} onChange={ev => {
-          setRuta(ev.target.value)
-          setPaso(opciones.find(r => r.id === ev.target.value)?.siguiente_paso || '')
-        }} required>
-          {opciones.map(r => <option key={r.id} value={r.id}>{r.nombre}{r.id === e.sugerida ? ' · sugerida' : ''}</option>)}
-        </select>
-      </label>
-      {decision === 'modificada' && <p className="nota">Guardarás una alternativa a la sugerencia inicial. Explica el motivo a la familia.</p>}
-      <label>Siguiente paso para la familia
-        <input type="text" value={paso} onChange={ev => setPaso(ev.target.value)} maxLength={300} required />
-      </label>
-      <label>Motivo <span className="nota">(lo verá la familia)</span>
-        <textarea value={motivo} onChange={ev => setMotivo(ev.target.value)} maxLength={600} rows={2} required
-          placeholder="Ej.: Priorizamos revisar el sitio declarado para mantener su red de cuidados. Falta verificar propiedad y factibilidad." />
-      </label>
-      <div className="botones">
-        <button className="btn" type="submit" disabled={guardando || !ruta || !motivo.trim() || !paso.trim()}>{guardando ? 'Guardando…' : 'Guardar orientación'}</button>
-        {o && <button type="button" className="btn sec" onClick={() => setEditando(false)}>Cancelar</button>}
-        {error && <span className="error" role="alert">{error}</span>}
-      </div>
-    </form>
-  )
-}
-
-function FichaCaso({ c, alSeguir, alOrientar, responsable }) {
-  const [nota, setNota] = useState('')
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState('')
-  const seguir = async cambio => {
-    setGuardando(true); setError('')
-    const r = await alSeguir(c.codigo, { ...cambio, responsable })
-    setGuardando(false)
-    if (r?.error) setError(r.error)
-    else if (cambio.nota) setNota('')
-  }
-  const e = ESTADO[c.estado] || ESTADO.recibido
-  return (
-    <article className={`caso ${c.estado || 'recibido'}`}>
-      <header className="caso-cab">
-        <div>
-          <b className="caso-cod">{c.codigo}</b>
-          <span className="nota">Recibido el {fecha(c.recibido)}{c.actualizado && ` · actualizado el ${fecha(c.actualizado)}`}</span>
-        </div>
-        <span>{c.orientacion && <span className="sello ok">Orientación lista</span>} <span className={`sello ${e.s}`}>{e.t}</span></span>
-      </header>
-      <div className="caso-cuerpo">
-        <div>
-          <h3>{c.contacto.nombre}</h3>
-          <p className="caso-tel"><a href={`tel:${c.contacto.telefono}`}>{telTxt(c.contacto.telefono)}</a>{c.contacto.correo && <> · {c.contacto.correo}</>}</p>
-          <p className="nota">{hogarTxt(c.hogar)}</p>
-        </div>
-        <div>
-          <span className={`sello ${LISTA_SELLO[c.lista] || ''}`}>{c.titulo}</span>
-          <p className="caso-det">{c.detalle}</p>
-          <p className="caso-acc"><b>Siguiente paso:</b> {c.accion}</p>
-        </div>
-      </div>
-      <details className="evaluacion" open={!c.orientacion}>
-        <summary>Comparar las tres rutas habitacionales</summary>
-        <Rutas evaluacion={c.evaluacion} />
-      </details>
-      <Evaluacion c={c} />
-      <Revision key={c.revision || c.orientacion?.fecha || 'nueva'} c={c} responsable={responsable} alOrientar={alOrientar} />
-      {c.revisiones?.length > 0 && <details className="evaluacion">
-        <summary>Historial de orientaciones ({c.revisiones.length})</summary>
-        {c.revisiones.map((r, i) => <div key={i}>
-          <p><b>{r.ruta}</b> · {r.responsable} · {fecha(r.fecha)}</p>
-          <p>{r.motivo}</p><p><b>Siguiente paso:</b> {r.siguiente_paso}</p>
-          <details><summary>Ver evidencia guardada con esta decisión</summary>
-            <Rutas evaluacion={r.evaluacion} />
-            {!r.evaluacion && <p className="nota">Registro antiguo sin evaluación de rutas guardada.</p>}
-            <p className="nota">Versión: {r.evaluacion?.version || r.version_reglas} · Revisión {r.revision || 'anterior'}</p>
-          </details>
-        </div>)}
-      </details>}
-      {c.notas?.length > 0 && (
-        <ol className="historial" aria-label="Historial del caso">
-          {c.notas.map((n, i) => (
-            <li key={i}><span className="nota">{fecha(n.fecha)}</span>{' '}
-              {n.estado && <b>Pasó a «{ESTADO[n.estado]?.t}». </b>}{n.tipo === 'orientacion' ? <b>{n.texto}</b> : n.texto}
-              {n.responsable && <span className="nota"> · {n.responsable}</span>}</li>
-          ))}
-        </ol>
-      )}
-      <form className="caso-pie" onSubmit={ev => { ev.preventDefault(); if (nota.trim()) seguir({ nota }) }}>
-        <label className="caso-estado">Estado
-          <select value={c.estado || 'recibido'} disabled={guardando} onChange={ev => seguir({ estado: ev.target.value, nota })}>
-            {ESTADOS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
-          </select>
-        </label>
-        <input type="text" value={nota} onChange={ev => setNota(ev.target.value)} maxLength={400}
-          placeholder="Nota: «llamé, no contestó», «le falta abrir la cuenta»…" aria-label={`Nota para el caso ${c.codigo}`} />
-        <button className="btn gris" type="submit" disabled={guardando || !nota.trim()}>Agregar nota</button>
-        {error && <span className="error" role="alert">{error}</span>}
-      </form>
-    </article>
-  )
-}
-
-// Quien firma las notas y las orientaciones es la persona que inició sesión.
-export function Recibidos({ datos, responsable = 'Oficina de Vivienda', alActualizar, alSeguir, alOrientar }) {
-  const [estado, setEstado] = useState('todos')
-  const [clase, setClase] = useState('todas')
-  const casos = datos?.casos || []
-  const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido').length
-  const porEstado = casos.filter(c => estado === 'todos' || (c.estado || 'recibido') === estado)
-  const visibles = porEstado.filter(c => clase === 'todas' || c.lista === clase)
-  return (
-    <div className="seccion">
-      <p className="ojo">Bandeja de casos</p><h2>Casos enviados por vecinos</h2>
-      <p className="sub">Llegan desde el diagnóstico del portal, ya clasificados con las mismas reglas y con el contacto que la familia autorizó. Aquí la oficina revisa cada diagnóstico, deja la orientación que verá la familia y anota su avance.</p>
-      <div className="bandeja-cab">
-        <p className={`contador ${nuevos ? 'hay' : ''}`} id="r-contador">
-          {datos ? (nuevos ? <><b>{nuevos}</b> {nuevos === 1 ? 'caso nuevo' : 'casos nuevos'} sin contactar</> : 'Todos los casos tienen seguimiento') : 'Cargando…'}
-        </p>
-        <span className="bandeja-acc">
-          <button className="btn gris" type="button" id="r-actualizar" onClick={alActualizar}>Actualizar</button>
-        </span>
-      </div>
-      {casos.length > 0 && <>
-        <Filtro etiqueta="Filtrar por estado" valor={estado} alElegir={setEstado}
-          opciones={[['todos', 'Todos'], ...ESTADOS]}
-          cuenta={id => casos.filter(c => id === 'todos' || (c.estado || 'recibido') === id).length} />
-        <Filtro etiqueta="Filtrar por resultado" valor={clase} alElegir={setClase}
-          opciones={[['todas', 'Todo resultado'], ...CLASES]}
-          cuenta={id => porEstado.filter(c => id === 'todas' || c.lista === id).length} />
-      </>}
-      {visibles.length ? (
-        <div className="casos" id="r-casos">{visibles.map(c => <FichaCaso key={c.codigo} c={c} alSeguir={alSeguir} alOrientar={alOrientar} responsable={responsable} />)}</div>
-      ) : (
-        <p className="tarjeta" id="r-vacio">{!datos ? 'Cargando…' : casos.length ? 'Ningún caso calza con estos filtros.' : 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.'}</p>
-      )}
-    </div>
   )
 }
 

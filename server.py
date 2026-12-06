@@ -47,6 +47,7 @@ import plazos  # noqa: E402
 import retrieval as R  # noqa: E402
 import rules  # noqa: E402
 import rutas  # noqa: E402
+import gestion  # noqa: E402
 
 DATOS = AQUI / "datos_demo"
 CHUNKS = R.load_chunks(str(DATOS / "chunks.jsonl"))
@@ -285,8 +286,10 @@ def ahora():
 
 def con_evaluacion(caso):
     """Compatibilidad con expedientes antiguos: no inventar respuestas ni rehacer decisiones."""
-    return {**caso, "revision": caso.get("revision", 0),
-            "evaluacion": caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])}
+    evaluacion = caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])
+    return {**caso, "revision": caso.get("revision", 0), "evaluacion": evaluacion,
+            "evaluacion_actualizable": evaluacion["version"] != rutas.VERSION,
+            "trabajo": gestion.vista(caso, evaluacion)}
 
 
 def clasificar_caso(programas):
@@ -386,6 +389,70 @@ async def api_caso_seguimiento(codigo: str, request: Request):
     return caso
 
 
+@api.post("/casos/{codigo}/gestion")
+async def api_caso_gestion(codigo: str, request: Request):
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    for campo, limite in (("responsable",60), ("asignado_a",100), ("siguiente_paso",300), ("motivo",600)):
+        datos[campo] = texto_limpio(datos.get(campo), limite)
+    if isinstance(datos.get("verificaciones"), list):
+        for v in datos["verificaciones"]:
+            if isinstance(v, dict):
+                v["evidencia"] = texto_limpio(v.get("evidencia"), 400)
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        if not caso:
+            raise ValueError("no hay un caso con ese código en esta comuna")
+        evaluacion = con_evaluacion(caso)["evaluacion"]
+        if (datos.get("evaluacion_id") != evaluacion["id"] or type(datos.get("revision")) is not int
+                or datos["revision"] != caso.get("revision",0)):
+            return Json({"error": "El caso cambió. Actualiza la bandeja antes de guardar."}, status_code=409)
+        nueva, ruta = gestion.preparar(caso, evaluacion, datos, ahora())
+        gestion.registrar(caso, evaluacion, nueva, ruta)
+        guardar_casos(casos)
+    return con_evaluacion(caso)
+
+
+@api.post("/casos/{codigo}/evaluacion")
+async def api_caso_evaluacion(codigo: str, request: Request):
+    """Actualizar explícitamente el catálogo conservando evidencia y decisiones previas."""
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    responsable = texto_limpio(datos.get("responsable"), 60)
+    if not responsable:
+        raise ValueError("falta quién actualiza el caso")
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        if not caso:
+            raise ValueError("no hay un caso con ese código en esta comuna")
+        anterior = con_evaluacion(caso)["evaluacion"]
+        revision = caso.get("revision", 0)
+        if (datos.get("evaluacion_id") != anterior["id"] or type(datos.get("revision")) is not int
+                or datos["revision"] != revision):
+            return Json({"error": "El caso cambió. Actualiza la bandeja."}, status_code=409)
+        resultado = chequear({**caso["hogar"], "cut": cut,
+                              "situacion": caso.get("situacion") or anterior.get("situacion")})
+        caso.setdefault("evaluaciones_anteriores", []).append({"evaluacion": anterior,
+                            "fecha": ahora(), "responsable": responsable})
+        if caso.get("gestion"):
+            caso["gestion"]["desactualizada"] = True
+        caso["evaluacion"] = resultado["evaluacion"]
+        caso["situacion"] = resultado["evaluacion"]["situacion"]
+        caso["programas"] = resultado["programas"]
+        lista, detalle = clasificar_caso(caso["programas"])
+        caso.update(lista=lista, detalle=detalle, titulo=LISTAS_CASO[lista][0],
+                    accion=LISTAS_CASO[lista][1], version_reglas=VERSION_REGLAS)
+        caso["revision"] = revision + 1
+        caso["orientacion_desactualizada"] = bool(caso.get("orientacion"))
+        caso["actualizado"] = ahora()
+        caso.setdefault("notas", []).append({"fecha": ahora(), "responsable": responsable,
+            "texto": "Alternativas actualizadas. Se conserva la evidencia anterior; cualquier orientación previa requiere nueva revisión."})
+        guardar_casos(casos)
+    return con_evaluacion(caso)
+
+
 @api.post("/casos/{codigo}/orientacion")
 async def api_caso_orientacion(codigo: str, request: Request):
     """La oficina revisa el diagnóstico preliminar y deja la orientación que verá la familia:
@@ -423,13 +490,20 @@ async def api_caso_orientacion(codigo: str, request: Request):
             raise ValueError("elige una ruta evaluada que corresponda al caso")
         if decision == "aprobada" and ruta_id != evaluacion["sugerida"]:
             raise ValueError("para elegir otra ruta debes modificar la orientación y explicar el motivo")
+        checks = gestion.vista(caso, evaluacion)["opciones"].get(ruta_id, [])
+        if any(v["estado"] == "no_confirmado" for v in checks):
+            raise ValueError("hay un antecedente desfavorable: revisa la alternativa antes de orientar")
+        if caso.get("gestion"):
+            caso["gestion"]["desactualizada"] = True
         anterior = caso.get("orientacion")
         caso["evaluacion"] = evaluacion
         caso["revision"] = revision + 1
+        caso["orientacion_desactualizada"] = False
         caso["orientacion"] = {"decision": decision, "ruta": ruta["nombre"], "ruta_id": ruta_id,
                                "motivo": motivo, "siguiente_paso": paso,
                                "pendientes": ruta["pendientes"], "fuentes": ruta["fuentes"],
                                "evaluacion": evaluacion, "evaluacion_id": evaluacion["id"],
+                               "version_rutas": evaluacion["version"],
                                "revision": caso["revision"],
                                "responsable": responsable, "fecha": ahora(),
                                "version_reglas": caso.get("version_reglas", VERSION_REGLAS)}
@@ -463,12 +537,16 @@ async def api_caso_consulta(codigo: str, request: Request):
     caso = con_evaluacion(caso)
     o = caso.get("orientacion")
     return {"codigo": caso["codigo"], "recibido": caso["recibido"], "comuna": caso["comuna"],
+            "orientacion_desactualizada": caso.get("orientacion_desactualizada", False),
+            "gestion": {**{k: caso["trabajo"].get(k) for k in ("estado", "etiqueta", "siguiente_paso", "asignado_a")},
+                        "motivo": caso.get("gestion", {}).get("motivo", "")}
+            if caso.get("gestion") and not caso["gestion"].get("desactualizada") else None,
             # Si la oficina ya dejó su orientación, «aún no te contacta» confundiría a la familia.
-            "estado": ("Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
+            "estado": (caso["trabajo"]["etiqueta"] if caso.get("gestion") and not caso["gestion"].get("desactualizada") else "Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
                        else ESTADO_FAMILIA.get(caso.get("estado", "recibido"))),
             "preliminar": {"titulo": caso["titulo"], "detalle": caso["detalle"], "programas": caso["programas"],
                            "version_reglas": caso.get("version_reglas"), "evaluacion": caso["evaluacion"]},
-            "orientacion": {k: o.get(k) for k in ("decision", "ruta", "ruta_id", "motivo", "siguiente_paso", "fecha", "version_reglas", "pendientes", "fuentes")}
+            "orientacion": {k: o.get(k) for k in ("decision", "ruta", "ruta_id", "motivo", "siguiente_paso", "fecha", "version_reglas", "version_rutas", "pendientes", "fuentes")}
             if o else None,
             "aviso": "Esta es una orientación de la Oficina de Vivienda, no la adjudicación de un subsidio. "
                      "La postulación y la selección las hace el SERVIU en cada llamado."}

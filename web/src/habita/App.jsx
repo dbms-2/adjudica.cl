@@ -4,7 +4,7 @@ import {
   CUENTA_DEMO, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
-import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
+import { Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 import { BotonVoz, Escuchar } from './voz.jsx'
 
@@ -126,16 +126,6 @@ export default function App() {
     if (est.current.cut === pedido) setRecibidos(r)
   }
   // El funcionario cambia el estado o agrega una nota; luego se vuelve a pedir la bandeja.
-  const seguirCaso = async (codigo, cambio) => {
-    try {
-      const r = await postJson('/api/casos/' + encodeURIComponent(codigo), { cut: est.current.cut, ...cambio })
-      if (!r.error) await cargarRecibidos()
-      return r
-    } catch {
-      return { error: 'No se pudo guardar. Revisa la conexión e intenta de nuevo.' }
-    }
-  }
-  // La familia consulta su caso con el código y los 4 últimos dígitos del teléfono.
   const consultarCaso = async (codigo, telefono4) => {
     try {
       return await postJson('/api/casos/' + encodeURIComponent(codigo) + '/consulta', { telefono4 })
@@ -144,17 +134,26 @@ export default function App() {
     }
   }
   // El funcionario aprueba o modifica la orientación; la familia la ve con su código.
-  const orientarCaso = async (codigo, orientacion) => {
+  const actualizarEvaluacion = async (codigo, datos) => {
     try {
-      const r = await postJson('/api/casos/' + encodeURIComponent(codigo) + '/orientacion', { cut: est.current.cut, ...orientacion })
+      const r = await postJson('/api/casos/' + encodeURIComponent(codigo) + '/evaluacion', { cut: est.current.cut, ...datos })
       if (!r.error) await cargarRecibidos()
       return r
     } catch {
-      return { error: 'No se pudo guardar. Revisa la conexión e intenta de nuevo.' }
+      return { error: 'No se pudieron actualizar las alternativas. Intenta de nuevo.' }
+    }
+  }
+  const gestionarCaso = async (codigo, gestion) => {
+    try {
+      const r = await postJson('/api/casos/' + encodeURIComponent(codigo) + '/gestion', { cut: est.current.cut, ...gestion })
+      if (!r.error) await cargarRecibidos()
+      return r
+    } catch {
+      return { error: 'No se pudo guardar la gestión. Revisa la conexión e intenta de nuevo.' }
     }
   }
   useEffect(() => {
-    if (vista === 'm-casos' && cut) cargarRecibidos()
+    if (['m-casos','m-resumen'].includes(vista) && cut) cargarRecibidos()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, cut])
 
@@ -185,6 +184,7 @@ export default function App() {
     const k = preguntasPara(hogar)[pasoN].k
     const h = { ...hogar, [k]: valor }
     if (k === 'necesidad' && valor !== 'independencia') delete h.sitio_familiar
+    if (k === 'necesidad' && valor !== 'mejorar') delete h.tipo_mejora
     setHogar(h)
     const preguntas = preguntasPara(h)
     const falta = preguntas.findIndex(p => h[p.k] === undefined)
@@ -372,14 +372,9 @@ export default function App() {
         <section id="m-login" hidden={oculto('m-login')}>
           {vista === 'm-login' && <Login alEntrar={entrar} alVolver={() => ir('v-diag')} />}
         </section>
-        <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} />}</section>
+        <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} casos={recibidos?.casos || []} />}</section>
         <section id="m-casos" hidden={oculto('m-casos')}>
-          <Recibidos datos={recibidos} responsable={sesion?.nombre} alActualizar={cargarRecibidos} alSeguir={seguirCaso} alOrientar={orientarCaso} />
-          {/* Muestra de cómo se vería un catastro completo. Son hogares inventados: va plegado y rotulado. */}
-          <details className="demo">
-            <summary>Ver un catastro de ejemplo (hogares inventados)</summary>
-            <Casos catastro={catastroListo} lista={lista} setLista={setLista} />
-          </details>
+          <Recibidos datos={recibidos} responsable={sesion?.nombre} alActualizar={cargarRecibidos} alGestionar={gestionarCaso} alActualizarEvaluacion={actualizarEvaluacion} />
         </section>
         <section id="m-sim" hidden={oculto('m-sim')}>
           <Simulador comuna={comunaLista} catastro={comunaLista && catastroListo} sim={sim} setSim={setSim} costos={costos} setCostos={setCostos} />

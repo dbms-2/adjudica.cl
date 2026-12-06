@@ -8,7 +8,7 @@ Usar exclusivamente casos ficticios: el ingreso municipal es simulado y la API n
 Compilar con `cd web && npm run build`. Desde la raíz, iniciar un archivo de prueba independiente:
 
 ```sh
-env -u LLM_API_KEY -u INKLING_API_KEY -u VELUM_API_KEY \
+env -u MISTRAL_API_KEY -u ELEVENLABS_API_KEY -u LLM_API_KEY -u INKLING_API_KEY -u VELUM_API_KEY \
   DEMO_NO_ENV=1 HABITA_CASOS=/tmp/habita-demo-rutas.json \
   .venv/bin/python server.py --puerto 8946
 ```
@@ -20,7 +20,7 @@ Abrir `http://127.0.0.1:8946/habita`. No se necesita un modelo de lenguaje ni en
 1. **Familia, 20 s:** usar Recoleta; necesidad de independencia; posible sitio familiar; prioridad de cuidados.
    Datos ficticios: 34 años, 3 personas, RSH 40, ahorro 12 UF, cuenta 14 meses, ingreso 14 UF, sin vivienda propia.
    Para el pitch se puede llegar con estas respuestas ya completadas.
-2. **Resultado, 20 s:** mostrar las tres rutas. Abrir «Qué falta verificar y fuentes» de sitio familiar.
+2. **Resultado, 20 s:** mostrar las alternativas destacadas y el desplegable de otras opciones. Abrir «Qué falta verificar y fuentes» de sitio familiar.
    Explicar: «La preferencia hace que revisemos primero esta alternativa. Todavía debemos verificar ubicación,
    propiedad, factibilidad y modalidad; no estamos prometiendo un subsidio».
 3. **Oficina, 30 s:** enviar con nombre «Familia ficticia» y teléfono `900000000`, autorizar el contacto y guardar
@@ -33,11 +33,29 @@ Si se quiere mostrar trazabilidad: cambiar la orientación a arriendo con un mot
 La evaluación original y la primera decisión permanecen guardadas. Esto acredita trazabilidad funcional,
 no que el sistema haya entregado una vivienda ni mejorado una asignación real.
 
+## Variante de demo: mejorar la vivienda actual
+
+Usar Recoleta → «Reparar, ampliar o adaptar donde vivimos» → «Ampliar porque falta espacio» →
+red de cuidados. Hogar ficticio: 34 años, 3 personas, RSH 40, 12 UF, cuenta 14 meses, ingreso 14 UF,
+vivienda propia. El resultado destaca ampliación DS27, incluso si el chequeo separado de compra falla.
+Abrir fuentes y pendientes: diagnóstico técnico, titularidad, factibilidad y próximo llamado aplicable.
+Enviar el caso ficticio y guardar una orientación municipal con motivo y siguiente paso.
+La familia recupera esa orientación con su código; no recibe una adjudicación automática.
+
+Frase demostrable: «Esta familia necesita más espacio en su vivienda. HABITA+ identifica una vía de
+ampliación que la oficina puede revisar, en vez de limitar su orientación a comprar, construir o arrendar».
+No afirmar ahorro monetario, reducción de espera ni elegibilidad DS27 ya verificada.
+
 ## Comportamientos que deben mantenerse
 
 - Cambiar la necesidad a arriendo o mejoramiento oculta la pregunta de terreno y descarta su respuesta previa.
 - «No lo sé» se guarda como desconocido. Los expedientes antiguos no reciben respuestas inventadas.
-- Mejoramiento no se fuerza a una de las tres rutas. Se pide atención municipal y se puede registrar seguimiento.
+- Reparar, ampliar y adaptar tienen alternativas DS27 diferenciadas, pendientes técnicos y fuentes.
+- Sin detalle de mejora, aparecen las tres opciones y la oficina debe precisar la necesidad; ninguna se preselecciona.
+- Daños graves propone diagnóstico, no un DS49 automático para una vivienda ya poseída.
+- Un propietario puede recibir orientación de ampliación aunque no cumpla las reglas de compra.
+- La industrialización es una opción constructiva, no un programa independiente.
+- Actualizar alternativas conserva la evaluación y orientación anteriores y exige nueva revisión de esta última.
 - La prioridad de cercanía modifica la sugerencia, nunca los requisitos básicos.
 - No se calcula factibilidad a partir de haber declarado un terreno ni se presupone su ubicación.
 - Guardar exige una ruta registrada, motivo, responsable y siguiente paso. No acepta rutas `no_aplica`.
@@ -52,7 +70,7 @@ no que el sistema haya entregado una vivienda ni mejorado una asignación real.
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
 node --test web/src/habita/datos.test.js
-env -u LLM_API_KEY -u INKLING_API_KEY -u VELUM_API_KEY sh probar.sh
+env -u MISTRAL_API_KEY -u ELEVENLABS_API_KEY -u LLM_API_KEY -u INKLING_API_KEY -u VELUM_API_KEY sh probar.sh
 (cd web && npm run build)
 ```
 
@@ -65,4 +83,30 @@ COVERAGE_FILE=/tmp/habita-cobertura .venv/bin/python -m coverage report -m
 ```
 
 Fuera del alcance: banco de suelo, scraping, mapa avanzado, asignación automática, comprobación documental,
-elegibilidad completa de construcción en sitio familiar, cupos reales y autenticación de producción.
+elegibilidad completa de DS27 y construcción en sitio familiar, cupos reales y autenticación de producción.
+
+## Mesa de trabajo municipal
+
+La bandeja del funcionario ahora organiza los expedientes por necesidad y tarea, no por los requisitos
+básicos de compra/arriendo. Usa casos recibidos, con antigüedad primero, búsqueda y filtros. Las cifras
+públicas de la comuna permanecen separadas; el escenario de presupuesto es secundario e hipotético.
+
+Demo alternativa de 90 segundos:
+
+1. Abrir un expediente ficticio de ampliación: identificar necesidad y motivo de la alternativa.
+2. Registrar una verificación de titularidad con un antecedente ficticio claramente rotulado. Los demás
+   controles siguen pendientes. Una verificación resuelta exige una referencia escrita por la oficina.
+3. Elegir «Solicitar evaluación técnica», indicar unidad responsable, instrucciones y motivo. Guardar.
+4. Mostrar que el contador cambia a «Evaluación técnica» y que el expediente conserva los antecedentes.
+5. La familia consulta con su código y ve el siguiente paso y la unidad a cargo, sin notas internas.
+
+Los estados provienen de la gestión registrada, no del SERVIU. Guardar no envía correos ni solicitudes.
+Completar verificaciones habilita revisar la orientación; no acredita elegibilidad ni adjudica subsidios.
+Un antecedente desfavorable exige revisar o aclarar la alternativa antes de orientar o derivar.
+La actualización del catálogo conserva el historial e invalida las verificaciones para volver a revisarlas.
+
+`POST /api/casos/{codigo}/gestion` exige comuna, ID de evaluación y revisión coincidentes. Devuelve 409
+ante un expediente obsoleto; conserva cada gestión y su evidencia. La consulta familiar recibe solamente
+estado, instrucciones y motivo público, unidad a cargo y orientación, nunca las referencias internas.
+
+Validación adicional: `node --test web/src/habita/*.test.js` y pruebas API en `tests/test_gestion.py`.
