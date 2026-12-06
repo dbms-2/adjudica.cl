@@ -6,48 +6,60 @@ title Diagrama 3 — El circuito familia → oficina → familia: el diagnostico
 actor "Vecino" as V
 participant "Portal /habita\n(React)" as P
 participant "API FastAPI\n(server.py)" as A
-participant "motor/rules.py" as R
+participant "motor/ rules.py,\nrutas.py, llamados.py" as R
 database "datos_locales/\ncasos.json" as D
 actor "Funcionario" as F
 
 == 1. Diagnostico (no guarda nada) ==
-V -> P : responde 7 preguntas
-P -> A : POST /api/chequeo (App.jsx:134)
-A -> R : check_all(hogar) (server.py:152)
-R --> A : 6 resultados
-A --> P : programas + resumen
-P -> V : rutas + recomendacion del asistente\nrecomendarVecino() (App.jsx:140)
+V -> P : responde hasta 12 preguntas: comuna, necesidad,\nterreno, zona, prioridad y 7 datos del hogar
+P -> A : POST /api/chequeo\n{hogar, cut, situacion} (App.jsx)
+A -> A : validar_hogar(): un dato imposible\nresponde 400 con mensaje por campo
+A -> R : check_all(): solo los programas que\naplican al caso (de 6 a 9 de 11)
+A -> R : rutas.evaluar(): 4 caminos y el sugerido
+A -> R : llamados.abiertos(hoy, zona):\nlos abiertos hoy, por camino
+R --> A : programas + evaluacion (con id) + llamados
+A --> P : programas, evaluacion, llamados,\nresumen, comuna y `lectura` firmada
+P -> V : 4 caminos, llamado abierto y recomendacion\ndel asistente: recomendarVecino() (adi.jsx)
+V -> P : «Guia para postular»
+P -> V : hoja imprimible armada en el navegador\n(guia.js): pasos, documentos y llamado.\nNo se envia ni se guarda
 
 == 2. Envio del caso ==
 V -> P : nombre, telefono, autorizacion
-P -> A : POST /api/casos (App.jsx:156)
-A -> A : valida comuna, nombre, telefono,\ncorreo (opcional) y autorizacion;\nquita RUT del nombre (server.py:325)
-A -> R : **recalcula** el diagnostico:\nno confia en el resultado del navegador
-A -> A : clasificar_caso() -> lista (server.py:305)
-A -> D : guarda caso con codigo HAB-xxx-nnnn,\nestado «recibido», version de reglas
+P -> A : POST /api/casos (App.jsx)
+A -> A : valida comuna, nombre, telefono,\ncorreo (opcional) y autorizacion;\nquita RUT del nombre (api_caso_nuevo)
+A -> R : **recalcula** programas y caminos:\nno confia en el resultado del navegador
+A -> A : clasificar_caso() -> lista de la bandeja
+A -> D : guarda caso con codigo HAB-xxx-nnnn,\nestado «recibido», version de reglas y la\nevaluacion con su id (escritura atomica, con candado)
+note right of D
+  Si no se puede escribir: 503 con un mensaje
+  claro y aviso en la terminal. Un archivo
+  danado se aparta (.ilegible-fecha) y la
+  bandeja sigue; nada se borra.
+end note
 A --> P : codigo
 P -> V : «guarda tu codigo»
 
 == 3. Trabajo de la oficina ==
 F -> P : abre la bandeja
-P -> A : GET /api/casos?cut= (App.jsx:95)
+P -> A : GET /api/casos?cut= (App.jsx)
 note right of A
   Sin inicio de sesion: devuelve
-  nombre y telefono (server.py:365).
+  nombre y telefono (api_casos).
   Limite de demo declarado.
 end note
 A --> P : casos de la comuna
 F -> P : anota estado o nota
-P -> A : POST /api/casos/{codigo} (App.jsx:101)
-A -> D : estado + nota al historial (server.py:373)
+P -> A : POST /api/casos/{codigo} (App.jsx)
+A -> D : estado + nota al historial\n(api_caso_seguimiento)
 F -> P : aprueba o modifica la orientacion
-P -> A : POST /api/casos/{codigo}/orientacion (App.jsx:119)
-A -> D : orientacion con motivo, siguiente paso,\nresponsable y fecha (server.py:402)
+P -> A : POST /api/casos/{codigo}/orientacion\n{ruta_id, evaluacion_id, revision, motivo, ...} (App.jsx)
+A -> A : 409 si la evaluacion o la revision ya no\nson las que vio; «aprobada» solo acepta el\ncamino sugerido; no acepta uno `no_aplica`
+A -> D : orientacion con camino, motivo, siguiente paso,\nresponsable, fecha y copia de la evaluacion;\ncada revision queda en `revisiones`
 
 == 4. La familia vuelve ==
 V -> P : codigo + 4 ultimos digitos del telefono
-P -> A : POST /api/casos/{codigo}/consulta (App.jsx:111)
-A -> D : busca el caso solo por codigo,\nsin comuna (server.py:442)
-A --> P : estado, diagnostico preliminar,\norientacion y siguiente paso\n**sin** contacto ni notas internas
+P -> A : POST /api/casos/{codigo}/consulta (App.jsx)
+A -> D : busca el caso solo por codigo,\nsin comuna (api_caso_consulta)
+A --> P : estado, diagnostico preliminar,\norientacion (camino y pendientes en «tu»)\ny siguiente paso,\n**sin** contacto ni notas internas
 P -> V : orientacion revisada
 @enduml
