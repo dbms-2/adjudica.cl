@@ -1,7 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, llamadosDe, NOMBRE_RUTA, pc, textoCierre } from './datos.js'
 import { Ayuda } from './vecino.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
+import {
+  agregarTexto, cierraPronto, DIAS_PRONTO, estadoDe, filtrar, LARGO_MOTIVO, nombreRuta, ordenar, ORDENES, plantillasMotivo, queFalta,
+  resumenBandeja, rutasPresentes, textoEspera, textoLlamado, zonaDe,
+} from './bandeja.js'
 
 /* ---------- ingreso de funcionarios (simulado) ---------- */
 
@@ -66,7 +70,7 @@ export function Resumen({ comuna }) {
       <div className="seccion">
         <h2>Qué mirar primero</h2>
         <p className="sub">Conclusiones que salen de reglas fijas sobre datos públicos. Cada una dice de dónde viene.</p>
-        <div className="rejilla" id="m-hallazgos" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))' }}>
+        <div className="rejilla" id="m-hallazgos" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))' }}>
           {comuna.hallazgos.map((h, n) => (
             <div className="ruta" key={n}>
               <span><span className={`sello ${GRAVEDAD[h.gravedad][1]}`}>{GRAVEDAD[h.gravedad][0]}</span></span>
@@ -103,6 +107,7 @@ const ESTADOS = [
 const ESTADO = Object.fromEntries(ESTADOS.map(([id, t, s]) => [id, { t, s }]))
 // +56912345678 → +56 9 1234 5678, para leerlo de corrido al marcar.
 const telTxt = t => (/^\+?569\d{8}$/.test(t) ? t.replace(/^\+?56(9)(\d{4})(\d{4})$/, '+56 $1 $2 $3') : t)
+const DIAS_PRONTO_TXT = `${DIAS_PRONTO} días`
 const CLASES = [['listo', 'Cumple lo básico'], ['falta_dato', 'Falta un dato'], ['falta_poco', 'Le falta ahorro o antigüedad'], ['no_cumple', 'No cumple hoy']]
 
 function Filtro({ opciones, valor, alElegir, cuenta, etiqueta }) {
@@ -148,7 +153,7 @@ function Evaluacion({ c }) {
 }
 
 // Revisión humana: aprobar el diagnóstico preliminar o modificar la orientación, siempre con motivo.
-function Revision({ c, responsable, alOrientar }) {
+function Revision({ c, responsable, alOrientar, hoy }) {
   const e = c.evaluacion
   const opciones = (e?.rutas || []).filter(r => r.estado !== 'no_aplica')
   const inicial = c.orientacion?.ruta_id || e?.sugerida || opciones[0]?.id || ''
@@ -205,11 +210,19 @@ function Revision({ c, responsable, alOrientar }) {
       {abiertos.map(l => <p className="llamado-linea" key={l.nombre + l.cierra}><b>Llamado abierto para esta ruta:</b> {l.nombre}. {textoCierre(l.cierra, l.dias)}.</p>)}
       {c.llamados && typeof c.llamados === 'object' && ruta && !abiertos.length && <p className="nota">Hoy no hay un llamado abierto para esta ruta.</p>}
       {decision === 'modificada' && <p className="nota">Guardarás una alternativa a la sugerencia inicial. Explica el motivo a la familia.</p>}
+      {o && <p className="nota">Esto reemplaza la orientación que la familia ve hoy. La anterior queda en el historial.</p>}
       <label>Siguiente paso para la familia
         <input type="text" value={paso} onChange={ev => setPaso(ev.target.value)} maxLength={300} required />
       </label>
-      <label>Motivo <span className="nota">(lo verá la familia)</span>
-        <textarea value={motivo} onChange={ev => setMotivo(ev.target.value)} maxLength={600} rows={2} required
+      {/* Textos de partida según la ruta elegida: se agregan al motivo y se pueden editar antes de guardar. */}
+      <div className="plantillas" role="group" aria-label="Textos de partida para el motivo">
+        <span className="nota">Textos de partida (puedes editarlos):</span>
+        {plantillasMotivo(c, ruta, hoy).map(p => (
+          <button type="button" key={p.id} onClick={() => setMotivo(m => agregarTexto(m, p.texto))}>{p.etiqueta}</button>
+        ))}
+      </div>
+      <label>Motivo <span className="nota">(lo verá la familia · {motivo.length} de {LARGO_MOTIVO} letras)</span>
+        <textarea value={motivo} onChange={ev => setMotivo(ev.target.value)} maxLength={LARGO_MOTIVO} rows={3} required
           placeholder="Ej.: Priorizamos revisar el sitio declarado para mantener su red de cuidados. Falta verificar propiedad y factibilidad." />
       </label>
       <div className="botones">
@@ -221,113 +234,211 @@ function Revision({ c, responsable, alOrientar }) {
   )
 }
 
-function FichaCaso({ c, alSeguir, alOrientar, responsable }) {
+// Una fila por caso con lo que se necesita para decidir a quién llamar: quién es, cómo llamarle, en qué estado está,
+// si corre un llamado, cuánto lleva esperando, la ruta, la zona y qué falta. La ficha completa se abre a pedido.
+function FichaCaso({ c, alSeguir, alOrientar, responsable, hoy, abierta, alAlternar, alCambiarEstado }) {
   const [nota, setNota] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  // Estado anterior, para poder deshacer un cambio hecho sin querer (el desplegable guarda al elegir).
+  const [previo, setPrevio] = useState(null)
   const seguir = async cambio => {
     setGuardando(true); setError('')
     const r = await alSeguir(c.codigo, { ...cambio, responsable })
     setGuardando(false)
-    if (r?.error) setError(r.error)
+    if (r?.error) setError(r.error.replace('datos no válidos: ', ''))
     else if (cambio.nota) setNota('')
+    return r
   }
-  const e = ESTADO[c.estado] || ESTADO.recibido
+  const cambiarEstado = async nuevo => {
+    const antes = estadoDe(c)
+    alCambiarEstado?.(c.codigo)
+    const r = await seguir({ estado: nuevo, nota })
+    if (!r?.error) setPrevio(antes)
+  }
+  const deshacer = async () => {
+    const r = await seguir({ estado: previo, nota: 'Se deshizo el cambio de estado.' })
+    if (!r?.error) setPrevio(null)
+  }
+  const estado = estadoDe(c), e = ESTADO[estado] || ESTADO.recibido
+  const enCurso = estado === 'recibido' || estado === 'contactado'
+  const llamado = textoLlamado(c, hoy), tiempo = enCurso ? textoEspera(c, hoy) : ''
+  const ruta = nombreRuta(c), zona = zonaDe(c)
+  const idFicha = `ficha-${c.codigo}`
   return (
-    <article className={`caso ${c.estado || 'recibido'}`}>
-      <header className="caso-cab">
-        <div>
-          <b className="caso-cod">{c.codigo}</b>
-          <span className="nota">Recibido el {fecha(c.recibido)}{c.actualizado && ` · actualizado el ${fecha(c.actualizado)}`}</span>
-        </div>
-        <span>{c.orientacion && <span className="sello ok">Orientación lista</span>} <span className={`sello ${e.s}`}>{e.t}</span></span>
-      </header>
-      <div className="caso-cuerpo">
-        <div>
-          <h3>{c.contacto.nombre}</h3>
-          <p className="caso-tel"><a href={`tel:${c.contacto.telefono}`}>{telTxt(c.contacto.telefono)}</a>{c.contacto.correo && <> · {c.contacto.correo}</>}</p>
-          <p className="nota">{hogarTxt(c.hogar)}</p>
-        </div>
-        <div>
-          <span className={`sello ${LISTA_SELLO[c.lista] || ''}`}>{c.titulo}</span>
-          <p className="caso-det">{c.detalle}</p>
-          <p className="caso-acc"><b>Siguiente paso:</b> {c.accion}</p>
-        </div>
+    <article className={`caso ${estado}`} id={`caso-${c.codigo}`}>
+      <div className="caso-fila">
+        <h3 className="caso-titulo">
+          <button type="button" className="caso-abrir" aria-expanded={abierta} aria-controls={idFicha} onClick={() => alAlternar(c.codigo)}>
+            <b className="caso-cod">{c.codigo}</b>
+            <span className="caso-nombre">{c.contacto.nombre}</span>
+            <span className="caso-ver">{abierta ? 'Cerrar la ficha' : 'Abrir la ficha'}</span>
+          </button>
+        </h3>
+        <a className="caso-llamar" href={`tel:${c.contacto.telefono}`} aria-label={`Llamar a ${c.contacto.nombre}: ${telTxt(c.contacto.telefono)}`}>{telTxt(c.contacto.telefono)}</a>
+        <p className="caso-sellos">
+          <span className={`sello ${e.s}`}>{e.t}</span>
+          {llamado && <span className={`sello ${cierraPronto(c, hoy) ? 'no' : 'ok'}`}>{llamado}</span>}
+          {tiempo && <span className="sello">{tiempo}</span>}
+          {c.orientacion && <span className="sello ok">Orientación lista</span>}
+        </p>
+        <dl className="caso-datos">
+          <div><dt>{c.orientacion ? 'Ruta de la orientación' : 'Ruta sugerida'}</dt><dd>{ruta || 'Sin ruta sugerida'}{zona && ` · ${zona}`}</dd></div>
+          <div><dt>Resultado</dt><dd><span className={`sello ${LISTA_SELLO[c.lista] || ''}`}>{c.titulo}</span></dd></div>
+          <div><dt>Qué falta</dt><dd>{queFalta(c)}</dd></div>
+        </dl>
       </div>
-      <details className="evaluacion" open={!c.orientacion}>
-        <summary>Comparar las {c.evaluacion?.rutas?.length || ''} rutas habitacionales</summary>
-        <Rutas evaluacion={c.evaluacion} llamados={c.llamados} />
-      </details>
-      <Evaluacion c={c} />
-      <Revision key={c.revision || c.orientacion?.fecha || 'nueva'} c={c} responsable={responsable} alOrientar={alOrientar} />
-      {c.revisiones?.length > 0 && <details className="evaluacion">
-        <summary>Historial de orientaciones ({c.revisiones.length})</summary>
-        {c.revisiones.map((r, i) => <div key={i}>
-          <p><b>{r.ruta}</b> · {r.responsable} · {fecha(r.fecha)}</p>
-          <p>{r.motivo}</p><p><b>Siguiente paso:</b> {r.siguiente_paso}</p>
-          <details><summary>Ver evidencia guardada con esta decisión</summary>
-            <Rutas evaluacion={r.evaluacion} />
-            {!r.evaluacion && <p className="nota">Registro antiguo sin evaluación de rutas guardada.</p>}
-            <p className="nota">Versión: {r.evaluacion?.version || r.version_reglas} · Revisión {r.revision || 'anterior'}</p>
-          </details>
-        </div>)}
-      </details>}
-      {c.notas?.length > 0 && (
-        <ol className="historial" aria-label="Historial del caso">
-          {c.notas.map((n, i) => (
-            <li key={i}><span className="nota">{fecha(n.fecha)}</span>{' '}
-              {n.estado && <b>Pasó a «{ESTADO[n.estado]?.t}». </b>}{n.tipo === 'orientacion' ? <b>{n.texto}</b> : n.texto}
-              {n.responsable && <span className="nota"> · {n.responsable}</span>}</li>
-          ))}
-        </ol>
-      )}
-      <form className="caso-pie" onSubmit={ev => { ev.preventDefault(); if (nota.trim()) seguir({ nota }) }}>
-        <label className="caso-estado">Estado
-          <select value={c.estado || 'recibido'} disabled={guardando} onChange={ev => seguir({ estado: ev.target.value, nota })}>
-            {ESTADOS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
-          </select>
-        </label>
-        <input type="text" value={nota} onChange={ev => setNota(ev.target.value)} maxLength={400}
-          placeholder="Nota: «llamé, no contestó», «le falta abrir la cuenta»…" aria-label={`Nota para el caso ${c.codigo}`} />
-        <button className="btn gris" type="submit" disabled={guardando || !nota.trim()}>Agregar nota</button>
-        {error && <span className="error" role="alert">{error}</span>}
-      </form>
+      {abierta && <div className="caso-ficha" id={idFicha}>
+        <div className="caso-cuerpo">
+          <div>
+            <p className="nota">Recibido el {fecha(c.recibido)}{c.actualizado && ` · actualizado el ${fecha(c.actualizado)}`}</p>
+            <p className="nota">{hogarTxt(c.hogar || {})}</p>
+            {c.contacto.correo && <p className="nota">{c.contacto.correo}</p>}
+          </div>
+          <div>
+            <p className="caso-det">{c.detalle}</p>
+            <p className="caso-acc"><b>Tarea de la oficina:</b> {c.accion}</p>
+          </div>
+        </div>
+        <details className="evaluacion" open={!c.orientacion}>
+          <summary>Comparar las {c.evaluacion?.rutas?.length || ''} rutas habitacionales</summary>
+          <Rutas evaluacion={c.evaluacion} llamados={c.llamados} />
+        </details>
+        <Evaluacion c={c} />
+        <Revision key={c.revision || c.orientacion?.fecha || 'nueva'} c={c} responsable={responsable} alOrientar={alOrientar} hoy={hoy} />
+        {c.revisiones?.length > 0 && <details className="evaluacion">
+          <summary>Historial de orientaciones ({c.revisiones.length})</summary>
+          {c.revisiones.map((r, i) => <div key={i}>
+            <p><b>{r.ruta}</b> · {r.responsable} · {fecha(r.fecha)}</p>
+            <p>{r.motivo}</p><p><b>Siguiente paso para la familia:</b> {r.siguiente_paso}</p>
+            <details><summary>Ver evidencia guardada con esta decisión</summary>
+              <Rutas evaluacion={r.evaluacion} />
+              {!r.evaluacion && <p className="nota">Registro antiguo sin evaluación de rutas guardada.</p>}
+              <p className="nota">Versión: {r.evaluacion?.version || r.version_reglas} · Revisión {r.revision || 'anterior'}</p>
+            </details>
+          </div>)}
+        </details>}
+        {c.notas?.length > 0 && (
+          <ol className="historial" aria-label="Historial del caso">
+            {c.notas.map((n, i) => (
+              <li key={i}><span className="nota">{fecha(n.fecha)}</span>{' '}
+                {n.estado && <b>Pasó a «{ESTADO[n.estado]?.t}». </b>}{n.tipo === 'orientacion' ? <b>{n.texto}</b> : n.texto}
+                {n.responsable && <span className="nota"> · {n.responsable}</span>}</li>
+            ))}
+          </ol>
+        )}
+        <form className="caso-pie" onSubmit={ev => { ev.preventDefault(); if (nota.trim()) seguir({ nota }) }}>
+          <label className="caso-estado">Estado
+            <select value={estado} disabled={guardando} onChange={ev => cambiarEstado(ev.target.value)}>
+              {ESTADOS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
+            </select>
+          </label>
+          <input type="text" value={nota} onChange={ev => setNota(ev.target.value)} maxLength={400}
+            placeholder="Nota: «llamé, no contestó», «le falta abrir la cuenta»…" aria-label={`Nota para el caso ${c.codigo}`} />
+          <button className="btn gris" type="submit" disabled={guardando || !nota.trim()}>Agregar nota</button>
+          {/* Siempre presente para que el lector de pantalla anuncie el cambio cuando ocurre. */}
+          <p className="caso-hecho" role="status">
+            {previo && previo !== estado && <>
+              El caso pasó a «{e.t}».{' '}
+              <button type="button" className="btn sec" disabled={guardando} onClick={deshacer}>Deshacer: volver a «{ESTADO[previo]?.t}»</button>
+            </>}
+          </p>
+          {error && <span className="error" role="alert">{error}</span>}
+        </form>
+      </div>}
     </article>
   )
 }
 
+const SIN_FILTROS = { estado: 'todos', clase: 'todas', ruta: 'todas', texto: '' }
+
 // Quien firma las notas y las orientaciones es la persona que inició sesión.
-export function Recibidos({ datos, responsable = 'Oficina de Vivienda', alActualizar, alSeguir, alOrientar }) {
-  const [estado, setEstado] = useState('todos')
-  const [clase, setClase] = useState('todas')
+// `hoy` solo se pasa en las pruebas; en la página es la fecha de quien mira.
+export function Recibidos({ datos, responsable = 'Oficina de Vivienda', alActualizar, alSeguir, alOrientar, hoy }) {
+  const [f, setF] = useState(SIN_FILTROS)
+  const [orden, setOrden] = useState('urgencia')
+  const [fichas, setFichas] = useState({}) // código → abierta o cerrada, cuando la persona la tocó
+  const [vuelta, setVuelta] = useState(0)
+  const [actualizando, setActualizando] = useState(false)
+  // El caso recién cambiado sigue a la vista aunque deje de calzar con el filtro: así «Deshacer» no desaparece.
+  const [recien, setRecien] = useState(null)
   const casos = datos?.casos || []
-  const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido').length
-  const porEstado = casos.filter(c => estado === 'todos' || (c.estado || 'recibido') === estado)
-  const visibles = porEstado.filter(c => clase === 'todas' || c.lista === clase)
+  const ahora = hoy || new Date()
+  // El orden se calcula al cargar, al elegir otro criterio o al actualizar; no mientras se trabaja un caso,
+  // para que la ficha no salte de lugar al cambiarle el estado.
+  const llave = casos.map(c => c.codigo).sort().join()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const codigos = useMemo(() => ordenar(casos, orden, ahora).map(c => c.codigo), [llave, orden, vuelta])
+  const porCodigo = new Map(casos.map(c => [c.codigo, c]))
+  const ordenados = codigos.map(k => porCodigo.get(k)).filter(Boolean)
+  const calzan = new Set(filtrar(ordenados, f).map(c => c.codigo))
+  const visibles = ordenados.filter(c => calzan.has(c.codigo) || c.codigo === recien)
+  const filtrando = Object.keys(SIN_FILTROS).some(k => f[k] !== SIN_FILTROS[k])
+  const filtro = cambio => { setF(x => ({ ...x, ...cambio })); setRecien(null) }
+  const res = resumenBandeja(casos, ahora)
+  const rutas = rutasPresentes(casos)
+  // Con pocos casos las fichas vienen abiertas; con muchos, cerradas, para ver la lista de un vistazo.
+  const abierta = c => fichas[c.codigo] ?? casos.length <= 3
+  const actualizar = async () => {
+    setActualizando(true)
+    try { await alActualizar?.() } finally { setActualizando(false); setVuelta(v => v + 1); setRecien(null) }
+  }
   return (
     <div className="seccion">
       <p className="ojo">Bandeja de casos</p><h2>Casos enviados por vecinos</h2>
       <p className="sub">Llegan desde el diagnóstico del portal, ya clasificados con las mismas reglas y con el contacto que la familia autorizó. Aquí la oficina revisa cada diagnóstico, deja la orientación que verá la familia y anota su avance.</p>
       <div className="bandeja-cab">
-        <p className={`contador ${nuevos ? 'hay' : ''}`} id="r-contador">
-          {datos ? (nuevos ? <><b>{nuevos}</b> {nuevos === 1 ? 'caso nuevo' : 'casos nuevos'} sin contactar</> : 'Todos los casos tienen seguimiento') : 'Cargando…'}
+        <p className={`contador ${res.sinContactar ? 'hay' : ''}`} id="r-contador" role="status">
+          {datos ? (res.sinContactar ? <><b>{res.sinContactar}</b> {res.sinContactar === 1 ? 'caso nuevo' : 'casos nuevos'} sin contactar</> : casos.length ? 'Todos los casos tienen seguimiento' : 'Sin casos por ahora') : 'Cargando los casos…'}
         </p>
         <span className="bandeja-acc">
-          <button className="btn gris" type="button" id="r-actualizar" onClick={alActualizar}>Actualizar</button>
+          <button className="btn gris" type="button" id="r-actualizar" onClick={actualizar} disabled={actualizando}>{actualizando ? 'Actualizando…' : 'Actualizar'}</button>
         </span>
       </div>
+      {datos?.error && (
+        <p className="error-campo" id="r-error" role="alert">{datos.error}{' '}
+          <button type="button" className="btn gris" onClick={actualizar} disabled={actualizando}>Reintentar</button></p>
+      )}
       {casos.length > 0 && <>
-        <Filtro etiqueta="Filtrar por estado" valor={estado} alElegir={setEstado}
+        <p className="bandeja-prio" id="r-prioridad">
+          <b>Para partir:</b>{' '}
+          {res.pronto ? `${res.pronto} ${res.pronto === 1 ? 'caso tiene' : 'casos tienen'} un llamado que cierra en ${DIAS_PRONTO_TXT} o menos` : 'ningún caso en curso tiene un llamado que cierre esta semana'}
+          {res.sinContactar > 0 && res.mayorEspera > 0 && ` · quien más espera lleva ${res.mayorEspera} ${res.mayorEspera === 1 ? 'día' : 'días'} sin que la contacten`}.
+        </p>
+        <div className="bandeja-herr" role="search" aria-label="Buscar y ordenar los casos">
+          <label>Buscar por nombre, teléfono o código
+            <input type="search" id="r-buscar" value={f.texto} onChange={ev => filtro({ texto: ev.target.value })} autoComplete="off" />
+          </label>
+          <label>Ordenar
+            <select id="r-orden" value={orden} onChange={ev => setOrden(ev.target.value)}>
+              {ORDENES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
+            </select>
+          </label>
+          <label>Ruta
+            <select id="r-ruta" value={f.ruta} onChange={ev => filtro({ ruta: ev.target.value })}>
+              <option value="todas">Todas las rutas</option>
+              {rutas.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
+            </select>
+          </label>
+        </div>
+        <Filtro etiqueta="Filtrar por estado" valor={f.estado} alElegir={estado => filtro({ estado })}
           opciones={[['todos', 'Todos'], ...ESTADOS]}
-          cuenta={id => casos.filter(c => id === 'todos' || (c.estado || 'recibido') === id).length} />
-        <Filtro etiqueta="Filtrar por resultado" valor={clase} alElegir={setClase}
+          cuenta={id => filtrar(casos, { ...f, estado: id }).length} />
+        <Filtro etiqueta="Filtrar por resultado" valor={f.clase} alElegir={clase => filtro({ clase })}
           opciones={[['todas', 'Todo resultado'], ...CLASES]}
-          cuenta={id => porEstado.filter(c => id === 'todas' || c.lista === id).length} />
+          cuenta={id => filtrar(casos, { ...f, clase: id }).length} />
+        <p className="bandeja-cuenta" id="r-cuenta" role="status">
+          Se {visibles.length === 1 ? 'muestra' : 'muestran'} {visibles.length} de {casos.length} {casos.length === 1 ? 'caso' : 'casos'}.
+          {filtrando && <button type="button" className="btn sec" id="r-limpiar" onClick={() => filtro(SIN_FILTROS)}>Quitar los filtros</button>}
+        </p>
       </>}
       {visibles.length ? (
-        <div className="casos" id="r-casos">{visibles.map(c => <FichaCaso key={c.codigo} c={c} alSeguir={alSeguir} alOrientar={alOrientar} responsable={responsable} />)}</div>
+        <div className="casos" id="r-casos">{visibles.map(c => (
+          <FichaCaso key={c.codigo} c={c} alSeguir={alSeguir} alOrientar={alOrientar} responsable={responsable} hoy={ahora}
+            abierta={abierta(c)} alAlternar={k => setFichas(x => ({ ...x, [k]: !abierta(c) }))} alCambiarEstado={setRecien} />
+        ))}</div>
       ) : (
-        <p className="tarjeta" id="r-vacio">{!datos ? 'Cargando…' : casos.length ? 'Ningún caso calza con estos filtros.' : 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.'}</p>
+        <p className="tarjeta" id="r-vacio" role="status">{!datos ? 'Cargando los casos…' : casos.length ? 'Ningún caso calza con la búsqueda y los filtros. Prueba con menos palabras o quita los filtros.' : datos.error ? 'No hay casos que mostrar.' : 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.'}</p>
       )}
     </div>
   )
@@ -345,14 +456,14 @@ export function Casos({ catastro, lista, setLista }) {
     <div className="seccion">
       <p className="ojo">Catastro de ejemplo</p><h2>A quién contactar hoy</h2>
       <p className="sub">Cada hogar llega clasificado: qué programa le corresponde, qué le falta y qué hacer. El sistema ordena; la decisión es del equipo.</p>
-      <div className="filtros" id="c-filtros">
+      <div className="filtros" id="c-filtros" role="group" aria-label="Elegir una lista del catastro">
         {catastro?.listas.map(l => (
           <button type="button" key={l.id} aria-pressed={l.id === actual} onClick={() => setLista(l.id)}>{l.titulo}<b>{fmt(l.hogares)}</b></button>
         ))}
       </div>
       <p className="nota" id="c-texto" style={{ margin: '0 0 12px' }}>{L?.texto}</p>
-      <div className="tabla"><table>
-        <thead><tr><th>Caso</th><th>Sector</th><th>Situación del hogar</th><th>Programa</th><th>Qué le falta o qué pasa</th><th>Siguiente paso</th></tr></thead>
+      <div className="tabla" tabIndex={0} role="region" aria-label="Hogares de ejemplo de la lista elegida"><table>
+        <thead><tr>{['Caso', 'Sector', 'Situación del hogar', 'Programa', 'Qué le falta o qué pasa', 'Siguiente paso'].map(t => <th scope="col" key={t}>{t}</th>)}</tr></thead>
         <tbody id="c-filas">
           {hs.map(h => (
             <tr key={h.id}>
@@ -411,8 +522,8 @@ export function Simulador({ comuna, catastro, sim, setSim, costos, setCostos }) 
             <h3 style={{ marginTop: 26 }}>Cómo repartirlo</h3>
             {INST.map(i => (
               <Fragment key={i.id}>
-                <label>{i.t}<span><b>{Math.round(sim.mix[i.id] / total * 100)} %</b></span></label>
-                <CampoCambio type="range" min="0" max="100" valor={sim.mix[i.id]} aria-label={`Porcentaje para ${i.t}`}
+                <label htmlFor={`s-mix-${i.id}`}>{i.t}<span><b>{Math.round(sim.mix[i.id] / total * 100)} %</b></span></label>
+                <CampoCambio type="range" id={`s-mix-${i.id}`} min="0" max="100" valor={sim.mix[i.id]} aria-label={`Porcentaje para ${i.t}`}
                   alCambiar={v => { const n = Number(v); setSim(s => ({ ...s, mix: { ...s.mix, [i.id]: n } })); return n }} />
                 <label className="nota" style={{ marginTop: 2 }}>Costo por solución (UF)<CampoCambio type="number" min="1" valor={costos[i.id]}
                   alCambiar={v => { const uf = Math.max(1, Number(v)); setCostos(c => ({ ...c, [i.id]: uf })); return uf }} /></label>
