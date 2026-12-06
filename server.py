@@ -281,6 +281,45 @@ def api_catastro(cut: Optional[str] = None):
     return crudo if cut == "indice" else catastro.procesar(crudo)
 
 
+# ---------- valor de la UF en pesos (para el conversor del formulario) ----------
+UF_URL = os.environ.get("UF_URL", "https://mindicador.cl/api/uf")
+UF_ARCHIVO = AQUI / "datos_locales" / "uf.json"
+_uf = {"dia": "", "dato": None}
+_uf_candado = threading.Lock()
+
+
+def valor_uf():
+    """Valor de la UF de hoy según mindicador.cl, una consulta por día. Si no hay red se usa el último valor
+    guardado en datos_locales/uf.json; si tampoco existe, devuelve None y el portal no muestra el conversor."""
+    hoy = datetime.now().date().isoformat()
+    with _uf_candado:
+        if _uf["dia"] == hoy:
+            return _uf["dato"]
+        dato = None
+        try:
+            with urllib.request.urlopen(urllib.request.Request(UF_URL, headers={"User-Agent": "habita-plus/0.2"}), timeout=4) as r:
+                serie = json.load(r)["serie"][0]
+            valor = float(serie["valor"])
+            if 10000 < valor < 200000:  # un valor absurdo no se muestra
+                dato = {"valor": valor, "fecha": str(serie["fecha"])[:10], "fuente": "mindicador.cl"}
+                UF_ARCHIVO.parent.mkdir(parents=True, exist_ok=True)
+                UF_ARCHIVO.write_text(json.dumps(dato), encoding="utf-8")
+        except Exception:  # sin red, respuesta rara o disco de solo lectura: se intenta con lo guardado
+            pass
+        if dato is None:
+            try:
+                dato = json.loads(UF_ARCHIVO.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                dato = None
+        _uf.update(dia=hoy, dato=dato)
+        return dato
+
+
+@api.get("/uf")
+async def api_uf():
+    return (await run_in_threadpool(valor_uf)) or {"valor": None}
+
+
 @api.get("/comunas")
 def api_comunas():
     lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),

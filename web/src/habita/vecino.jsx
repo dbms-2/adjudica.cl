@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, ORDEN, preguntasPara, TERM, valTxt } from './datos.js'
 import { LeerDocumento } from './documento.jsx'
+import { ConversorUF } from './uf.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
 
 // El «?» junto a cada palabra técnica abre el asistente con la pregunta del glosario.
@@ -191,6 +192,7 @@ export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
           </div>
         )}
         {error && <p className="error-campo" id="error-campo" role="alert"><b>Revisa tu respuesta.</b> {error}</p>}
+        {/UF/.test(p.u || '') && <ConversorUF p={p} valor={valor} alUsar={texto => { escribir(texto); campo.current?.focus() }} />}
         {p.por && <p className="por"><b>Por qué te lo preguntamos.</b> {p.por}</p>}
         <div className="pie-paso">
           <button className="btn gris" type="button" id="atras" hidden={!pasoN} onClick={alAtras}>Atrás</button>

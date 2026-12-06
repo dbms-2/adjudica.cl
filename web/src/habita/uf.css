@@ -1,0 +1,14 @@
+/* conversor UF ↔ pesos (uf.jsx) */
+.uf{margin:14px 0 0;padding:14px 16px;border:1px solid var(--linea-suave,var(--linea));border-radius:var(--r,10px);background:var(--azul-tenue,#fff);display:grid;gap:10px;font-size:16px;line-height:1.45}
+.uf p{margin:0}
+.uf-eq{font-size:17px;color:var(--tinta)}
+.uf-eq b,.uf-res b{font-size:19px;color:var(--logo,var(--azul))}
+.uf-pesos{display:grid;gap:8px;border-top:1px dashed var(--linea);padding-top:10px}
+.paso .uf-pesos label{font:inherit;font-size:16px;font-weight:500;color:var(--tinta);margin:0;display:block}
+.uf-fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.uf-campo{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0;border:1.5px solid var(--linea);border-radius:8px;padding:0 12px;background:#fff;font-size:18px}
+.uf-campo:focus-within{outline:3px solid var(--foco);outline-offset:2px}
+.paso .uf-campo input{border:0;outline:0;background:transparent;font:inherit;font-size:18px;min-height:44px;width:100%;min-width:0;padding:0;color:var(--tinta)}
+.uf-fila .btn{flex:none;min-height:44px}
+.uf-nota{font-size:14px;color:var(--suave)}
+body.contraste .uf,body.contraste .uf-campo{border-color:#1d1d1f}
