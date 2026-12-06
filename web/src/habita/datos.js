@@ -14,8 +14,9 @@ export const NAV = {
 }
 export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('v-caso', 'm-login')
 
-/* funcionario: cuenta de demostración. El ingreso es simulado: no hay autenticación real y la comuna
-   viene con la cuenta, así cada oficina ve solo sus casos. En producción sería la cuenta municipal. */
+/* funcionario: cuenta de demostración, escrita aquí solo para llenar el formulario de ingreso. La clave la
+   comprueba el servidor (/api/oficina/sesion) y la comuna viene con la sesión, así cada oficina ve solo sus
+   casos. Con datos reales se define OFICINA_CLAVE en el servidor y esta clave deja de servir. */
 export const CUENTA_DEMO = {
   usuario: 'funcionaria.recoleta', clave: 'demo2026', nombre: 'Funcionaria demo', iniciales: 'FD',
   cargo: 'Oficina de Vivienda', cut: '13127', comuna: 'Recoleta',

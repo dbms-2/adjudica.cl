@@ -85,12 +85,12 @@ export default function App() {
     return true
   }
 
-  /* ---------- ingreso simulado del funcionario: la comuna viene con la cuenta ---------- */
+  /* ---------- ingreso del funcionario: lo valida el servidor y la comuna viene con la cuenta ---------- */
   const entrar = async (usuario, clave) => {
-    await new Promise(r => setTimeout(r, 350))
-    if (usuario !== CUENTA_DEMO.usuario || clave !== CUENTA_DEMO.clave) return 'Usuario o clave incorrectos.'
-    const s = { usuario: CUENTA_DEMO.usuario, nombre: CUENTA_DEMO.nombre, iniciales: CUENTA_DEMO.iniciales,
-      cargo: CUENTA_DEMO.cargo, cut: CUENTA_DEMO.cut, comuna: CUENTA_DEMO.comuna }
+    // El servidor comprueba la clave y entrega el token de la sesión; la bandeja no responde sin él.
+    let s
+    try { s = await postJson('/api/oficina/sesion', { usuario, clave }) } catch { return 'No se pudo ingresar. Revisa la conexión e intenta de nuevo.' }
+    if (!s?.token) return s?.error || 'Usuario o clave incorrectos.'
     sessionStorage.setItem('adjudica-sesion', JSON.stringify(s))
     setSesion(s); est.current.sesion = s
     setRecibidos(null); setMensajes([]); dichos.current = new Set()
@@ -99,6 +99,7 @@ export default function App() {
     return null
   }
   const salir = () => {
+    postJson('/api/oficina/salir', {}).catch(() => {}) // el servidor olvida el token
     sessionStorage.removeItem('adjudica-sesion')
     setSesion(null); est.current.sesion = null
     setAbierto(false); setAviso(false); setMensajes([]); dichos.current = new Set()

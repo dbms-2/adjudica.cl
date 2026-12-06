@@ -16,10 +16,13 @@ import hashlib
 import hmac
 import json
 import os
+import base64
 import re
 import secrets
+import sys
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from datetime import date
@@ -47,14 +50,32 @@ def conf(nombre, defecto=""):
     return (os.environ.get(nombre) or _ENV.get(nombre) or defecto).strip()
 
 
+def url_segura(url, defecto, nombre=""):
+    """Las direcciones configurables llevan llaves o datos de personas: solo https, o http hacia este mismo
+    computador (los servicios de mentira de las pruebas). Cualquier otra (file:, ftp:, http a otra máquina)
+    se ignora y se usa la dirección por defecto; se avisa sin imprimir el valor."""
+    url = (url or "").strip()
+    if not url:
+        return defecto
+    try:
+        partes = urllib.parse.urlsplit(url)
+        local = partes.hostname in ("127.0.0.1", "localhost", "::1")
+    except ValueError:
+        partes, local = None, False
+    if partes and partes.hostname and (partes.scheme == "https" or (partes.scheme == "http" and local)):
+        return url
+    print(f"AVISO: {nombre or 'una dirección configurada'} no es https; se usa la dirección por defecto.", file=sys.stderr)
+    return defecto
+
+
 if conf("MISTRAL_API_KEY"):
     PROVEEDOR, LLAVE = "mistral", conf("MISTRAL_API_KEY")
-    LLM_URL = conf("LLM_BASE_URL", "https://api.mistral.ai/v1")
+    LLM_URL = url_segura(conf("LLM_BASE_URL"), "https://api.mistral.ai/v1", "LLM_BASE_URL")
     LLM_MODEL = conf("LLM_MODEL", "mistral-medium-latest")
 else:
     LLAVE = conf("LLM_API_KEY") or conf("INKLING_API_KEY") or conf("VELUM_API_KEY")
     PROVEEDOR = "compatible-openai" if LLAVE else ""
-    LLM_URL = conf("LLM_BASE_URL", "https://inkling.velum.sh/v1")
+    LLM_URL = url_segura(conf("LLM_BASE_URL"), "https://inkling.velum.sh/v1", "LLM_BASE_URL")
     LLM_MODEL = conf("LLM_MODEL", "inkling-2-mini")
 OCR_MODEL = conf("OCR_MODEL", "mistral-ocr-latest")
 VOZ_MODEL = conf("VOZ_MODEL", "voxtral-mini-latest")
@@ -95,6 +116,17 @@ def chat_json(sistema, usuario, max_tokens=900):
 # ---------- Document AI: leer una cartola para no hacerle adivinar al vecino ----------
 TIPOS_ARCHIVO = {"application/pdf": "document_url", "image/png": "image_url", "image/jpeg": "image_url", "image/webp": "image_url"}
 MAX_BYTES = 8 * 1024 * 1024
+
+
+def tipo_real(tipo, b64):
+    """¿El archivo empieza como dice su tipo? Un HTML o un ejecutable rotulado como PDF no se envía a leer."""
+    try:
+        inicio = base64.b64decode(re.sub(r"\s+", "", b64[:64])[:16])
+    except ValueError:
+        return False
+    return {"application/pdf": inicio.startswith(b"%PDF-"), "image/png": inicio.startswith(b"\x89PNG\r\n\x1a\n"),
+            "image/jpeg": inicio.startswith(b"\xff\xd8\xff"),
+            "image/webp": inicio.startswith(b"RIFF") and inicio[8:12] == b"WEBP"}.get(tipo, False)
 TRAMOS = (40, 50, 60, 70, 80, 90, 100)
 EXTRAER = """Recibes la transcripción de un documento que un vecino subió para su diagnóstico de vivienda en Chile.
 Puede ser la Cartola Hogar del Registro Social de Hogares o una cartola o certificado de su cuenta de ahorro para la vivienda.
@@ -190,6 +222,8 @@ def leer_documento(data_uri, hoy=None):
         raise ValueError("sube un PDF o una foto (PNG, JPG o WEBP)")
     if len(m.group(2)) * 3 // 4 > MAX_BYTES:
         raise ValueError("el archivo pesa más de 8 MB")
+    if not tipo_real(m.group(1), m.group(2)):
+        raise ValueError("el archivo no parece un PDF ni una foto; sube un PDF o una foto (PNG, JPG o WEBP)")
     tipo = TIPOS_ARCHIVO[m.group(1)]
     # Una sola llamada a Document AI: transcribe y, con `document_annotation_format`, devuelve los datos ya
     # estructurados según ESQUEMA. La transcripción vuelve en la misma respuesta y sirve para comprobar las citas.
@@ -225,7 +259,8 @@ def transcribir(data_uri):
     m = re.match(r"data:([\w/+.-]+)(?:;[\w=.+-]+)*;base64,([A-Za-z0-9+/=\s]+)$", data_uri or "")
     if not m or m.group(1) not in TIPOS_AUDIO:
         raise ValueError("no pudimos usar esa grabación; prueba de nuevo o escribe tu pregunta")
-    import base64
+    if len(m.group(2)) * 3 // 4 > MAX_AUDIO + 1024:  # antes de decodificar, para no copiar algo enorme
+        raise ValueError("la grabación es muy larga; cuéntalo en menos de un minuto")
     audio = base64.b64decode(m.group(2))
     if len(audio) > MAX_AUDIO:
         raise ValueError("la grabación es muy larga; cuéntalo en menos de un minuto")
@@ -253,7 +288,7 @@ def transcribir(data_uri):
 # ---------- habla: leer en voz alta las respuestas del asistente (ElevenLabs) ----------
 LLAVE_HABLA = conf("ELEVENLABS_API_KEY")
 HABLA = bool(LLAVE_HABLA)
-HABLA_URL = conf("ELEVENLABS_BASE_URL", "https://api.elevenlabs.io/v1")
+HABLA_URL = url_segura(conf("ELEVENLABS_BASE_URL"), "https://api.elevenlabs.io/v1", "ELEVENLABS_BASE_URL")
 HABLA_VOZ = conf("ELEVENLABS_VOICE_ID", "EXAVITQu4vr4xnSDxMaL")       # «Sarah», voz de fábrica con español verificado
 HABLA_MODEL = conf("ELEVENLABS_MODEL", "eleven_multilingual_v2")
 MAX_HABLA = 900                                                       # caracteres por lectura: lo que mide una respuesta

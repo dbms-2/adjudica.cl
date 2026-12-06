@@ -12,6 +12,7 @@ Tres piezas, separadas a propósito:
                  guardadas como datos (motor/plazos.json) y la cita literal de cada plazo.
   /api/casos     casos que los vecinos envían desde su diagnóstico (POST) y bandeja de la oficina (GET).
                  Se guardan en datos_locales/casos.json, que no se sube al repositorio.
+  /api/oficina/sesion             ingreso del funcionario: la bandeja y sus cambios exigen esa sesión.
   /api/casos/{codigo}             la oficina anota estado y notas.
   /api/casos/{codigo}/orientacion la oficina aprueba o modifica la orientación, con motivo y responsable.
   /api/casos/{codigo}/consulta    la familia ve su orientación con el código y los 4 últimos dígitos del teléfono.
@@ -21,6 +22,7 @@ Documentación interactiva de la API en /docs.
 Modelo (opcional): MISTRAL_API_KEY (o INKLING_API_KEY) en el entorno o en el .env de la raíz; ver .env.example.
 """
 import argparse
+import hmac
 import json
 import math
 import os
@@ -30,7 +32,9 @@ from datetime import datetime
 import re
 import sys
 import time
+import traceback
 import urllib.request
+from collections import OrderedDict
 from dataclasses import fields
 from pathlib import Path
 from typing import Optional
@@ -246,6 +250,130 @@ app = FastAPI(title="adjudica.cl", description="Orientador de subsidios de vivie
 api = APIRouter(prefix="/api")
 
 
+# ---------- defensas comunes: límites de frecuencia, tamaño del cuerpo, cabeceras y errores ----------
+# Límites en memoria, por proceso y sin dependencias: «cuántas / en cuántos segundos». Cada uno se cambia con
+# una variable de entorno LIMITE_<NOMBRE>="cuántas/segundos" (por ejemplo LIMITE_CHAT=10/60); con 0 se apaga.
+# Los valores por defecto dejan pasar la demo y las pruebas y cortan el uso automático desde una conexión.
+def leer_limite(nombre, defecto):
+    m = re.fullmatch(r"\s*(\d+)\s*/\s*(\d+)\s*", os.environ.get("LIMITE_" + nombre.upper(), ""))
+    return (int(m.group(1)), max(1, int(m.group(2)))) if m else defecto
+
+
+LIMITES = {nombre: leer_limite(nombre, defecto) for nombre, defecto in {
+    "chat": (30, 60),              # preguntas al asistente por conexión (/api/chat y /api/pregunta)
+    "chat_dia": (5000, 86400),     # todas las conexiones juntas: techo diario del gasto en el modelo
+    "voz": (10, 60),               # dictados por conexión
+    "voz_dia": (600, 86400),
+    "documento": (6, 60),          # cartolas leídas por conexión
+    "documento_dia": (300, 86400),
+    "habla": (60, 60),             # lecturas en voz alta por conexión
+    "habla_letras": (20000, 86400),  # caracteres leídos por conexión y día: nadie agota solo el presupuesto diario
+    "casos": (60, 600),            # casos enviados por conexión
+    "consulta": (30, 60),          # consultas de un caso por conexión
+    "consulta_fallos": (10, 600),  # códigos o teléfonos equivocados por conexión
+    "consulta_codigo": (10, 3600),  # teléfonos equivocados para un mismo código, desde cualquier conexión
+    "ingreso_fallos": (5, 900),    # claves equivocadas por conexión
+    "ingreso_usuario": (20, 900),  # claves equivocadas para un mismo usuario, desde cualquier conexión
+}.items()}
+_cuentas = {}
+_cuentas_candado = threading.Lock()
+
+
+class DemasiadasSolicitudes(Exception):
+    def __init__(self, espera):
+        super().__init__("demasiadas solicitudes")
+        self.espera = espera
+
+
+def cupo(cubo, quien, costo=1, gastar=True):
+    """Segundos que faltan para volver a intentar; 0 si la solicitud cabe (y, con `gastar`, la descuenta)."""
+    maximo, ventana = LIMITES[cubo]
+    if maximo <= 0:
+        return 0
+    ahora_s = time.time()
+    with _cuentas_candado:
+        if len(_cuentas) > 20000:  # memoria acotada: se olvidan las ventanas que ya terminaron
+            for clave in [k for k, (inicio, _n) in _cuentas.items() if ahora_s - inicio >= LIMITES[k[0]][1]]:
+                del _cuentas[clave]
+        inicio, usados = _cuentas.get((cubo, quien), (ahora_s, 0))
+        if ahora_s - inicio >= ventana:
+            inicio, usados = ahora_s, 0
+        if usados + (costo if gastar else 1) > maximo:
+            return max(1, math.ceil(inicio + ventana - ahora_s))
+        if gastar:
+            _cuentas[(cubo, quien)] = (inicio, usados + costo)
+    return 0
+
+
+def exigir(cubo, quien, costo=1, gastar=True):
+    espera = cupo(cubo, quien, costo, gastar)
+    if espera:
+        raise DemasiadasSolicitudes(espera)
+
+
+def conexion(request: Request) -> str:
+    """De dónde viene la solicitud. Detrás de un proxy propio (HABITA_PROXY=1) vale el último salto de
+    X-Forwarded-For, que es el que escribe ese proxy; sin proxy esa cabecera la inventa el cliente y no se usa."""
+    if os.environ.get("HABITA_PROXY") == "1":
+        saltos = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
+        if saltos:
+            return saltos[-1][:64]
+    return request.client.host if request.client else "desconocida"
+
+
+@app.exception_handler(DemasiadasSolicitudes)
+async def demasiadas_solicitudes(_: Request, exc: DemasiadasSolicitudes):
+    minutos = math.ceil(exc.espera / 60)
+    cuanto = "un momento" if exc.espera <= 60 else f"unos {minutos} minutos"
+    return Json({"error": f"Hay muchas solicitudes seguidas desde tu conexión. Espera {cuanto} e intenta de nuevo."},
+                status_code=429, headers={"Retry-After": str(exc.espera)})
+
+
+# Tamaño máximo del cuerpo. Un formulario o una pregunta caben de sobra en 64 KB; los archivos traen su tope.
+MAX_CUERPO = int(os.environ.get("MAX_CUERPO_KB") or 64) * 1024
+MAX_CUERPO_DOCUMENTO = M.MAX_BYTES * 4 // 3 + 4096   # el archivo viaja en base64 dentro del JSON
+MAX_CUERPO_VOZ = M.MAX_AUDIO * 4 // 3 + 4096
+
+
+class CuerpoMuyGrande(Exception):
+    pass
+
+
+@app.exception_handler(CuerpoMuyGrande)
+async def cuerpo_muy_grande(_: Request, exc: CuerpoMuyGrande):
+    return Json({"error": "lo que enviaste es demasiado grande"}, status_code=413)
+
+
+# Cabeceras de seguridad. La política de contenido permite solo lo que las páginas usan: sus propios archivos,
+# las tipografías de Google y las teselas del mapa. HABITA_CSP la reemplaza; HABITA_CSP=off la quita.
+CSP = os.environ.get("HABITA_CSP") or (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org; "
+    "media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+    "frame-ancestors 'none'")
+SIN_CSP = ("/docs", "/redoc", "/openapi.json")  # la documentación interactiva carga su visor desde un CDN
+
+
+@app.middleware("http")
+async def cabeceras_y_errores(request: Request, call_next):
+    try:
+        respuesta = await call_next(request)
+    except Exception as exc:  # nada interno llega al cliente; al registro va dónde falló, sin el mensaje ni los datos
+        print(f"error interno en {request.method} {request.url.path}: {type(exc).__name__}\n"
+              + "".join(traceback.format_tb(exc.__traceback__)[-3:]), file=sys.stderr)
+        respuesta = Json({"error": "Tuvimos un problema al procesar tu solicitud. Intenta de nuevo."}, status_code=500)
+    ruta = request.url.path
+    respuesta.headers["X-Content-Type-Options"] = "nosniff"
+    respuesta.headers["Referrer-Policy"] = "no-referrer"
+    respuesta.headers["X-Frame-Options"] = "DENY"
+    respuesta.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+    if CSP != "off" and not ruta.startswith(SIN_CSP):
+        respuesta.headers["Content-Security-Policy"] = CSP
+    if ruta.startswith("/api/"):  # respuestas con datos de una familia: ni el navegador ni un proxy las guardan
+        respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
+
+
 @app.exception_handler(ValueError)
 @app.exception_handler(TypeError)
 async def datos_no_validos(_: Request, exc: Exception):
@@ -257,11 +385,21 @@ async def datos_no_validos(_: Request, exc: Exception):
     return Json(cuerpo, status_code=400)
 
 
-async def cuerpo_json(request: Request) -> dict:
-    """Lee el cuerpo como JSON sin exigir Content-Type, igual que el servidor anterior."""
+async def cuerpo_json(request: Request, maximo: Optional[int] = None) -> dict:
+    """Lee el cuerpo como JSON sin exigir Content-Type, igual que el servidor anterior. Deja de leer al
+    pasar el tope: un cuerpo enorme no llega a ocupar memoria."""
+    maximo = maximo or MAX_CUERPO
+    declarado = request.headers.get("content-length", "")
+    if declarado.isdigit() and int(declarado) > maximo:
+        raise CuerpoMuyGrande()
+    crudo = bytearray()
+    async for trozo in request.stream():
+        crudo += trozo
+        if len(crudo) > maximo:
+            raise CuerpoMuyGrande()
     try:
-        datos = json.loads(await request.body() or b"{}")
-    except ValueError:  # JSON mal formado o bytes que no son UTF-8: el detalle de Python viene en inglés
+        datos = json.loads(bytes(crudo) or b"{}")
+    except (ValueError, RecursionError):  # JSON mal formado, anidado sin fin o bytes que no son UTF-8
         raise ValueError("lo que enviaste no se pudo leer; debe ser un objeto JSON") from None
     if not isinstance(datos, dict):
         raise ValueError("se esperaba un objeto JSON")
@@ -295,7 +433,7 @@ def api_catastro(cut: Optional[str] = None):
 
 
 # ---------- valor de la UF en pesos (para el conversor del formulario) ----------
-UF_URL = os.environ.get("UF_URL", "https://mindicador.cl/api/uf")
+UF_URL = M.url_segura(os.environ.get("UF_URL", ""), "https://mindicador.cl/api/uf", "UF_URL")
 UF_ARCHIVO = AQUI / "datos_locales" / "uf.json"
 _uf = {"dia": "", "dato": None}
 _uf_candado = threading.Lock()
@@ -385,14 +523,38 @@ async def api_plazo(request: Request):
 
 
 MODOS_CON_LECTURA = ("respuesta_verificada", "seguimiento", "elegibilidad")  # no los avisos de «no encontré»
+# La memoria de cada conversación (lo que la persona contó de su hogar) vive en el proceso. Cada hilo queda
+# atado a la conexión que lo abrió, para que nadie lea el de otro adivinando su nombre; sin hilo no hay
+# memoria compartida; y solo se recuerdan los MAX_HILOS más recientes, para que la memoria no crezca sin fin.
+HILO_RE = re.compile(r"[\w.-]{1,64}")
+MAX_HILOS = int(os.environ.get("MAX_HILOS") or 2000)
+_hilos = OrderedDict()
+_hilos_candado = threading.Lock()
+
+
+def hilo_de(quien, hilo):
+    if not isinstance(hilo, str) or not HILO_RE.fullmatch(hilo):
+        hilo = "sin-" + secrets.token_hex(8)  # sin hilo válido, una conversación nueva cada vez
+    hilo = f"{quien}|{hilo}"
+    with _hilos_candado:
+        _hilos[hilo] = True
+        _hilos.move_to_end(hilo)
+        viejos = [_hilos.popitem(last=False)[0] for _ in range(max(0, len(_hilos) - MAX_HILOS))]
+    for viejo in viejos:
+        GRAFO.checkpointer.delete_thread(viejo)
+    return hilo
+
 
 
 @api.post("/chat")
 async def api_chat(request: Request):
+    quien = conexion(request)
+    exigir("chat", quien)
+    exigir("chat_dia", "todos")
     datos = await cuerpo_json(request)
     t0 = time.time()
-    r = await run_in_threadpool(grafo.conversar, GRAFO, str(datos.get("q", "")), str(datos.get("hilo", "demo")),
-                                datos.get("cut"))
+    cut = datos.get("cut") if isinstance(datos.get("cut"), str) and datos["cut"] in TERRITORIO["comunas"] else None
+    r = await run_in_threadpool(grafo.conversar, GRAFO, str(datos.get("q", "")), hilo_de(quien, datos.get("hilo")), cut)
     # Solo las respuestas con contenido se pueden oír: se firman aquí y /api/habla no lee nada sin firma.
     firma = M.firmar_habla(r.get("texto")) if r.get("modo") in MODOS_CON_LECTURA else ""
     return {**r, "firma_habla": firma, "ms": round((time.time() - t0) * 1000)}
@@ -400,6 +562,8 @@ async def api_chat(request: Request):
 
 @api.post("/pregunta")
 async def api_pregunta(request: Request):
+    exigir("chat", conexion(request))
+    exigir("chat_dia", "todos")
     datos = await cuerpo_json(request)
     return await run_in_threadpool(preguntar, str(datos.get("q", "")))
 
@@ -435,7 +599,10 @@ def guardar_casos(casos):
     """Escritura atómica: primero a un temporal y luego se reemplaza, para no dejar el archivo a medias."""
     CASOS.parent.mkdir(parents=True, exist_ok=True)
     temporal = CASOS.parent / (CASOS.name + ".tmp")
-    temporal.write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
+    # Solo la cuenta que corre el servidor puede leer el archivo: trae nombres y teléfonos de las familias.
+    with open(os.open(temporal, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        f.write(json.dumps(casos, ensure_ascii=False, indent=1))
+    os.chmod(temporal, 0o600)
     os.replace(temporal, CASOS)
 
 
@@ -502,14 +669,29 @@ def texto_limpio(valor, largo):
     return re.sub(r"\s+", " ", RUT_RE.sub("[RUT omitido]", str(valor or ""))).strip()[:largo]
 
 
+def codigo_libre(cut, usados):
+    """Código al azar que nadie tiene. Si la comuna ya ocupó casi todos, se elige entre los que quedan; si no
+    queda ninguno devuelve None, en vez de buscar para siempre con la bandeja bloqueada."""
+    for _ in range(40):
+        codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
+        if codigo not in usados:
+            return codigo
+    libres = [x for x in (f"HAB-{cut[-3:]}-{n}" for n in range(1000, 10000)) if x not in usados]
+    return secrets.choice(libres) if libres else None
+
+
 @api.post("/casos")
 async def api_caso_nuevo(request: Request):
+    quien = conexion(request)
+    exigir("casos", quien, gastar=False)  # se descuenta al guardar: un formulario con errores no gasta el cupo
     datos = await cuerpo_json(request)
     cut = solo_digitos(str(datos.get("cut", "")))
     c = TERRITORIO["comunas"].get(cut)
     if not c:
         raise ValueError("no tenemos datos de esa comuna; elige una comuna de la lista" if cut else "falta la comuna")
     contacto = datos.get("contacto") or {}
+    if not isinstance(contacto, dict):
+        raise ValueError("los datos de contacto deben ser un objeto")
     nombre = texto_limpio(contacto.get("nombre"), 60)
     telefono = re.sub(r"[\s\-().]", "", str(contacto.get("telefono") or ""))
     correo = str(contacto.get("correo") or "").strip()[:120]
@@ -534,9 +716,9 @@ async def api_caso_nuevo(request: Request):
     with CANDADO_CASOS:
         casos = leer_casos()
         usados = {x["codigo"] for x in casos}
-        codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
-        while codigo in usados:
-            codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
+        codigo = codigo_libre(cut, usados)
+        if not codigo:
+            return Json({"error": "La bandeja de esta comuna está llena. Llama a la Oficina de Vivienda."}, status_code=503)
         caso = {"codigo": codigo, "recibido": ahora(), "cut": cut,
                 "comuna": c["comuna"], "hogar": hogar, "programas": programas, "lista": lista,
                 "titulo": LISTAS_CASO[lista][0], "detalle": detalle, "accion": LISTAS_CASO[lista][1],
@@ -545,14 +727,101 @@ async def api_caso_nuevo(request: Request):
                 "situacion": evaluacion["situacion"], "evaluacion": evaluacion}
         casos.append(caso)
         guardar_casos(casos)
+    cupo("casos", quien)
     return {"codigo": codigo, "recibido": caso["recibido"], "comuna": c["comuna"]}
 
 
+# ---------- sesión del funcionario ----------
+# La bandeja trae nombres y teléfonos: solo se entrega, y solo se modifica, con una sesión abierta en
+# /api/oficina/sesion, y cada sesión ve únicamente los casos de su comuna. La cuenta se define con
+# OFICINA_USUARIO, OFICINA_CLAVE, OFICINA_CUT y OFICINA_NOMBRE (en el entorno o en el .env). Sin OFICINA_CLAVE
+# vale la cuenta de demostración que el portal trae escrita: sirve para mostrar el flujo, no para datos reales.
+# OFICINA_SIN_SESION=1 deja la bandeja abierta como antes (solo para una emergencia en la demo).
+OFICINA = {"usuario": M.conf("OFICINA_USUARIO", "funcionaria.recoleta"), "clave": M.conf("OFICINA_CLAVE", "demo2026"),
+           "cut": M.conf("OFICINA_CUT", "13127"), "nombre": M.conf("OFICINA_NOMBRE", "Funcionaria demo")}
+OFICINA_CLAVE_DEMO = not M.conf("OFICINA_CLAVE")
+OFICINA_SIN_SESION = M.conf("OFICINA_SIN_SESION") == "1"
+SESION_MINUTOS = int(M.conf("OFICINA_SESION_MINUTOS", "480") or 480)
+_sesiones = {}  # huella del token -> sesión; en memoria: al reiniciar el servidor hay que volver a entrar
+_sesiones_candado = threading.Lock()
+
+
+class SinPermiso(Exception):
+    def __init__(self, codigo, mensaje):
+        super().__init__(mensaje)
+        self.codigo, self.mensaje = codigo, mensaje
+
+
+@app.exception_handler(SinPermiso)
+async def sin_permiso(_: Request, exc: SinPermiso):
+    return Json({"error": exc.mensaje}, status_code=exc.codigo)
+
+
+def huella(token):
+    return hmac.new(b"sesion-oficina", token.encode("utf-8", "replace"), "sha256").hexdigest()
+
+
+def iguales(a, b):
+    """Comparación en tiempo constante, también cuando los largos difieren."""
+    return hmac.compare_digest(huella(str(a)), huella(str(b)))
+
+
+def sesion_oficina(request: Request, cut: str):
+    """La sesión vigente del funcionario para esa comuna, o un 401/403. None si la bandeja está abierta."""
+    if OFICINA_SIN_SESION:
+        return None
+    partes = request.headers.get("authorization", "").split()
+    token = partes[1] if len(partes) == 2 and partes[0].lower() == "bearer" else ""
+    with _sesiones_candado:
+        s = _sesiones.get(huella(token)) if token else None
+        if s and s["vence"] < time.time():
+            del _sesiones[huella(token)]
+            s = None
+    if not s:
+        raise SinPermiso(401, "Inicia sesión como funcionario para ver la bandeja.")
+    if cut != s["cut"]:
+        raise SinPermiso(403, "Tu cuenta solo puede ver los casos de su comuna.")
+    return s
+
+
+@api.post("/oficina/sesion")
+async def api_oficina_entrar(request: Request):
+    quien = conexion(request)
+    datos = await cuerpo_json(request)
+    usuario, clave = str(datos.get("usuario") or "").strip()[:80], str(datos.get("clave") or "")[:200]
+    exigir("ingreso_fallos", quien, gastar=False)
+    exigir("ingreso_usuario", usuario.lower(), gastar=False)
+    bien = iguales(usuario, OFICINA["usuario"]) & iguales(clave, OFICINA["clave"])  # sin atajo: se comparan los dos
+    if not bien:
+        cupo("ingreso_fallos", quien)
+        cupo("ingreso_usuario", usuario.lower())
+        raise SinPermiso(401, "Usuario o clave incorrectos.")
+    token, vence = secrets.token_urlsafe(32), time.time() + SESION_MINUTOS * 60
+    comuna_nombre = (TERRITORIO["comunas"].get(OFICINA["cut"]) or {}).get("comuna", "")
+    s = {"usuario": OFICINA["usuario"], "nombre": OFICINA["nombre"], "cut": OFICINA["cut"], "comuna": comuna_nombre,
+         "cargo": "Oficina de Vivienda", "vence": vence,
+         "iniciales": "".join(p[0] for p in OFICINA["nombre"].split()[:2]).upper()}
+    with _sesiones_candado:
+        for vieja in [h for h, x in _sesiones.items() if x["vence"] < time.time()]:
+            del _sesiones[vieja]
+        _sesiones[huella(token)] = s
+    return {**{k: v for k, v in s.items() if k != "vence"}, "token": token, "minutos": SESION_MINUTOS}
+
+
+@api.post("/oficina/salir")
+async def api_oficina_salir(request: Request):
+    partes = request.headers.get("authorization", "").split()
+    with _sesiones_candado:
+        _sesiones.pop(huella(partes[1]) if len(partes) == 2 else "", None)
+    return {"ok": True}
+
+
 @api.get("/casos")
-def api_casos(cut: Optional[str] = None):
-    """Casos de una comuna, del más nuevo al más antiguo. Trae el contacto de la familia: en un producto
-    real esta ruta exige que el funcionario inicie sesión."""
+def api_casos(request: Request, cut: Optional[str] = None):
+    """Casos de una comuna, del más nuevo al más antiguo. Trae el contacto de la familia: exige la sesión
+    del funcionario de esa comuna."""
     cut = solo_digitos(cut)
+    sesion_oficina(request, cut)
     return {"casos": [con_evaluacion(x) for x in leer_casos() if x["cut"] == cut][::-1]}
 
 
@@ -562,9 +831,11 @@ async def api_caso_seguimiento(codigo: str, request: Request):
     y/o agrega una nota. Cada cambio queda en el historial con su fecha."""
     datos = await cuerpo_json(request)
     cut = solo_digitos(str(datos.get("cut", "")))
+    sesion = sesion_oficina(request, cut)
     estado = str(datos.get("estado") or "").strip()
     nota = texto_limpio(datos.get("nota"), 400)
-    responsable = texto_limpio(datos.get("responsable"), 60) or "Oficina de Vivienda"
+    # Quién hizo el cambio lo dice la sesión, no el formulario: el historial no se puede firmar por otro.
+    responsable = (sesion["nombre"] if sesion else texto_limpio(datos.get("responsable"), 60)) or "Oficina de Vivienda"
     if estado and estado not in ESTADOS_CASO:
         raise ValueError("el estado debe ser uno de: " + ", ".join(ESTADOS_CASO))
     if not estado and not nota:
@@ -593,11 +864,12 @@ async def api_caso_orientacion(codigo: str, request: Request):
     fecha y versión de las reglas. Es una orientación municipal, no la adjudicación de un subsidio."""
     datos = await cuerpo_json(request)
     cut = solo_digitos(str(datos.get("cut", "")))
+    sesion = sesion_oficina(request, cut)
     decision = str(datos.get("decision") or "").strip()
     ruta_id = datos.get("ruta_id")
     motivo = texto_limpio(datos.get("motivo"), 600)
     paso = texto_limpio(datos.get("siguiente_paso"), 300)
-    responsable = texto_limpio(datos.get("responsable"), 60)
+    responsable = sesion["nombre"] if sesion else texto_limpio(datos.get("responsable"), 60)
     if decision not in ("aprobada", "modificada"):
         raise ValueError("la decisión debe ser «aprobada» o «modificada»")
     if not motivo:
@@ -651,13 +923,22 @@ async def api_caso_consulta(codigo: str, request: Request):
     """Vista de la familia. Pide el código y los 4 últimos dígitos del teléfono que dejó, y devuelve
     solo lo que le corresponde ver: su diagnóstico preliminar, la orientación de la oficina y el siguiente
     paso. No devuelve el contacto ni las notas internas. Va por POST para no dejar el teléfono en la URL."""
+    quien = conexion(request)
+    exigir("consulta", quien)
     datos = await cuerpo_json(request)
     digitos = solo_digitos(str(datos.get("telefono4", "")))
-    codigo = codigo.strip().upper()
+    codigo = codigo.strip().upper()[:20]
     if len(digitos) != 4:
         raise ValueError("escribe los 4 últimos dígitos del teléfono que dejaste")
+    # Cuatro dígitos se adivinan en diez mil intentos: los fallos se cuentan por conexión y por código, y
+    # pasado el tope se deja de responder un rato, acierte o no.
+    exigir("consulta_fallos", quien, gastar=False)
+    exigir("consulta_codigo", codigo, gastar=False)
     caso = next((x for x in leer_casos() if x["codigo"] == codigo), None)
-    if not caso or not caso["contacto"]["telefono"].endswith(digitos):
+    telefono = str(((caso or {}).get("contacto") or {}).get("telefono") or "")
+    if not iguales(telefono[-4:] if len(telefono) >= 4 else "", digitos):
+        cupo("consulta_fallos", quien)
+        cupo("consulta_codigo", codigo)
         raise ValueError("no encontramos un caso con ese código y ese teléfono")
     caso = con_evaluacion(caso)
     o = caso.get("orientacion")
@@ -680,11 +961,13 @@ async def api_documento(request: Request):
     el tramo, el ahorro y la antigüedad de la cuenta, cada uno con la frase del documento donde lo leyó.
     El vecino confirma antes de usarlos. Exige autorización explícita porque el archivo se envía a Mistral
     para transcribirlo; aquí no se guarda ni el archivo ni la transcripción."""
-    datos = await cuerpo_json(request)
+    exigir("documento", conexion(request))
+    datos = await cuerpo_json(request, MAX_CUERPO_DOCUMENTO)
     if datos.get("autoriza") is not True:
         raise ValueError("falta tu autorización para leer el documento")
     if not M.DOCUMENTOS:
         return Json({"error": "la lectura de documentos no está activa en este servidor"}, status_code=503)
+    exigir("documento_dia", "todos")
     try:
         return await run_in_threadpool(M.leer_documento, str(datos.get("archivo") or ""), datos.get("hoy") or None)
     except M.ModeloNoDisponible as exc:
@@ -697,11 +980,13 @@ async def api_voz(request: Request):
     """Recibe una grabación corta del micrófono y devuelve su texto. No responde la pregunta: el portal
     pone el texto en el cuadro del chat para que la persona lo revise y lo envíe ella misma. Exige
     autorización explícita porque el audio se envía a Mistral para transcribirlo; aquí no se guarda."""
-    datos = await cuerpo_json(request)
+    exigir("voz", conexion(request))
+    datos = await cuerpo_json(request, MAX_CUERPO_VOZ)
     if datos.get("autoriza") is not True:
         raise ValueError("falta tu autorización para usar el micrófono")
     if not M.VOZ:
         return Json({"error": "el dictado por voz no está activo en este servidor"}, status_code=503)
+    exigir("voz_dia", "todos")
     try:
         return {"texto": await run_in_threadpool(M.transcribir, str(datos.get("audio") or ""))}
     except M.ModeloNoDisponible as exc:
@@ -714,12 +999,15 @@ async def api_habla(request: Request):
     """Lee en voz alta un texto que este servidor entregó firmado (`firma_habla` de /api/chat, `lectura` de
     /api/chequeo) y devuelve un MP3. Sin firma válida no se llama al proveedor: no es un sintetizador abierto
     ni se le puede hacer decir otra cosa. La coletilla legal no se lee: queda escrita en pantalla."""
+    quien = conexion(request)
+    exigir("habla", quien)
     datos = await cuerpo_json(request)
     if not M.HABLA:
         return Json({"error": "la lectura en voz alta no está activa en este servidor"}, status_code=503)
     texto = datos.get("texto")
     if not isinstance(texto, str) or not M.firma_habla_valida(texto, datos.get("firma")):
         return Json({"error": "solo se leen en voz alta las respuestas de este servidor; vuelve a preguntar"}, status_code=403)
+    exigir("habla_letras", quien, costo=min(len(texto), M.MAX_HABLA))
     try:
         audio = await run_in_threadpool(M.hablar, texto, (A.DISCLAIMER,))
     except M.ModeloNoDisponible as exc:
@@ -765,6 +1053,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--puerto", type=int, default=8000)
     puerto = ap.parse_args().puerto
+    if OFICINA_SIN_SESION:
+        print("AVISO: OFICINA_SIN_SESION=1, la bandeja de casos está abierta sin iniciar sesión.", file=sys.stderr)
+    elif OFICINA_CLAVE_DEMO:
+        print("AVISO: la bandeja usa la clave de demostración. Con datos reales define OFICINA_CLAVE.", file=sys.stderr)
     print(f"Orientador de subsidios en http://localhost:{puerto}  ·  {len(CHUNKS)} fragmentos oficiales  ·  "
           f"modelo: {'activo (' + LLM_MODEL + ')' if LLAVE else 'sin llave, se muestran fragmentos'}")
     uvicorn.run(app, host="127.0.0.1", port=puerto, log_level="warning")

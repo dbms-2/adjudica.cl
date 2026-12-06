@@ -7,6 +7,9 @@ CASOS_PRUEBA="$(mktemp)"; rm -f "$CASOS_PRUEBA"
 HABITA_CASOS="$CASOS_PRUEBA" DEMO_NO_ENV=1 "$PY" server.py --puerto $P >/dev/null 2>&1 & S=$!
 trap 'kill $S 2>/dev/null; rm -f "$CASOS_PRUEBA" "$CASOS_PRUEBA.tmp"' EXIT
 for _ in $(seq 1 30); do curl -s -o /dev/null "$U/api/comunas" && break; sleep 1; done
+# La bandeja de la oficina exige la sesión del funcionario (cuenta de demostración).
+TOKEN="$(curl -s -X POST $U/api/oficina/sesion -d '{"usuario":"funcionaria.recoleta","clave":"demo2026"}' | grep -o '"token": "[^"]*"' | cut -d'"' -f4)"
+AUT="Authorization: Bearer $TOKEN"
 ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; F=1; fi; }
 no() { if echo "$2" | grep -q "$3"; then echo "FALLA $1"; F=1; else echo "ok    $1"; fi; }
 ok "comunas"  "$(curl -s $U/api/comunas)" '"Maipú"'
@@ -21,7 +24,7 @@ ok "chequeo tramo inexistente" "$(curl -s -X POST $U/api/chequeo -d '{"rsh_perce
 ok "chequeo comuna desconocida" "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"cut":"99999"}')" 'no tenemos datos de esa comuna'
 ok "chequeo menor de edad responde" "$(curl -s -X POST $U/api/chequeo -d '{"age":17,"cut":"13119"}')" 'Edad mínima 18 años'
 ok "caso con datos imposibles" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":130,"family_size":0},"contacto":{"nombre":"Prueba","telefono":"900000000"},"autoriza":true}')" 'la edad debe ser.*las personas del hogar'
-ok "caso imposible no se guarda" "$(curl -s "$U/api/casos?cut=13127")" '"casos": \[\]'
+ok "caso imposible no se guarda" "$(curl -s -H "$AUT" "$U/api/casos?cut=13127")" '"casos": \[\]'
 # Caminos nuevos: mejorar (DS 27), rural (DS 10), terreno propio (DS 49 sitio propio) y llamados abiertos.
 SEIS='{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false'
 R="$(curl -s -X POST $U/api/chequeo -d "$SEIS}")"
@@ -67,20 +70,23 @@ ok "página municipio" "$(curl -s $U/municipio)" 'id="root"'
 ok "api docs" "$(curl -s $U/openapi.json)" '/api/chequeo'
 COD="$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false},"situacion":{"necesidad":"independencia","sitio_familiar":"si","prioridad":"cuidados"},"contacto":{"nombre":"Prueba","telefono":"+56 9 0000 0000"},"autoriza":true}' | grep -o 'HAB-127-[0-9]*')"
 ok "caso enviado" "$COD" '^HAB-127-[0-9]\{4\}$'
-ok "caso contactado" "$(curl -s -X POST "$U/api/casos/$COD" -d '{"cut":"13127","estado":"contactado","nota":"Llamada de prueba"}')" '"estado": "contactado".*"texto": "Llamada de prueba"'
-ok "caso con nota" "$(curl -s -X POST "$U/api/casos/$COD" -d '{"cut":"13127","nota":"Pide volver a llamar"}')" '"texto": "Pide volver a llamar"'
-ok "estado no valido" "$(curl -s -X POST "$U/api/casos/$COD" -d '{"cut":"13127","estado":"aprobado"}')" 'el estado debe ser uno de'
-ok "caso de otra comuna" "$(curl -s -X POST "$U/api/casos/$COD" -d '{"cut":"13101","nota":"x"}')" 'no hay un caso con ese'
+ok "caso contactado" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD" -d '{"cut":"13127","estado":"contactado","nota":"Llamada de prueba"}')" '"estado": "contactado".*"texto": "Llamada de prueba"'
+ok "caso con nota" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD" -d '{"cut":"13127","nota":"Pide volver a llamar"}')" '"texto": "Pide volver a llamar"'
+ok "estado no valido" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD" -d '{"cut":"13127","estado":"aprobado"}')" 'el estado debe ser uno de'
+ok "caso de otra comuna" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD" -d '{"cut":"13101","nota":"x"}')" 'solo puede ver los casos de su comuna'
 ok "caso sin autorizacion" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{},"contacto":{"nombre":"Prueba","telefono":"900000000"}}')" 'falta tu autorizaci'
 ok "caso sin telefono" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{},"contacto":{"nombre":"Prueba"},"autoriza":true}')" 'debe tener entre 8 y 12'
-ok "bandeja con el caso" "$(curl -s "$U/api/casos?cut=13127")" '"lista": "listo".*"telefono": "+56900000000"'
-ok "bandeja de otra comuna" "$(curl -s "$U/api/casos?cut=13101")" '"casos": \[\]'
+ok "bandeja con el caso" "$(curl -s -H "$AUT" "$U/api/casos?cut=13127")" '"lista": "listo".*"telefono": "+56900000000"'
+ok "bandeja de otra comuna" "$(curl -s -H "$AUT" "$U/api/casos?cut=13101")" 'solo puede ver los casos de su comuna'
+ok "bandeja sin sesión" "$(curl -s "$U/api/casos?cut=13127")" 'Inicia sesión'
+no "bandeja sin sesión no trae contactos" "$(curl -s "$U/api/casos?cut=13127")" '"telefono"'
+ok "cabeceras de seguridad" "$(curl -s -D - -o /dev/null $U/habita)" "frame-ancestors 'none'"
 ok "consulta sin revisar" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')" '"orientacion": null'
 ok "consulta telefono incorrecto" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"1234"}')" 'no encontramos un caso'
-ok "orientacion sin motivo" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"","siguiente_paso":"x","responsable":"Prueba"}')" 'falta el motivo'
-EVAL="$(curl -s "$U/api/casos?cut=13127" | "$PY" -c 'import sys,json; print(json.load(sys.stdin)["casos"][0]["evaluacion"]["id"])')"
+ok "orientacion sin motivo" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"","siguiente_paso":"x","responsable":"Prueba"}')" 'falta el motivo'
+EVAL="$(curl -s -H "$AUT" "$U/api/casos?cut=13127" | "$PY" -c 'import sys,json; print(json.load(sys.stdin)["casos"][0]["evaluacion"]["id"])')"
 ORIENTACION="$("$PY" -c 'import json,sys; print(json.dumps({"cut":"13127","decision":"aprobada","ruta_id":"sitio_familiar","evaluacion_id":sys.argv[1],"revision":0,"motivo":"Revisar sitio declarado y red de cuidados","siguiente_paso":"Llamar a la oficina el lunes","responsable":"Prueba"}))' "$EVAL")"
-ok "orientacion aprobada" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d "$ORIENTACION")" '"tipo": "orientacion".*"decision": "aprobada"'
+ok "orientacion aprobada" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/orientacion" -d "$ORIENTACION")" '"tipo": "orientacion".*"decision": "aprobada"'
 R="$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')"
 ok "consulta con orientacion" "$R" '"siguiente_paso": "Llamar a la oficina el lunes"'
 no "consulta sin datos de contacto" "$R" '"telefono"\|"notas"\|"Prueba"'
