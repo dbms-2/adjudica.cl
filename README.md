@@ -78,19 +78,19 @@ demo/ensayo.sh                         # ensayo general del flujo de demo, de pu
 .venv/bin/python demo/trafico.py       # tráfico sintético para ver moverse el panel «Uso en vivo»
 ```
 
-El ingreso de la oficina en la demo usa una cuenta de demostración que viene escrita en la pantalla de ingreso. Para un uso real se define `OFICINA_CLAVE` en el entorno.
+La oficina entra con una cuenta por comuna, `funcionario.<comuna>` sin tildes ni espacios (`funcionario.recoleta`, que viene escrita en la pantalla de ingreso; `funcionario.maipu`, `funcionario.estacioncentral`). El servidor abre la sesión y cada cuenta ve solo los casos de su comuna. Sin `OFICINA_CLAVE` el servidor queda en **modo demostración, sin clave**: sirve para mostrar el flujo, no para datos reales, y lo avisa al arrancar, en `--revisar` y en `/api/salud`. Si defines `OFICINA_CLAVE` en el entorno o en el `.env`, la clave se exige (la misma para todas las cuentas, con límite de intentos) y la pantalla de ingreso muestra el campo «Clave».
 
 ## Pruebas
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-DEMO_NO_ENV=1 .venv/bin/python -m unittest discover -s tests   # 146 pruebas de API y motor
-(cd web && npm test)                                           # 59 pruebas de la lógica de la página
+DEMO_NO_ENV=1 .venv/bin/python -m unittest discover -s tests   # 156 pruebas de API y motor
+(cd web && npm test)                                           # 61 pruebas de la lógica de la página
 DEMO_NO_ENV=1 .venv/bin/python pruebas/perfiles.py             # 21 hogares tipo, de punta a punta
-DEMO_NO_ENV=1 .venv/bin/python pruebas/seguridad.py            # 67 casos de abuso y privacidad
+DEMO_NO_ENV=1 .venv/bin/python pruebas/seguridad.py            # 71 casos de abuso y privacidad
 DEMO_NO_ENV=1 .venv/bin/python pruebas/chat_eval.py            # 40 preguntas al asistente
 node pruebas/accesibilidad.mjs                                 # contraste, semántica, peso de la página
-./probar.sh                                                    # 84 chequeos contra un servidor real
+./probar.sh                                                    # 90 chequeos contra un servidor real
 ```
 
 `tests/test_limites.py` recorre más de 500.000 combinaciones de valores de borde y compara el motor contra una tabla independiente de las fichas oficiales.

@@ -1,7 +1,7 @@
 # Rutas: necesidad → 4 caminos → revisión humana → familia
 
 La demo usa el portal en la raíz (`/`) y la bandeja existente. Duración sugerida: 90 segundos dentro del pitch.
-Usar exclusivamente casos ficticios: el ingreso municipal usa una cuenta de demostración (la bandeja y todos sus
+Usar exclusivamente casos ficticios: el ingreso municipal usa cuentas de demostración, una por comuna y sin clave (la bandeja y todos sus
 cambios exigen esa sesión en el servidor), no una autenticación de producción.
 El guion vigente, el plan B y la lista de comprobación están en [demo/README.md](../demo/README.md); el ensayo general automático es `demo/ensayo.sh`.
 
@@ -28,7 +28,7 @@ Abrir `http://127.0.0.1:8946/`. No se necesita un modelo de lenguaje ni enviar d
    Explicar: «La preferencia hace que revisemos primero esta alternativa. Todavía debemos verificar ubicación,
    propiedad, factibilidad y modalidad; no estamos prometiendo un subsidio».
 3. **Oficina, 30 s:** enviar con nombre «Familia ficticia» y teléfono `900000000`, autorizar el contacto y guardar
-   el código. Entrar mediante «Soy funcionario» → «Ingresar» (cuenta demo). El expediente muestra las mismas
+   el código. Entrar mediante «Soy funcionario» → «Ingresar» (viene escrita `funcionario.recoleta`). El expediente muestra las mismas
    respuestas y evaluación. En «2 · Revisar una alternativa» confirmar un antecedente con su referencia; en
    «3 · Dejar un siguiente paso» elegir «Registrar orientación», usar un texto de partida para el motivo y guardar.
 4. **Familia, 20 s:** cerrar sesión, abrir «Revisar mi caso» y consultar con el código y `0000`.

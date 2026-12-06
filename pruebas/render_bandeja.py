@@ -56,7 +56,7 @@ def envejecer(caso, version):
 
 def main():
     cliente = TestClient(server.app)
-    r = cliente.post("/api/oficina/sesion", json={"usuario": server.OFICINA["usuario"], "clave": server.OFICINA["clave"]})
+    r = cliente.post("/api/oficina/sesion", json={"usuario": "funcionario.recoleta", "clave": server.OFICINA["clave"]})
     cliente.headers["Authorization"] = "Bearer " + r.json()["token"]
 
     def crear(nombre, situacion, **hogar):

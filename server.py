@@ -582,7 +582,8 @@ def api_comunas():
     lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),
                    key=lambda c: c["comuna"])
     return {"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS),
-            "documentos": M.DOCUMENTOS, "voz": M.VOZ, "habla": M.HABLA, "asistente": M.NOMBRE}
+            "documentos": M.DOCUMENTOS, "voz": M.VOZ, "habla": M.HABLA, "asistente": M.NOMBRE,
+            "oficina_con_clave": oficina_con_clave()}  # la pantalla de ingreso muestra «Clave» solo si se exige
 
 
 @api.get("/plazos")
@@ -912,15 +913,52 @@ async def api_caso_nuevo(request: Request):
 
 # ---------- sesión del funcionario ----------
 # La bandeja trae nombres y teléfonos: solo se entrega, y solo se modifica, con una sesión abierta en
-# /api/oficina/sesion, y cada sesión ve únicamente los casos de su comuna. La cuenta se define con
-# OFICINA_USUARIO, OFICINA_CLAVE, OFICINA_CUT y OFICINA_NOMBRE (en el entorno o en el .env). Sin OFICINA_CLAVE
-# vale la cuenta de demostración que el portal trae escrita: sirve para mostrar el flujo, no para datos reales.
+# /api/oficina/sesion, y cada sesión ve únicamente los casos de su comuna. Hay una cuenta por comuna,
+# «funcionario.<comuna>» sin tildes ni espacios (funcionario.maipu, funcionario.estacioncentral); además vale
+# la cuenta de OFICINA_USUARIO (con OFICINA_CUT y OFICINA_NOMBRE) si está definida en el entorno o en el .env.
+# La clave: si OFICINA_CLAVE está definida se EXIGE, la misma para todas las cuentas. Si no lo está, el
+# servidor queda en modo demostración y entrega la sesión solo con el usuario: sirve para mostrar el flujo,
+# no para datos reales. No hay ninguna clave escrita en el código.
 # OFICINA_SIN_SESION=1 deja la bandeja abierta como antes (solo para una emergencia en la demo).
-OFICINA = {"usuario": M.conf("OFICINA_USUARIO", "funcionaria.recoleta"), "clave": M.conf("OFICINA_CLAVE", "demo2026"),
+OFICINA = {"usuario": M.conf("OFICINA_USUARIO"), "clave": M.conf("OFICINA_CLAVE"),
            "cut": M.conf("OFICINA_CUT", "13127"), "nombre": M.conf("OFICINA_NOMBRE", "Funcionaria demo")}
-OFICINA_CLAVE_DEMO = not M.conf("OFICINA_CLAVE")
 OFICINA_SIN_SESION = M.conf("OFICINA_SIN_SESION") == "1"
 SESION_MINUTOS = int(M.conf("OFICINA_SESION_MINUTOS", "480") or 480)
+SESIONES_MAXIMO = 5000  # sesiones abiertas a la vez: sin clave cualquiera puede pedir una, la memoria queda acotada
+AVISO_SIN_CLAVE = "Bandeja en modo demostración, sin clave: no usar con datos reales. Para exigir clave define OFICINA_CLAVE."
+AVISO_SIN_SESION = "OFICINA_SIN_SESION=1: la bandeja de casos está abierta sin iniciar sesión. No usar con datos reales."
+
+
+def oficina_con_clave():
+    """True si el ingreso del funcionario exige clave (OFICINA_CLAVE definida); False en modo demostración."""
+    return bool(OFICINA["clave"])
+
+
+def _llano(texto):
+    texto = unicodedata.normalize("NFD", str(texto).lower())
+    return "".join(ch for ch in texto if unicodedata.category(ch) != "Mn")
+
+
+def usuario_de(comuna):
+    """La cuenta de una comuna: «funcionario.» y su nombre sin tildes ni espacios. Igual que usuarioDe en datos.js."""
+    return "funcionario." + re.sub(r"[^a-z0-9]", "", _llano(comuna))
+
+
+def cuenta_para(usuario):
+    """La cuenta que corresponde a lo escrito (acepta mayúsculas, tildes y espacios), o None si no existe.
+    Igual que cuentaPara en datos.js, más la cuenta configurada en el entorno."""
+    u = re.sub(r"[^a-z0-9.]", "", _llano(usuario))
+    if not u:
+        return None
+    propia = re.sub(r"[^a-z0-9.]", "", _llano(OFICINA["usuario"]))
+    if propia and iguales(u, propia) and OFICINA["cut"] in TERRITORIO["comunas"]:
+        return {"usuario": OFICINA["usuario"], "cut": OFICINA["cut"]}
+    for c in TERRITORIO["comunas"].values():
+        if usuario_de(c["comuna"]) == u:
+            return {"usuario": u, "cut": c["cut"]}
+    return None
+
+
 _sesiones = {}  # huella del token -> sesión; en memoria: al reiniciar el servidor hay que volver a entrar
 _sesiones_candado = threading.Lock()
 
@@ -970,19 +1008,26 @@ async def api_oficina_entrar(request: Request):
     usuario, clave = str(datos.get("usuario") or "").strip()[:80], str(datos.get("clave") or "")[:200]
     exigir("ingreso_fallos", quien, gastar=False)
     exigir("ingreso_usuario", usuario.lower(), gastar=False)
-    bien = iguales(usuario, OFICINA["usuario"]) & iguales(clave, OFICINA["clave"])  # sin atajo: se comparan los dos
-    if not bien:
-        cupo("ingreso_fallos", quien)
-        cupo("ingreso_usuario", usuario.lower())
-        raise SinPermiso(401, "Usuario o clave incorrectos.")
+    cuenta, con_clave = cuenta_para(usuario), oficina_con_clave()
+    clave_bien = iguales(clave, OFICINA["clave"])  # tiempo constante; se compara siempre, exista o no la cuenta
+    if not cuenta or (con_clave and not clave_bien):
+        if con_clave:  # los intentos fallidos se cuentan, y no se dice si falló la cuenta o la clave
+            cupo("ingreso_fallos", quien)
+            cupo("ingreso_usuario", usuario.lower())
+            raise SinPermiso(401, "Usuario o clave incorrectos.")
+        # Sin clave no hay nada que adivinar: un nombre mal escrito no bloquea a nadie y se explica cómo se escribe.
+        raise SinPermiso(401, f"No existe la cuenta «{usuario[:60]}». Escribe funcionario. y el nombre de una comuna de la "
+                              "Región Metropolitana, sin tildes ni espacios (por ejemplo funcionario.maipu).")
     token, vence = secrets.token_urlsafe(32), time.time() + SESION_MINUTOS * 60
-    comuna_nombre = (TERRITORIO["comunas"].get(OFICINA["cut"]) or {}).get("comuna", "")
-    s = {"usuario": OFICINA["usuario"], "nombre": OFICINA["nombre"], "cut": OFICINA["cut"], "comuna": comuna_nombre,
+    s = {"usuario": cuenta["usuario"], "nombre": OFICINA["nombre"], "cut": cuenta["cut"],
+         "comuna": TERRITORIO["comunas"][cuenta["cut"]]["comuna"],
          "cargo": "Oficina de Vivienda", "vence": vence,
          "iniciales": "".join(p[0] for p in OFICINA["nombre"].split()[:2]).upper()}
     with _sesiones_candado:
         for vieja in [h for h, x in _sesiones.items() if x["vence"] < time.time()]:
             del _sesiones[vieja]
+        while len(_sesiones) >= SESIONES_MAXIMO:  # se olvida la más antigua: esa persona vuelve a ingresar
+            del _sesiones[next(iter(_sesiones))]
         _sesiones[huella(token)] = s
     return {**{k: v for k, v in s.items() if k != "vence"}, "token": token, "minutos": SESION_MINUTOS}
 
@@ -1382,8 +1427,15 @@ def salud(uf=True):
         avisos.append("Sin valor de la UF (no hay red hacia el proveedor ni un valor guardado): el portal oculta el conversor de pesos a UF.")
     elif uf and dato_uf.get("fecha") != date.today().isoformat():
         avisos.append(f"La UF es la guardada del {dato_uf.get('fecha')}: no hay red hacia el proveedor.")
+    # ingreso de la oficina
+    if OFICINA_SIN_SESION:
+        avisos.append(AVISO_SIN_SESION)
+    elif not oficina_con_clave():
+        avisos.append(AVISO_SIN_CLAVE)
     return {
         "listo": not fallas, "fallas": fallas, "avisos": avisos,
+        "oficina": {"exige_sesion": not OFICINA_SIN_SESION, "con_clave": oficina_con_clave(),
+                    "modo": "abierta" if OFICINA_SIN_SESION else "con clave" if oficina_con_clave() else "demostración, sin clave"},
         "hoy": hoy.isoformat(), "hoy_fijado": bool(HOY_FIJO),
         "modelo": {"activo": bool(LLAVE), "proveedor": M.PROVEEDOR or None, "nombre": LLM_MODEL if LLAVE else None},
         "voz": bool(M.VOZ), "lectura_documentos": bool(M.DOCUMENTOS), "lectura_en_voz_alta": bool(M.HABLA),
@@ -1419,6 +1471,8 @@ def pantalla_salud(s, puerto=None):
         f" · {s['reglas']['programas']} programas · {s['reglas']['rutas']} · reglas {s['reglas']['version']}",
         f"  Casos          {si(c['guardados'] is not None, str(c['guardados']) + ' guardados', 'no se pueden leer')} en {c['archivo']}"
         f" · {si(c['se_puede_guardar'], 'se puede guardar', 'NO SE PUEDE GUARDAR')}",
+        "  Oficina        " + {"abierta": "BANDEJA ABIERTA, sin iniciar sesión", "con clave": "ingreso con clave (OFICINA_CLAVE definida)",
+                               "demostración, sin clave": "modo demostración, SIN CLAVE: una cuenta por comuna (funcionario.<comuna>)"}[s["oficina"]["modo"]],
         "  Páginas        " + "  ".join(f"{ruta} {si(ok, 'ok', 'FALTA')}" for ruta, ok in s["frontend"].items())]
     lineas += [f"  FALLA  {x}" for x in s["fallas"]] + [f"  aviso  {x}" for x in s["avisos"]]
     lineas.append("  LISTO: el flujo vecino → resultado → guía → envío → bandeja funciona." if s["listo"]
@@ -1498,9 +1552,9 @@ if __name__ == "__main__":
                  f"(abre http://localhost:{puerto}/).\nPara ver quién lo usa: lsof -nP -iTCP:{puerto} -sTCP:LISTEN"
                  f"\nPara usar otro: python server.py --puerto {puerto + 1}")
     if OFICINA_SIN_SESION:
-        print("AVISO: OFICINA_SIN_SESION=1, la bandeja de casos está abierta sin iniciar sesión.", file=sys.stderr)
-    elif OFICINA_CLAVE_DEMO:
-        print("AVISO: la bandeja usa la clave de demostración. Con datos reales define OFICINA_CLAVE.", file=sys.stderr)
+        print("AVISO: " + AVISO_SIN_SESION, file=sys.stderr)
+    elif not oficina_con_clave():
+        print("AVISO: " + AVISO_SIN_CLAVE, file=sys.stderr)
     print(f"\nAbre http://localhost:{puerto}/   (vecino y oficina en la misma página · API: /docs · estado: /api/salud)   Ctrl+C para detener",
           flush=True)
     uvicorn.run(app, host="127.0.0.1", port=puerto, log_level="warning")

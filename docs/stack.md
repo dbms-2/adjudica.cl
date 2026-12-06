@@ -35,7 +35,7 @@ Para un prototipo de 24 horas, un archivo JSON con candado de escritura es sufic
 
 ## ¿Cómo se protege la información de las familias?
 
-- La bandeja exige sesión en el servidor (token aleatorio, vence a las 8 horas, comparación en tiempo constante) y cada sesión solo ve su comuna.
+- La bandeja exige sesión en el servidor (token aleatorio, vence a las 8 horas, comparación en tiempo constante) y cada sesión solo ve su comuna. Hay una cuenta por comuna, `funcionario.<comuna>`. Con `OFICINA_CLAVE` definida el servidor exige la clave, con límite de intentos; sin ella queda en modo demostración, sin clave, y lo avisa: así corre la demo pública, que solo tiene casos ficticios.
 - La consulta de un caso pide el código y cuatro dígitos del teléfono, con tope de intentos.
 - Límites de frecuencia y de tamaño por conexión, y topes diarios para modelo y voz.
 - Cabeceras de seguridad (CSP incluida) y `no-store` en la API.

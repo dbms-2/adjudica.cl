@@ -12,23 +12,32 @@ Uso:
     demo/flujo.py --url http://127.0.0.1:8000        # contra el servidor de la demo, ya encendido
 
 Contra el servidor de la demo deja tres casos ficticios en la bandeja de Recoleta y Paine (sirve para no
-presentar con la bandeja vacía). Con --no-guardar solo revisa el resultado y no envía nada.
+presentar con la bandeja vacía). Entra a cada bandeja con la cuenta de su comuna (funcionario.recoleta,
+funcionario.paine); si el servidor exige clave, se entrega con --clave o con la variable OFICINA_CLAVE. Con --no-guardar solo revisa el resultado y no envía nada.
 Solo usa la biblioteca estándar de Python. Si hay `node`, además arma la guía imprimible con el mismo código
 de la página (web/src/habita/guia.js) y la respuesta real del servidor.
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 CUMPLE = "cumple_requisitos_basicos"
-CUT_CUENTA_DEMO = "13127"  # la cuenta de demostración del funcionario es de Recoleta (web/src/habita/datos.js)
+
+
+def cuenta_de(comuna):
+    """La cuenta de la oficina de una comuna: «funcionario.» y su nombre sin tildes ni espacios (usuario_de en server.py)."""
+    llano = "".join(ch for ch in unicodedata.normalize("NFD", comuna.lower()) if unicodedata.category(ch) != "Mn")
+    return "funcionario." + re.sub(r"[^a-z0-9]", "", llano)
+
 
 # Tres familias ficticias. `espera` es lo que el guion promete; si el servidor responde otra cosa, el ensayo falla.
 PERSONAJES = [
@@ -176,7 +185,7 @@ def revisar_servidor(url, exigir_llamados):
     return salud
 
 
-def recorrer(url, p, n, salud, exigir_llamados, guardar, token):
+def recorrer(url, p, n, salud, exigir_llamados, guardar, sesiones):
     e = p["espera"]
     paso(f"{n} · {p['nombre']} — {p['quien']}")
     muestra(f"Portal (/) → «Comenzar». Responde: {p['responde']}.")
@@ -238,19 +247,14 @@ def recorrer(url, p, n, salud, exigir_llamados, guardar, token):
     codigo = c["codigo"]
     muestra(f"«Enviar mi caso» → nombre, teléfono y autorización → código {codigo} (la familia lo anota).")
     ultimos = re.sub(r"\D", "", p["telefono"])[-4:]
-    if p["cut"] != CUT_CUENTA_DEMO:
-        # La sesión del funcionario de demostración es de Recoleta: el servidor no le entrega la bandeja de otra comuna.
-        s, f = http(url, "POST", f"/api/casos/{codigo}/consulta", {"telefono4": ultimos})
-        if ok(s == 200 and f.get("orientacion") is None, "la familia consulta con su código: recibido, aún sin orientación",
-              f.get("error", f"respondió {s}")):
-            privado = json.dumps(f, ensure_ascii=False)
-            ok(p["nombre"] not in privado and '"notas"' not in privado and re.sub(r"\D", "", p["telefono"]) not in privado,
-               "la consulta no devuelve el contacto ni las notas internas")
-        s, b = http(url, "GET", f"/api/casos?cut={p['cut']}", token=token)
-        ok(s != 200 and "casos" not in b, f"la cuenta de Recoleta no puede abrir la bandeja de {c.get('comuna')}", f"respondió {s}")
-        muestra(f"En pantalla este caso termina en la guía y el código: la cuenta de demostración del funcionario es de Recoleta "
-                f"y no ve la bandeja de {c.get('comuna')}. La bandeja se muestra con Camila o Rosa. «Revisar mi caso»: {codigo} y {ultimos}.")
+    # Cada comuna tiene su cuenta: el caso se revisa con la sesión de la oficina de esa comuna.
+    cuenta, token = sesiones.get(p["cut"], (None, None))
+    if not ok(bool(token), f"la oficina de {c.get('comuna')} tiene su sesión abierta ({cuenta})"):
         return
+    for otro_cut, (otra, otro_token) in sesiones.items():
+        if otro_cut != p["cut"] and otro_token:
+            s, b = http(url, "GET", f"/api/casos?cut={p['cut']}", token=otro_token)
+            ok(s == 403 and "casos" not in b, f"{otra} no puede abrir la bandeja de {c.get('comuna')}", f"respondió {s}")
     s, b = http(url, "GET", f"/api/casos?cut={p['cut']}")
     ok(s == 401 and "casos" not in b, "sin sesión la bandeja no se entrega", f"respondió {s}")
     s, b = http(url, "GET", f"/api/casos?cut={p['cut']}", token=token)
@@ -274,7 +278,8 @@ def recorrer(url, p, n, salud, exigir_llamados, guardar, token):
            "la consulta no devuelve el contacto ni las notas internas")
     s, x = http(url, "POST", f"/api/casos/{codigo}/consulta", {"telefono4": "9999"})
     ok(s == 400, "con otro teléfono el caso no se abre", f"respondió {s}")
-    muestra(f"«Soy funcionario» → Ingresar → bandeja → caso {codigo} → aprobar. Luego «Revisar mi caso» con {codigo} y {ultimos}.")
+    muestra(f"«Soy funcionario» → usuario {cuenta} → Ingresar → bandeja → caso {codigo} → aprobar. "
+            f"Luego «Revisar mi caso» con {codigo} y {ultimos}.")
 
 
 def asistente(url, salud):
@@ -295,22 +300,33 @@ def main():
     ap.add_argument("--no-guardar", action="store_true", help="no envía casos: solo revisa resultado y guía")
     ap.add_argument("--sin-llamados", action="store_true",
                     help="no falla si los llamados del guion no están abiertos hoy (ensayo fuera del 6 al 9 de diciembre de 2026)")
-    ap.add_argument("--usuario", default="funcionaria.recoleta", help="cuenta del funcionario (por defecto, la de demostración)")
-    ap.add_argument("--clave", default="demo2026", help="clave de esa cuenta (por defecto, la de demostración)")
+    ap.add_argument("--clave", default=os.environ.get("OFICINA_CLAVE", ""),
+                    help="clave de la oficina, solo si el servidor la exige (por defecto, la variable OFICINA_CLAVE; "
+                         "en modo demostración no hay clave)")
     a = ap.parse_args()
     url = a.url.rstrip("/")
     if not re.match(r"https?://(127\.0\.0\.1|localhost)(:\d+)?$", url):
         sys.exit("El ensayo solo corre contra un servidor local (127.0.0.1 o localhost): envía casos de prueba.")
     salud = revisar_servidor(url, not a.sin_llamados)
     if salud:
-        token = None
+        sesiones = {}  # cut -> (cuenta, token): una sesión por cada comuna del guion
         if not a.no_guardar:
-            # La bandeja exige la sesión del funcionario: se entra con la cuenta de demostración (o --usuario/--clave).
-            s, ses = http(url, "POST", "/api/oficina/sesion", {"usuario": a.usuario, "clave": a.clave})
-            token = ses.get("token") if s == 200 else None
-            ok(bool(token), "la oficina inicia sesión con la cuenta de demostración", ses.get("error", f"respondió {s}"))
+            # La bandeja exige la sesión del funcionario. Cada comuna tiene su cuenta (funcionario.<comuna>); la clave
+            # solo se manda si el servidor la exige.
+            s, lista = http(url, "GET", "/api/comunas")
+            nombres = {x["cut"]: x["comuna"] for x in lista.get("comunas", [])} if s == 200 else {}
+            con_clave = bool(lista.get("oficina_con_clave")) if s == 200 else False
+            if con_clave and not a.clave:
+                aviso("El servidor exige clave para la oficina y no se entregó: usa --clave o la variable OFICINA_CLAVE.")
+            paso("0b · La oficina inicia sesión " + ("(el servidor exige clave)" if con_clave else "(modo demostración: sin clave)"))
+            for cut in dict.fromkeys(p["cut"] for p in PERSONAJES):
+                cuenta = cuenta_de(nombres.get(cut, ""))
+                s, ses = http(url, "POST", "/api/oficina/sesion", {"usuario": cuenta, **({"clave": a.clave} if con_clave else {})})
+                sesiones[cut] = (cuenta, ses.get("token") if s == 200 else None)
+                ok(s == 200 and ses.get("cut") == cut, f"{cuenta} inicia sesión y queda en la oficina de {nombres.get(cut, cut)}",
+                   ses.get("error", f"respondió {s}"))
         for n, p in enumerate(PERSONAJES, 1):
-            recorrer(url, p, n, salud, not a.sin_llamados, not a.no_guardar, token)
+            recorrer(url, p, n, salud, not a.sin_llamados, not a.no_guardar, sesiones)
         asistente(url, salud)
     print("\n" + "━" * 70)
     if fallas:
