@@ -21,6 +21,7 @@ Modelo (opcional): MISTRAL_API_KEY (o INKLING_API_KEY) en el entorno o en el .en
 """
 import argparse
 import json
+import math
 import os
 import secrets
 import threading
@@ -120,6 +121,79 @@ def preguntar(pregunta):
 
 CAMPOS = {f.name: f.type for f in fields(rules.Household)}
 
+# Límites de lo que un hogar puede declarar: (mínimo, máximo, ¿entero?, mensaje en simple).
+# Fuera de estos rangos el dato es imposible o un error de tipeo y se rechaza con 400.
+# Dentro del rango nunca se rechaza: un menor de 18 o un ahorro bajo reciben «no cumple» con su explicación.
+# Los mismos números están en web/src/habita/datos.js (PREGUNTAS): si cambias uno, cambia el otro.
+LIMITES_HOGAR = {
+    "age": (1, 120, True, "la edad debe ser un número entero entre 1 y 120 años"),
+    "family_size": (1, 20, True, "las personas del hogar deben ser un número entero entre 1 y 20, contándote"),
+    "savings_uf": (0, 10000, False, "el ahorro debe ser un número entre 0 y 10.000 UF (en UF, no en pesos); si no tienes ahorro, escribe 0"),
+    "savings_account_months": (0, 720, True, "la antigüedad de la cuenta debe ser un número entero entre 0 y 720 meses; si no tienes cuenta, escribe 0"),
+    "monthly_income_uf": (0, 1000, False, "el ingreso mensual debe ser un número entre 0 y 1.000 UF (en UF, no en pesos)"),
+}
+TRAMOS_RSH = (40, 50, 60, 70, 80, 90, 100)
+MENSAJE_TRAMO = "el tramo del Registro Social de Hogares debe ser 40, 50, 60, 70, 80, 90 o 100; si no lo sabes, déjalo sin responder"
+SI_O_NO = {"owns_home": "si tienes vivienda propia", "has_disability": "si hay una persona con discapacidad",
+           "is_widow": "si eres viudo o viuda", "is_indigenous": "si perteneces a un pueblo indígena",
+           "foreigner_without_permanent_residence": "si eres extranjero sin residencia definitiva"}
+NUMERO_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
+class HogarNoValido(ValueError):
+    """Lleva un mensaje en español por cada campo que no sirve, para mostrarlo junto a la pregunta."""
+
+    def __init__(self, campos):
+        super().__init__("; ".join(campos.values()))
+        self.campos = campos
+
+
+def numero(valor):
+    """Número finito desde JSON o desde texto («7,5» o «7.5»); None si no es un número."""
+    if isinstance(valor, bool):
+        return None
+    if isinstance(valor, str):
+        valor = valor.strip()
+        if not NUMERO_RE.fullmatch(valor):
+            return None
+        valor = float(valor.replace(",", "."))
+    if isinstance(valor, int):
+        return valor
+    return valor if isinstance(valor, float) and math.isfinite(valor) else None
+
+
+def validar_hogar(datos):
+    """Revisa lo que llega del formulario antes de aplicar las reglas. Devuelve solo datos limpios
+    (hogar, cut y situacion) o lanza HogarNoValido con todos los problemas juntos."""
+    limpio, errores = {}, {}
+    for nombre in CAMPOS:
+        v = datos.get(nombre)
+        if v is None or v == "":
+            continue  # sin respuesta o «no lo sé»: las reglas piden el dato
+        if nombre in LIMITES_HOGAR:
+            minimo, maximo, entero, mensaje = LIMITES_HOGAR[nombre]
+            n = numero(v)
+            if n is None or not minimo <= n <= maximo or (entero and n != int(n)):
+                errores[nombre] = mensaje
+            else:
+                limpio[nombre] = int(n) if entero else n
+        elif nombre == "rsh_percent":
+            n = numero(v)
+            if n not in TRAMOS_RSH:
+                errores[nombre] = MENSAJE_TRAMO
+            else:
+                limpio[nombre] = int(n)
+        elif isinstance(v, bool):
+            limpio[nombre] = v
+        else:
+            errores[nombre] = f"responde sí o no {SI_O_NO.get(nombre, 'en ' + nombre)}"
+    cut = str(datos.get("cut") or "").strip()
+    if cut and cut not in TERRITORIO["comunas"]:
+        errores["cut"] = "no tenemos datos de esa comuna; elige una comuna de la lista"
+    if errores:
+        raise HogarNoValido(errores)
+    return {**limpio, "cut": cut, "situacion": rutas.normalizar(datos.get("situacion"))}
+
 
 def chequear(datos):
     hogar = {}
@@ -162,12 +236,20 @@ api = APIRouter(prefix="/api")
 @app.exception_handler(ValueError)
 @app.exception_handler(TypeError)
 async def datos_no_validos(_: Request, exc: Exception):
-    return Json({"error": f"datos no válidos: {exc}"}, status_code=400)
+    if isinstance(exc, TypeError):  # los TypeError los escribe Python, en inglés: no se muestran
+        return Json({"error": "datos no válidos: revisa el formato de lo que enviaste"}, status_code=400)
+    cuerpo = {"error": f"datos no válidos: {exc}"}
+    if isinstance(exc, HogarNoValido):
+        cuerpo["campos"] = exc.campos
+    return Json(cuerpo, status_code=400)
 
 
 async def cuerpo_json(request: Request) -> dict:
     """Lee el cuerpo como JSON sin exigir Content-Type, igual que el servidor anterior."""
-    datos = json.loads(await request.body() or b"{}")
+    try:
+        datos = json.loads(await request.body() or b"{}")
+    except ValueError:  # JSON mal formado o bytes que no son UTF-8: el detalle de Python viene en inglés
+        raise ValueError("lo que enviaste no se pudo leer; debe ser un objeto JSON") from None
     if not isinstance(datos, dict):
         raise ValueError("se esperaba un objeto JSON")
     return datos
@@ -219,7 +301,7 @@ def api_comuna(cut: str = ""):
 
 @api.post("/chequeo")
 async def api_chequeo(request: Request):
-    return chequear(await cuerpo_json(request))
+    return chequear(validar_hogar(await cuerpo_json(request)))
 
 
 @api.post("/plazo")
@@ -314,7 +396,7 @@ async def api_caso_nuevo(request: Request):
     cut = solo_digitos(str(datos.get("cut", "")))
     c = TERRITORIO["comunas"].get(cut)
     if not c:
-        raise ValueError("falta la comuna")
+        raise ValueError("no tenemos datos de esa comuna; elige una comuna de la lista" if cut else "falta la comuna")
     contacto = datos.get("contacto") or {}
     nombre = texto_limpio(contacto.get("nombre"), 60)
     telefono = re.sub(r"[\s\-().]", "", str(contacto.get("telefono") or ""))
@@ -327,9 +409,14 @@ async def api_caso_nuevo(request: Request):
         raise ValueError("el correo no parece válido")
     if datos.get("autoriza") is not True:
         raise ValueError("falta tu autorización para que la oficina te contacte")
-    hogar = {k: v for k, v in (datos.get("hogar") or {}).items() if k in CAMPOS}
+    hogar = datos.get("hogar") or {}
+    if not isinstance(hogar, dict):
+        raise ValueError("los datos del hogar deben ser un objeto")
+    # Se valida antes de guardar: un caso con datos imposibles no debe llegar a la bandeja de la oficina.
+    limpio = validar_hogar({**hogar, "cut": cut, "situacion": datos.get("situacion")})
+    hogar = {k: limpio.get(k) for k in hogar if k in CAMPOS}
     # Conservar el mismo resultado que vio el vecino, incluidas las notas sobre los llamados.
-    resultado = chequear({**hogar, "cut": cut, "situacion": datos.get("situacion")})
+    resultado = chequear(limpio)
     programas, evaluacion = resultado["programas"], resultado["evaluacion"]
     lista, detalle = clasificar_caso(programas)
     with CANDADO_CASOS:

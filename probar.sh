@@ -11,6 +11,17 @@ ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; 
 no() { if echo "$2" | grep -q "$3"; then echo "FALLA $1"; F=1; else echo "ok    $1"; fi; }
 ok "comunas"  "$(curl -s $U/api/comunas)" '"Maipú"'
 ok "chequeo"  "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false,"cut":"13119"}')" 'le faltan 18 UF'
+# Validación del hogar: lo imposible se rechaza en español; lo posible pero insuficiente se responde.
+ok "chequeo edad negativa" "$(curl -s -X POST $U/api/chequeo -d '{"age":-5}')" 'la edad debe ser un número entero entre 1 y 120'
+R="$(curl -s -X POST $U/api/chequeo -d '{"age":"abc"}')"
+ok "chequeo edad con letras" "$R" 'la edad debe ser'
+no "chequeo sin mensajes en inglés" "$R" 'invalid literal'
+ok "chequeo ahorro imposible" "$(curl -s -X POST $U/api/chequeo -d '{"savings_uf":1000000000}')" 'el ahorro debe ser un número entre 0 y 10.000 UF'
+ok "chequeo tramo inexistente" "$(curl -s -X POST $U/api/chequeo -d '{"rsh_percent":45}')" 'debe ser 40, 50, 60, 70, 80, 90 o 100'
+ok "chequeo comuna desconocida" "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"cut":"99999"}')" 'no tenemos datos de esa comuna'
+ok "chequeo menor de edad responde" "$(curl -s -X POST $U/api/chequeo -d '{"age":17,"cut":"13119"}')" 'Edad mínima 18 años'
+ok "caso con datos imposibles" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":130,"family_size":0},"contacto":{"nombre":"Prueba","telefono":"900000000"},"autoriza":true}')" 'la edad debe ser.*las personas del hogar'
+ok "caso imposible no se guarda" "$(curl -s "$U/api/casos?cut=13127")" '"casos": \[\]'
 ok "comuna"   "$(curl -s "$U/api/comuna?cut=13119")" '"sin_usar": 2042'
 ok "pregunta" "$(curl -s -X POST $U/api/pregunta -d '{"q":"¿En cuántos años puedo vender la casa del DS49?"}')" 'plazo de cinco años'
 ok "sin rut"  "$(curl -s -X POST $U/api/pregunta -d '{"q":"mi rut es 12.345.678-9"}')" 'RUT omitido'

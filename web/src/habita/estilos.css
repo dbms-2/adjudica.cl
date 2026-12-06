@@ -356,3 +356,9 @@ footer > span{max-width:calc(100% - 96px)}
 .opcion-ruta small{display:block;color:var(--suave)}
 .comparacion-rutas summary{cursor:pointer;font-size:14px}
 .evaluacion .opciones-ruta ul{display:block}
+
+/* errores: validación del formulario */
+.error-campo{margin:12px 0 0;padding:12px 14px;border-radius:4px;border-left:5px solid var(--rojo);background:var(--rojo-claro);color:#7a1414;font-size:17px;line-height:1.45}
+.campo.con-error,.campo.con-error:focus-within{border-color:var(--rojo);border-width:2px}
+.elige-comuna[aria-invalid="true"]{border-color:var(--rojo);border-width:2px}
+body.contraste .error-campo{background:#fff;color:#1d1d1f;border:1.5px solid #1d1d1f;border-left:5px solid var(--rojo)}
