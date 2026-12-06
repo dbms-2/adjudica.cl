@@ -59,3 +59,10 @@ test('quien cumple todo no recibe tareas, y los documentos se ajustan al camino'
   assert.ok(docs.some(d => /cada persona que postula contigo/.test(d)))
   assert.ok(!documentos({ evaluacion: { sugerida: 'arriendo' }, programas: [P('ds52', 'arriendo', 'cumple_requisitos_basicos')] }, { family_size: 1 }).some(d => /cada persona/.test(d)))
 })
+
+test('las faltas de subsidios de otro camino no se vuelven tareas', () => {
+  const r = { evaluacion: { sugerida: 'mejorar' }, programas: [
+    P('ds27', 'mejorar', 'no_cumple', ['Ahorro mínimo de 1 UF (le faltan 0.5 UF)']),
+    P('ds49', 'otra_vivienda', 'no_cumple', ['El tramo del RSH no puede superar el 40 %', 'No ser propietario de una vivienda (postulante, cónyuge o conviviente)'])] }
+  assert.deepEqual(recomendaciones(r, { rsh_percent: 70, savings_uf: 0.5 }).map(x => x.tipo), ['ahorro'])
+})

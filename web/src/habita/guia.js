@@ -38,7 +38,9 @@ const uf = n => Number(n).toLocaleString('es-CL', { maximumFractionDigits: 2 })
    Primero las del programa objetivo; después las de otros programas que no repitan el mismo tipo. */
 export const recomendaciones = (r, hogar = {}, valorUf = null) => {
   const ps = r?.programas || [], objetivo = programaObjetivo(r)
-  const orden = [objetivo, ...ps.filter(p => p !== objetivo)].filter(Boolean)
+  // Solo cuentan las faltas del camino sugerido: lo que le falta a un subsidio de otro camino no es tarea de esta persona.
+  const sugerida = r?.evaluacion?.sugerida, delCamino = ps.filter(p => p.ruta === sugerida)
+  const orden = [objetivo, ...(delCamino.length ? delCamino : ps).filter(p => p !== objetivo)].filter(Boolean)
   const vistas = new Set(), lista = []
   const agregar = (tipo, rec) => { if (!vistas.has(tipo)) { vistas.add(tipo); lista.push({ tipo, ...rec }) } }
 

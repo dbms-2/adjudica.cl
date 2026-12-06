@@ -58,12 +58,12 @@ function Hoja({ r, hogar, comuna, enviado, alCerrar }) {
         <button type="button" className="btn sec" onClick={alCerrar}>Cerrar</button>
       </div>
       <article className="guia-hoja" ref={hoja} tabIndex={-1}>
-        <header>
+        <div className="guia-cab">
           <p className="guia-marca">adjudica<span>.cl</span> · Oficina de Vivienda{comuna ? ` de ${comuna}` : ''}</p>
           <h1 id="guia-titulo">Tu guía para postular</h1>
           <p className="guia-meta">Hecha el {fechaLarga(hoy)} con las respuestas que diste.{enviado?.codigo ? <> Código de tu caso: <b>{enviado.codigo}</b>.</> : ''}</p>
           <p className="guia-aviso">Esta guía es una orientación. No es una postulación ni asegura un subsidio: los requisitos y las fechas los confirma siempre el sitio oficial y tu Oficina de Vivienda. Postular es gratis; nadie puede cobrarte por inscribirte.</p>
-        </header>
+        </div>
 
         <section>
           <h2><span>{++n}</span>Por dónde partir</h2>
@@ -123,10 +123,10 @@ function Hoja({ r, hogar, comuna, enviado, alCerrar }) {
           <p className="guia-nota">Si algo cambió, vuelve a adjudica.cl y haz el diagnóstico otra vez.{uf ? ` Los montos en pesos usan la UF del ${fechaLarga(uf.fecha)}: $${Math.round(uf.valor).toLocaleString('es-CL')}.` : ''}</p>
         </section>
 
-        <footer>
+        <div className="guia-pie">
           <p>Notas:</p><i /><i /><i />
           <p className="guia-nota">adjudica.cl es un prototipo de hackathon. No reemplaza la postulación oficial ni la evaluación del SERVIU.</p>
-        </footer>
+        </div>
       </article>
     </div>
   )
