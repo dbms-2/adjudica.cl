@@ -3,7 +3,7 @@ import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, llamadosDe, NOMBRE_RU
 import { LeerDocumento } from './documento.jsx'
 import { ConversorUF } from './uf.jsx'
 import { BotonGuia } from './guia.jsx'
-import { Rutas, Pendientes } from './rutas.jsx'
+import { OtraPestana, Rutas, Pendientes } from './rutas.jsx'
 
 // El «?» junto a cada palabra técnica abre el asistente con la pregunta del glosario.
 export const AyudaCtx = createContext(() => {})
@@ -27,7 +27,7 @@ export function Intro({ comuna }) {
         <ul className="garantias"><li>Toma unos 5 minutos</li><li>No pedimos RUT ni claves</li><li>Es gratuito</li></ul>
       </div>
       <div className="a-mano">
-        <h3>Antes de empezar, ten a mano</h3>
+        <h2>Antes de empezar, ten a mano</h2>
         <ul>
           <li><b>Tu tramo del registro social <Ayuda t="rsh" etiqueta="Explícame qué es el tramo del Registro Social de Hogares" /></b>Si no lo sabes, igual puedes avanzar.</li>
           <li><b>Tu ahorro para la vivienda <Ayuda t="uf" etiqueta="Explícame qué es una UF" /></b>Cuántas UF tienes en la cuenta.</li>
@@ -72,6 +72,7 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
           {error && <p className="error" role="alert">{error}</p>}
           {caso && (
             <div className="mi-caso" aria-live="polite">
+              <h2 className="solo-lector">Estado de tu caso</h2>
               <p className="nota">Caso <b>{caso.codigo}</b> · {caso.comuna} · <span className="sello az">{caso.estado}</span></p>
               {o ? (
                 <div className="oficial">
@@ -209,7 +210,7 @@ export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
 export function Respuestas({ pasoN, hogar, alElegir }) {
   return (
     <aside className="resp" aria-label="Tus respuestas">
-      <h3>Tus respuestas</h3>
+      <h2>Tus respuestas</h2>
       <ol id="respuestas">
         {preguntasPara(hogar).map((p, i) => (
           <li key={p.k}>
@@ -232,6 +233,7 @@ const PASOS_DUDA = ['Consigue el dato que falta: tu tramo se ve gratis en regist
 const PASOS_NO = ['Mira qué le falta a cada programa: es tu lista de tareas.', 'Envía tu caso: la Oficina de Vivienda te orienta sin costo sobre cómo completarlo.', 'Vuelve a hacer el diagnóstico cuando algo cambie.']
 
 const soloDigitos = s => s.replace(/[\s\-().]/g, '')
+const sinMovimiento = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 // Formulario de contacto: lo mínimo para que la oficina pueda llamar, con autorización explícita y sin RUT.
 export function Envio({ comuna, enviando, error, alEnviar, alCancelar }) {
@@ -262,22 +264,22 @@ export function Envio({ comuna, enviando, error, alEnviar, alCancelar }) {
         <p className="sub">Se envían tus respuestas y tu resultado, más cómo contactarte. Una persona de la oficina revisa tu caso y te llama. No pedimos RUT ni claves.</p>
       </div>
       <label>¿Cómo te llamamos?
-        <input type="text" ref={primero} autoComplete="given-name" maxLength={60} value={nombre} onChange={e => { setNombre(e.target.value); limpiar('nombre') }} aria-invalid={Boolean(errores.nombre)} />
+        <input type="text" ref={primero} autoComplete="given-name" maxLength={60} value={nombre} onChange={e => { setNombre(e.target.value); limpiar('nombre') }} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'error-nombre' : undefined} />
         <span className="nota">Basta tu nombre de pila.</span>
-        {errores.nombre && <span className="error">{errores.nombre}</span>}
+        {errores.nombre && <span className="error" id="error-nombre">{errores.nombre}</span>}
       </label>
       <label>Teléfono
-        <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+56 9 1234 5678" value={telefono} onChange={e => { setTelefono(e.target.value); limpiar('telefono') }} aria-invalid={Boolean(errores.telefono)} />
-        {errores.telefono && <span className="error">{errores.telefono}</span>}
+        <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+56 9 1234 5678" value={telefono} onChange={e => { setTelefono(e.target.value); limpiar('telefono') }} aria-invalid={Boolean(errores.telefono)} aria-describedby={errores.telefono ? 'error-telefono' : undefined} />
+        {errores.telefono && <span className="error" id="error-telefono">{errores.telefono}</span>}
       </label>
       <label>Correo <span className="nota">(opcional)</span>
-        <input type="email" autoComplete="email" value={correo} onChange={e => { setCorreo(e.target.value); limpiar('correo') }} aria-invalid={Boolean(errores.correo)} />
-        {errores.correo && <span className="error">{errores.correo}</span>}
+        <input type="email" autoComplete="email" value={correo} onChange={e => { setCorreo(e.target.value); limpiar('correo') }} aria-invalid={Boolean(errores.correo)} aria-describedby={errores.correo ? 'error-correo' : undefined} />
+        {errores.correo && <span className="error" id="error-correo">{errores.correo}</span>}
       </label>
       <label className="check">
-        <input type="checkbox" checked={autoriza} onChange={e => { setAutoriza(e.target.checked); limpiar('autoriza') }} />
+        <input type="checkbox" checked={autoriza} onChange={e => { setAutoriza(e.target.checked); limpiar('autoriza') }} aria-invalid={Boolean(errores.autoriza)} aria-describedby={errores.autoriza ? 'error-autoriza' : undefined} />
         <span>Autorizo a la Oficina de Vivienda a contactarme por este caso. Mis datos se usan solo para esto.
-          {errores.autoriza && <span className="error">{errores.autoriza}</span>}</span>
+          {errores.autoriza && <span className="error" id="error-autoriza">{errores.autoriza}</span>}</span>
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="botones">
@@ -289,9 +291,11 @@ export function Envio({ comuna, enviando, error, alEnviar, alCancelar }) {
 }
 
 export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCambiar, alAbrirEnvio, alEnviar, alCancelarEnvio, alOtra }) {
-  const refEnviado = useRef(null)
+  const refEnviado = useRef(null), refTitulo = useRef(null)
+  // Al aparecer el resultado, el foco va a su título: quien usa lector de pantalla o teclado sabe que la página cambió.
+  useEffect(() => { refTitulo.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
-    if (enviado) refEnviado.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    if (enviado) refEnviado.current?.scrollIntoView({ block: 'center', behavior: sinMovimiento() ? 'auto' : 'smooth' })
   }, [enviado])
 
   const ps = [...(r.programas || [])].sort((a, b) => ORDEN[a.status] - ORDEN[b.status])
@@ -304,8 +308,8 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
   return (
     <div id="resultado">
       <div className="seccion cuerpo">
-        <p className="ojo">Tu resultado</p>
-        <h2 id="res-titulo">
+        <h1 className="ojo">Tu resultado</h1>
+        <h2 id="res-titulo" tabIndex={-1} ref={refTitulo}>
           Caminos para revisar con tu oficina
         </h2>
         <p className="sub" id="res-sub">
@@ -332,7 +336,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
                         {p.fails?.length > 0 && <ul className="falta">{p.fails.map((f, i) => <li key={i}>{f}</li>)}</ul>}
                         {!p.fails?.length && estado === 'falta_dato' && <ul className="falta">{(p.missing || []).map((f, i) => <li key={i}>Falta saber: {f}</li>)}</ul>}
                         {p.note && <p className="chequeo-nota">{p.note}</p>}
-                        <a href={p.source} target="_blank" rel="noopener">Ver la ficha oficial (leída el {p.valid_as_of})</a>
+                        <a href={p.source} target="_blank" rel="noopener">Ver la ficha oficial (leída el {p.valid_as_of})<OtraPestana /></a>
                       </li>
                     ))}
                   </ul>
@@ -366,7 +370,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
               <span className="sello ok">Recibido por la Oficina de Vivienda</span>
               <strong>{enviado.codigo}</strong>
               <p>La Oficina de Vivienda de {enviado.comuna} te llamará al teléfono que dejaste. Guarda este código: si llamas o vas a la oficina, con él encuentran tu caso.</p>
-              <p><b>Vuelve en unos días</b> y entra a «Revisar mi caso», arriba a la derecha, con este código: ahí verás la orientación que revisó la oficina y tu siguiente paso.</p>
+              <p><b>Vuelve en unos días</b> y entra a «Revisar mi caso», arriba a la derecha, con este código. Ahí verás la orientación que revisó la oficina y tu siguiente paso.</p>
             </div>
           </div>
         )}

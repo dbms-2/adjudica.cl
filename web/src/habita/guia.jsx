@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { getJson } from '../lib/api.js'
 import { NOMBRE_RUTA, fechaLarga, llamadosDe, paraVecino, preguntasPara, textoCierre, valTxt } from './datos.js'
 import { documentos, programaObjetivo, recomendaciones } from './guia.js'
+import { atraparFoco } from './foco.js'
 import './guia.css'
 
 const sinProtocolo = url => String(url || '').replace(/^https?:\/\//, '')
@@ -28,14 +29,15 @@ export function BotonGuia({ r, hogar, comuna, enviado }) {
 
 function Hoja({ r, hogar, comuna, enviado, alCerrar }) {
   const [uf, setUf] = useState(null)
-  const hoja = useRef(null)
+  const hoja = useRef(null), fondo = useRef(null)
   useEffect(() => {
     let vivo = true
     getJson('/api/uf').then(x => { if (vivo && x?.valor > 0) setUf(x) }).catch(() => {})
     hoja.current?.focus()
     document.body.classList.add('con-guia')
     // Escape cierra la hoja; se detiene aquí para que no cierre además otras cosas de la página.
-    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); alCerrar() } }
+    // Tab da la vuelta dentro de la hoja: lo que queda detrás no se ve y no debe recibir el foco.
+    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); alCerrar() } else atraparFoco(fondo.current, e) }
     document.addEventListener('keydown', tecla, true)
     return () => { vivo = false; document.body.classList.remove('con-guia'); document.removeEventListener('keydown', tecla, true) }
   }, [])
@@ -52,7 +54,7 @@ function Hoja({ r, hogar, comuna, enviado, alCerrar }) {
   let n = 0
 
   return (
-    <div className="guia-fondo" role="dialog" aria-modal="true" aria-labelledby="guia-titulo">
+    <div className="guia-fondo" ref={fondo} role="dialog" aria-modal="true" aria-labelledby="guia-titulo">
       <div className="guia-barra">
         <button type="button" className="btn" onClick={() => window.print()}>Imprimir o guardar como PDF</button>
         <button type="button" className="btn sec" onClick={alCerrar}>Cerrar</button>
