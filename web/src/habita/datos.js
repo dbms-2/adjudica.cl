@@ -10,7 +10,7 @@ export const HILO = 'habita-' + Math.random().toString(36).slice(2, 8)
 
 export const NAV = {
   vecino: [['v-diag', 'Mi diagnóstico']],
-  muni: [['m-resumen', 'Mi comuna'], ['m-casos', 'Bandeja de casos'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos']],
+  muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos']],
 }
 export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id)
 

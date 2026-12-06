@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { COLS_PROYECTOS, INST, dec, fmt, pc } from './datos.js'
 import { Ayuda } from './vecino.jsx'
 
@@ -61,31 +61,113 @@ const hogarTxt = h => [
   h.savings_uf != null && `${fmt(h.savings_uf)} UF ahorradas`,
 ].filter(Boolean).join(' · ')
 
-export function Recibidos({ datos, alActualizar }) {
+// Seguimiento interno de la oficina. Lo registra el funcionario; no es el estado de la postulación en el SERVIU.
+const ESTADOS = [
+  ['recibido', 'Por contactar', 'ojo2'],
+  ['contactado', 'Contactado', 'az'],
+  ['derivado', 'Derivado', 'ok'],
+  ['cerrado', 'Cerrado', ''],
+]
+const ESTADO = Object.fromEntries(ESTADOS.map(([id, t, s]) => [id, { t, s }]))
+// +56912345678 → +56 9 1234 5678, para leerlo de corrido al marcar.
+const telTxt = t => (/^\+?569\d{8}$/.test(t) ? t.replace(/^\+?56(9)(\d{4})(\d{4})$/, '+56 $1 $2 $3') : t)
+const CLASES = [['listo', 'Cumple lo básico'], ['falta_dato', 'Falta un dato'], ['falta_poco', 'Le falta ahorro o antigüedad'], ['no_cumple', 'No cumple hoy']]
+
+function Filtro({ opciones, valor, alElegir, cuenta, etiqueta }) {
+  return (
+    <div className="filtros" role="group" aria-label={etiqueta}>
+      {opciones.map(([id, t]) => (
+        <button type="button" key={id} aria-pressed={valor === id} onClick={() => alElegir(id)}>{t}<b>{cuenta(id)}</b></button>
+      ))}
+    </div>
+  )
+}
+
+function FichaCaso({ c, alSeguir }) {
+  const [nota, setNota] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const seguir = async cambio => {
+    setGuardando(true); setError('')
+    const r = await alSeguir(c.codigo, cambio)
+    setGuardando(false)
+    if (r?.error) setError(r.error)
+    else if (cambio.nota) setNota('')
+  }
+  const e = ESTADO[c.estado] || ESTADO.recibido
+  return (
+    <article className={`caso ${c.estado || 'recibido'}`}>
+      <header className="caso-cab">
+        <div>
+          <b className="caso-cod">{c.codigo}</b>
+          <span className="nota">Recibido el {fecha(c.recibido)}</span>
+        </div>
+        <span className={`sello ${e.s}`}>{e.t}</span>
+      </header>
+      <div className="caso-cuerpo">
+        <div>
+          <h3>{c.contacto.nombre}</h3>
+          <p className="caso-tel"><a href={`tel:${c.contacto.telefono}`}>{telTxt(c.contacto.telefono)}</a>{c.contacto.correo && <> · {c.contacto.correo}</>}</p>
+          <p className="nota">{hogarTxt(c.hogar)}</p>
+        </div>
+        <div>
+          <span className={`sello ${LISTA_SELLO[c.lista] || ''}`}>{c.titulo}</span>
+          <p className="caso-det">{c.detalle}</p>
+          <p className="caso-acc"><b>Siguiente paso:</b> {c.accion}</p>
+        </div>
+      </div>
+      {c.notas?.length > 0 && (
+        <ol className="historial" aria-label="Historial del caso">
+          {c.notas.map((n, i) => (
+            <li key={i}><span className="nota">{fecha(n.fecha)}</span>{' '}
+              {n.estado && <b>Pasó a «{ESTADO[n.estado]?.t}». </b>}{n.texto}</li>
+          ))}
+        </ol>
+      )}
+      <form className="caso-pie" onSubmit={ev => { ev.preventDefault(); if (nota.trim()) seguir({ nota }) }}>
+        <label className="caso-estado">Estado
+          <select value={c.estado || 'recibido'} disabled={guardando} onChange={ev => seguir({ estado: ev.target.value, nota })}>
+            {ESTADOS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
+          </select>
+        </label>
+        <input type="text" value={nota} onChange={ev => setNota(ev.target.value)} maxLength={400}
+          placeholder="Nota: «llamé, no contestó», «le falta abrir la cuenta»…" aria-label={`Nota para el caso ${c.codigo}`} />
+        <button className="btn gris" type="submit" disabled={guardando || !nota.trim()}>Agregar nota</button>
+        {error && <span className="error" role="alert">{error}</span>}
+      </form>
+    </article>
+  )
+}
+
+export function Recibidos({ datos, alActualizar, alSeguir }) {
+  const [estado, setEstado] = useState('todos')
+  const [clase, setClase] = useState('todas')
   const casos = datos?.casos || []
+  const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido').length
+  const porEstado = casos.filter(c => estado === 'todos' || (c.estado || 'recibido') === estado)
+  const visibles = porEstado.filter(c => clase === 'todas' || c.lista === clase)
   return (
     <div className="seccion">
       <p className="ojo">Bandeja de casos</p><h2>Casos enviados por vecinos</h2>
-      <p className="sub">Llegan desde el diagnóstico del portal, ya clasificados con las mismas reglas. Traen cómo contactar a la familia, con su autorización.</p>
-      <p style={{ margin: '0 0 14px' }}><button className="btn gris" type="button" id="r-actualizar" onClick={alActualizar}>Actualizar</button></p>
-      {casos.length ? (
-        <div className="tabla"><table>
-          <thead><tr><th>Código</th><th>Recibido</th><th>Contacto</th><th>Hogar</th><th>Resultado</th><th>Siguiente paso</th></tr></thead>
-          <tbody id="r-filas">
-            {casos.map(c => (
-              <tr key={c.codigo}>
-                <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{c.codigo}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{fecha(c.recibido)}</td>
-                <td><b>{c.contacto.nombre}</b><br />{c.contacto.telefono}{c.contacto.correo && <><br />{c.contacto.correo}</>}</td>
-                <td>{hogarTxt(c.hogar)}</td>
-                <td><span className={`sello ${LISTA_SELLO[c.lista] || ''}`}>{c.titulo}</span><br />{c.detalle}</td>
-                <td>{c.accion}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
+      <p className="sub">Llegan desde el diagnóstico del portal, ya clasificados con las mismas reglas y con el contacto que la familia autorizó. Aquí la oficina anota su avance.</p>
+      <div className="bandeja-cab">
+        <p className={`contador ${nuevos ? 'hay' : ''}`} id="r-contador">
+          {datos ? (nuevos ? <><b>{nuevos}</b> {nuevos === 1 ? 'caso nuevo' : 'casos nuevos'} sin contactar</> : 'Todos los casos tienen seguimiento') : 'Cargando…'}
+        </p>
+        <button className="btn gris" type="button" id="r-actualizar" onClick={alActualizar}>Actualizar</button>
+      </div>
+      {casos.length > 0 && <>
+        <Filtro etiqueta="Filtrar por estado" valor={estado} alElegir={setEstado}
+          opciones={[['todos', 'Todos'], ...ESTADOS]}
+          cuenta={id => casos.filter(c => id === 'todos' || (c.estado || 'recibido') === id).length} />
+        <Filtro etiqueta="Filtrar por resultado" valor={clase} alElegir={setClase}
+          opciones={[['todas', 'Todo resultado'], ...CLASES]}
+          cuenta={id => porEstado.filter(c => id === 'todas' || c.lista === id).length} />
+      </>}
+      {visibles.length ? (
+        <div className="casos" id="r-casos">{visibles.map(c => <FichaCaso key={c.codigo} c={c} alSeguir={alSeguir} />)}</div>
       ) : (
-        <p className="tarjeta" id="r-vacio">{datos ? 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.' : 'Cargando…'}</p>
+        <p className="tarjeta" id="r-vacio">{!datos ? 'Cargando…' : casos.length ? 'Ningún caso calza con estos filtros.' : 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.'}</p>
       )}
     </div>
   )

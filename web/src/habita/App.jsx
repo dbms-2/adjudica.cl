@@ -93,6 +93,16 @@ export default function App() {
     const r = await getJson('/api/casos?cut=' + pedido)
     if (est.current.cut === pedido) setRecibidos(r)
   }
+  // El funcionario cambia el estado o agrega una nota; luego se vuelve a pedir la bandeja.
+  const seguirCaso = async (codigo, cambio) => {
+    try {
+      const r = await postJson('/api/casos/' + encodeURIComponent(codigo), { cut: est.current.cut, ...cambio })
+      if (!r.error) await cargarRecibidos()
+      return r
+    } catch {
+      return { error: 'No se pudo guardar. Revisa la conexión e intenta de nuevo.' }
+    }
+  }
   useEffect(() => {
     if (vista === 'm-casos' && cut) cargarRecibidos()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,21 +194,24 @@ export default function App() {
       </div>
       <header>
         <div className="barra">
-          <div className="marca"><span className="escudo" aria-hidden="true">H</span><span>HABITA+<small id="muni">{comuna?.comuna ? 'Municipalidad de ' + comuna.comuna : 'Municipalidad'}</small></span></div>
+          <div className="marca"><span><span className="logo" aria-label="adjudica.cl">adjudica<span>.cl</span></span><small id="muni">{comuna?.comuna ? 'Municipalidad de ' + comuna.comuna : 'Municipalidad'}</small></span></div>
           <div className="rol" role="group" aria-label="Quién usa el sistema">
             <button type="button" aria-pressed={vista ? rol === 'vecino' : undefined} onClick={() => ir('v-diag')}>Soy vecino</button>
-            <button type="button" aria-pressed={vista ? rol === 'muni' : undefined} onClick={() => ir('m-resumen')}>Soy funcionario</button>
+            <button type="button" aria-pressed={vista ? rol === 'muni' : undefined} onClick={() => ir('m-casos')}>Soy funcionario</button>
           </div>
           <label className="nota" htmlFor="cut">Comuna</label>
           <select id="cut" value={cut} onChange={e => cambiarComuna(e.target.value)}>
             {comunas.map(x => <option key={x.cut} value={x.cut}>{x.comuna}</option>)}
           </select>
         </div>
-        <nav id="nav" aria-label="Secciones">
-          {vista && NAV[rol].map(([id, t]) => (
-            <button type="button" key={id} aria-current={id === vista ? 'page' : undefined} onClick={() => ir(id)}>{t}</button>
-          ))}
-        </nav>
+        {/* Con una sola sección (el vecino) no hay pestañas que elegir. */}
+        {vista && NAV[rol].length > 1 && (
+          <nav id="nav" aria-label="Secciones">
+            {NAV[rol].map(([id, t]) => (
+              <button type="button" key={id} aria-current={id === vista ? 'page' : undefined} onClick={() => ir(id)}>{t}</button>
+            ))}
+          </nav>
+        )}
       </header>
 
       <main id="main" tabIndex={-1}>
@@ -226,8 +239,12 @@ export default function App() {
         {/* ================= MUNICIPIO ================= */}
         <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} />}</section>
         <section id="m-casos" hidden={oculto('m-casos')}>
-          <Recibidos datos={recibidos} alActualizar={cargarRecibidos} />
-          <Casos catastro={catastroListo} lista={lista} setLista={setLista} />
+          <Recibidos datos={recibidos} alActualizar={cargarRecibidos} alSeguir={seguirCaso} />
+          {/* Muestra de cómo se vería un catastro completo. Son hogares inventados: va plegado y rotulado. */}
+          <details className="demo">
+            <summary>Ver un catastro de ejemplo (hogares inventados)</summary>
+            <Casos catastro={catastroListo} lista={lista} setLista={setLista} />
+          </details>
         </section>
         <section id="m-sim" hidden={oculto('m-sim')}>
           <Simulador comuna={comunaLista} catastro={comunaLista && catastroListo} sim={sim} setSim={setSim} costos={costos} setCostos={setCostos} />
@@ -237,7 +254,7 @@ export default function App() {
 
       <footer>
         <div><span>Oficina de Vivienda · lunes a viernes, 8:30 a 14:00</span><span>OIRS</span><span>Transparencia activa</span><span>Accesibilidad</span></div>
-        <span>HABITA+ es un prototipo de hackathon. No reemplaza la postulación oficial ni la evaluación del SERVIU. Reglas de los programas leídas en ChileAtiende entre el 9 de octubre y el 3 de diciembre de 2026.</span>
+        <span>adjudica.cl es un prototipo de hackathon. No reemplaza la postulación oficial ni la evaluación del SERVIU. Reglas de los programas leídas en ChileAtiende entre el 9 de octubre y el 3 de diciembre de 2026.</span>
       </footer>
 
       <button className="btn" id="abrir" type="button" hidden={abierto} onClick={abrir}>¿No entendiste algo? Pregunta</button>

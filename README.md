@@ -1,4 +1,4 @@
-# HABITA+
+# adjudica.cl
 
 Plataforma de orientación y gestión de vivienda para municipalidades, con portal para vecinos. Prototipo del hackathon Hack Infra Futuro (track Sociedad, Ciudades y Territorio).
 
@@ -31,7 +31,8 @@ El frontend son tres páginas independientes, cada una con su carpeta en `web/sr
 ## Qué es real y qué no
 
 - Reales: cifras por comuna y unidad vecinal (MINVU, Censo 2024, Registro Social de Hogares), reglas de programas (ChileAtiende) y plazos con cita literal (BCN).
-- De ejemplo: los hogares del catastro, los casos de seguimiento y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
+- De ejemplo: los hogares del catastro (va plegado en la bandeja) y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
+- Propios del sistema: los casos que los vecinos envían desde `/habita` y el seguimiento que la oficina anota (estado y notas). Se guardan en `datos_locales/casos.json`, que no se sube; para vaciar la bandeja antes de una demo, borra ese archivo.
 - Sin probar: cualquier modelo de lenguaje real. La llave va en un `.env` junto a `server.py` (`INKLING_API_KEY`); nunca se sube.
 - `preparar_datos.py`, `territorio/construir.py` y `territorio/catastro.py` regeneran `datos_demo/` desde datos crudos que no están en este repositorio.
 
@@ -87,6 +88,10 @@ uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
 Plazos por API: `curl -X POST localhost:8000/api/plazo -d '{"programa":"ds01","fecha":"2025-03-10"}'`
 (`fecha` acepta `AAAA-MM-DD` o `AAAA-MM`; `hoy` es opcional y solo sirve para pruebas reproducibles).
 `GET /api/plazos` lista los programas con regla y los que no la tienen, con el motivo.
+
+Bandeja por API: `POST /api/casos` recibe el caso del vecino (contacto y autorización) y devuelve un código `HAB-…`;
+`GET /api/casos?cut=13127` lista los de la comuna; `POST /api/casos/{codigo}` con `{"cut", "estado", "nota"}` registra el avance
+(estados: recibido, contactado, derivado, cerrado).
 
 Para dejar la demo armada al abrir: `http://localhost:8000/?ej=maria&q=¿Puedo vender la casa del DS49?`.
 También `plazo=ds01:2025-03-10` (calcula el paso 3) y `ficha=1` (abre la ficha). La ficha en PDF, sin tocar nada:

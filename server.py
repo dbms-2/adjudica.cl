@@ -171,7 +171,7 @@ class Json(Response):
         return json.dumps(contenido, ensure_ascii=False).encode()
 
 
-app = FastAPI(title="HABITA+", description="Orientador de subsidios de vivienda y panel municipal.",
+app = FastAPI(title="adjudica.cl", description="Orientador de subsidios de vivienda y panel municipal.",
               default_response_class=Json)
 api = APIRouter(prefix="/api")
 
@@ -274,11 +274,25 @@ LISTAS_CASO = {
     "falta_poco": ("Le falta ahorro o antigüedad", "Orientar sobre la cuenta de ahorro para la vivienda."),
     "no_cumple": ("No cumple hoy", "Revisar el caso en la oficina."),
 }
+# Seguimiento interno de la oficina: lo registra el funcionario, no viene del SERVIU.
+ESTADOS_CASO = ("recibido", "contactado", "derivado", "cerrado")
 
 
 def leer_casos():
     texto = CASOS.read_text(encoding="utf-8") if CASOS.exists() else ""
     return json.loads(texto) if texto.strip() else []
+
+
+def guardar_casos(casos):
+    """Escritura atómica: primero a un temporal y luego se reemplaza, para no dejar el archivo a medias."""
+    CASOS.parent.mkdir(parents=True, exist_ok=True)
+    temporal = CASOS.parent / (CASOS.name + ".tmp")
+    temporal.write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(temporal, CASOS)
+
+
+def ahora():
+    return datetime.now().isoformat(timespec="minutes")
 
 
 def clasificar_caso(programas):
@@ -329,15 +343,13 @@ async def api_caso_nuevo(request: Request):
         codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
         while codigo in usados:
             codigo = f"HAB-{cut[-3:]}-{1000 + secrets.randbelow(9000)}"
-        caso = {"codigo": codigo, "recibido": datetime.now().isoformat(timespec="minutes"), "cut": cut,
+        caso = {"codigo": codigo, "recibido": ahora(), "cut": cut,
                 "comuna": c["comuna"], "hogar": hogar, "programas": programas, "lista": lista,
                 "titulo": LISTAS_CASO[lista][0], "detalle": detalle, "accion": LISTAS_CASO[lista][1],
-                "contacto": {"nombre": nombre, "telefono": telefono, "correo": correo}, "estado": "recibido"}
+                "contacto": {"nombre": nombre, "telefono": telefono, "correo": correo}, "estado": "recibido",
+                "notas": []}
         casos.append(caso)
-        CASOS.parent.mkdir(parents=True, exist_ok=True)
-        temporal = CASOS.parent / (CASOS.name + ".tmp")
-        temporal.write_text(json.dumps(casos, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temporal, CASOS)
+        guardar_casos(casos)
     return {"codigo": codigo, "recibido": caso["recibido"], "comuna": c["comuna"]}
 
 
@@ -347,6 +359,34 @@ def api_casos(cut: Optional[str] = None):
     real esta ruta exige que el funcionario inicie sesión."""
     cut = solo_digitos(cut)
     return {"casos": [x for x in leer_casos() if x["cut"] == cut][::-1]}
+
+
+@api.post("/casos/{codigo}")
+async def api_caso_seguimiento(codigo: str, request: Request):
+    """La oficina registra su avance: cambia el estado (recibido, contactado, derivado, cerrado)
+    y/o agrega una nota. Cada cambio queda en el historial con su fecha."""
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    estado = str(datos.get("estado") or "").strip()
+    nota = texto_limpio(datos.get("nota"), 400)
+    if estado and estado not in ESTADOS_CASO:
+        raise ValueError("el estado debe ser uno de: " + ", ".join(ESTADOS_CASO))
+    if not estado and not nota:
+        raise ValueError("falta un estado nuevo o una nota")
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        if not caso:
+            raise ValueError("no hay un caso con ese código en esta comuna")
+        notas = caso.setdefault("notas", [])
+        if estado and estado != caso.get("estado"):
+            caso["estado"] = estado
+            notas.append({"fecha": ahora(), "estado": estado, "texto": nota})
+        elif nota:
+            notas.append({"fecha": ahora(), "texto": nota})
+        caso["actualizado"] = ahora()
+        guardar_casos(casos)
+    return caso
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)
