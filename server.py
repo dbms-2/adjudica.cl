@@ -1069,8 +1069,9 @@ app.include_router(api)
 
 # Frontend React ya compilado (web/dist). En desarrollo lo sirve Vite en :5173 y reenvía /api a este servidor.
 WEB = AQUI / "web" / "dist"
-PAGINAS = {"/": "index.html", "/index.html": "index.html", "/habita": "habita.html", "/habita.html": "habita.html",
-           "/municipio": "municipio.html", "/municipio.html": "municipio.html"}
+# El portal (vecino y oficina) es la única página y vive en la raíz. Las direcciones antiguas llevan a ella.
+PAGINAS = {"/": "habita.html"}
+ANTIGUAS = ("/habita", "/habita.html", "/index.html", "/municipio", "/municipio.html")
 
 
 def pagina(archivo):
@@ -1083,6 +1084,9 @@ def pagina(archivo):
 
 for _ruta, _archivo in PAGINAS.items():
     app.add_api_route(_ruta, pagina(_archivo), methods=["GET"], include_in_schema=False)
+for _ruta in ANTIGUAS:
+    app.add_api_route(_ruta, lambda: Response(status_code=308, headers={"Location": "/"}), methods=["GET"],
+                      include_in_schema=False)
 if (WEB / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
 

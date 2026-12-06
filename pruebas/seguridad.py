@@ -364,7 +364,7 @@ def memoria_de_hilos_acotada():
 
 
 def cabeceras_pagina():
-    h = cliente().get("/habita").headers
+    h = cliente().get("/").headers
     csp = h.get("content-security-policy", "")
     bien = ("frame-ancestors 'none'" in csp and "script-src 'self'" in csp and "'unsafe-eval'" not in csp
             and h.get("x-content-type-options") == "nosniff" and h.get("referrer-policy") == "no-referrer"

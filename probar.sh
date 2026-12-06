@@ -64,9 +64,9 @@ ok "plazo sin regla" "$(curl -s -X POST $U/api/plazo -d '{"programa":"ds19","fec
 ok "chat seguimiento" "$(curl -s -X POST $U/api/chat -d '{"q":"Gané el DS1 en marzo de 2025, ¿cuándo se me vence?","hilo":"s"}')" '31 de diciembre de 2026.*enrutar:seguimiento'
 ok "chat pide fecha" "$(curl -s -X POST $U/api/chat -d '{"q":"Me salió el DS49, ¿hasta cuándo tengo para usarlo?","hilo":"s2"}')" '¿en qué mes y año'
 ok "chat recuerda programa" "$(curl -s -X POST $U/api/chat -d '{"q":"mayo de 2024","hilo":"s2"}')" '"vencimiento": "2026-02-01"'
-ok "página orientador" "$(curl -s $U/)" 'id="root"'
-ok "página vecino" "$(curl -s $U/habita)" 'id="root"'
-ok "página municipio" "$(curl -s $U/municipio)" 'id="root"'
+ok "portal en la raíz" "$(curl -s $U/)" 'src/habita\|assets/habita'
+ok "dirección antigua /habita lleva a la raíz" "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' $U/habita)" '308 .*/$'
+ok "el prototipo antiguo ya no se publica" "$(curl -s -o /dev/null -w '%{http_code}' $U/municipio)" '308'
 ok "api docs" "$(curl -s $U/openapi.json)" '/api/chequeo'
 COD="$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false},"situacion":{"necesidad":"independencia","sitio_familiar":"si","prioridad":"cuidados"},"contacto":{"nombre":"Prueba","telefono":"+56 9 0000 0000"},"autoriza":true}' | grep -o 'HAB-127-[0-9]*')"
 ok "caso enviado" "$COD" '^HAB-127-[0-9]\{4\}$'
@@ -80,7 +80,7 @@ ok "bandeja con el caso" "$(curl -s -H "$AUT" "$U/api/casos?cut=13127")" '"lista
 ok "bandeja de otra comuna" "$(curl -s -H "$AUT" "$U/api/casos?cut=13101")" 'solo puede ver los casos de su comuna'
 ok "bandeja sin sesión" "$(curl -s "$U/api/casos?cut=13127")" 'Inicia sesión'
 no "bandeja sin sesión no trae contactos" "$(curl -s "$U/api/casos?cut=13127")" '"telefono"'
-ok "cabeceras de seguridad" "$(curl -s -D - -o /dev/null $U/habita)" "frame-ancestors 'none'"
+ok "cabeceras de seguridad" "$(curl -s -D - -o /dev/null $U/)" "frame-ancestors 'none'"
 ok "consulta sin revisar" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')" '"orientacion": null'
 ok "consulta telefono incorrecto" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"1234"}')" 'no encontramos un caso'
 ok "orientacion sin motivo" "$(curl -s -H "$AUT" -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"","siguiente_paso":"x","responsable":"Prueba"}')" 'falta el motivo'

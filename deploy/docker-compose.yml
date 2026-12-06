@@ -1,0 +1,26 @@
+# adjudica.basti.cl en el VPS: /opt/adjudica. El nginx central (mardelsur_nginx) llega por 172.17.0.1:8086
+# (misma forma que reachy_web). Después de recrear este contenedor NO hace falta recargar nginx: el proxy
+# apunta a la IP fija del host en docker0, no al nombre del contenedor.
+services:
+  adjudica_web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: adjudica_web:latest
+    container_name: adjudica_web
+    restart: unless-stopped
+    ports:
+      - "172.17.0.1:8086:8000"
+    env_file:
+      - ../.env            # llaves del modelo y de la voz, y la cuenta de la oficina; nunca en git
+    environment:
+      HABITA_PROXY: "1"    # detrás del nginx central: la IP del visitante viene en X-Forwarded-For
+      TZ: America/Santiago
+    volumes:
+      - ../datos_locales:/app/datos_locales   # expedientes enviados (casos.json)
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/comunas', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3

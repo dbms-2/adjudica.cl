@@ -2,16 +2,14 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// Tres páginas independientes (cada una con su propio CSS), igual que las rutas del servidor:
-//   /           orientador de subsidios
-//   /habita     portal del vecino
-//   /municipio  panel municipal
+// Una sola página: el portal (vecino y oficina), que el servidor publica en la raíz.
+// En desarrollo, / y /habita abren habita.html.
 const rutasLimpias = {
   name: 'rutas-limpias',
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       const [ruta, consulta] = req.url.split('?')
-      if (ruta === '/habita' || ruta === '/municipio') req.url = `${ruta}.html${consulta ? '?' + consulta : ''}`
+      if (ruta === '/' || ruta === '/habita') req.url = `/habita.html${consulta ? '?' + consulta : ''}`
       next()
     })
   },
@@ -23,9 +21,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        orientador: resolve(import.meta.dirname, 'index.html'),
         habita: resolve(import.meta.dirname, 'habita.html'),
-        municipio: resolve(import.meta.dirname, 'municipio.html'),
       },
     },
   },
