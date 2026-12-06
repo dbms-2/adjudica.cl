@@ -8,6 +8,14 @@ Una familia responde 11 preguntas y recibe los caminos que le conviene revisar (
 
 ![Vista previa](web/public/assets/og-v1.png)
 
+## El problema, en tres láminas
+
+| | | |
+|---|---|---|
+| [![492 mil viviendas nuevas necesarias y 909 mil por mejorar (Censo 2024)](docs/presentacion/lamina-1.jpg)](docs/presentacion/adjudica-presentacion.pdf) | [![12 de 100 postulantes al DS 1 fueron seleccionados en el primer llamado 2026](docs/presentacion/lamina-2.jpg)](docs/presentacion/adjudica-presentacion.pdf) | [![Con Adi, Carolina sabe cómo preparar su postulación](docs/presentacion/lamina-3.jpg)](docs/presentacion/adjudica-presentacion.pdf) |
+
+Una vivienda adecuada sigue siendo un desafío, conseguir un subsidio también es difícil, y adjudica.cl acompaña a la familia a preparar su postulación. **[Ver la presentación completa (PDF)](docs/presentacion/adjudica-presentacion.pdf)** · Fuentes de las cifras: MINVU y Censo 2024, citadas en cada lámina.
+
 ## La idea en una línea
 
 **El modelo de lenguaje no decide.** Quién cumple qué lo resuelve un motor de reglas determinista, con la fuente y la fecha de cada requisito. El modelo solo redacta respuestas a partir de fragmentos de la norma, y cada cita se verifica contra el texto antes de mostrarla. La decisión final la toma y la firma una persona de la oficina.
@@ -110,6 +118,7 @@ docs/                manual, stack, estrategia, métricas, investigación y diag
 
 ## Documentación
 
+- **[docs/presentacion/](docs/presentacion/adjudica-presentacion.pdf)** — la presentación del proyecto (PDF)
 - **[docs/stack.md](docs/stack.md)** — decisiones técnicas, en formato de preguntas y respuestas
 - **[docs/manual.md](docs/manual.md)** — manual de operación y notas técnicas detalladas
 - **[demo/README.md](demo/README.md)** — guion de la demo y plan B
