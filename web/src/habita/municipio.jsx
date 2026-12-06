@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, pc } from './datos.js'
 import { Ayuda } from './vecino.jsx'
+import { Rutas, Pendientes } from './rutas.jsx'
 
 /* ---------- ingreso de funcionarios (simulado) ---------- */
 
@@ -125,7 +126,7 @@ function Evaluacion({ c }) {
   const si = ps.filter(p => p.status === 'cumple_requisitos_basicos').length
   return (
     <details className="evaluacion">
-      <summary>Evaluar caso: {ps.length} rutas revisadas, {si} {si === 1 ? 'cumple' : 'cumplen'} lo básico</summary>
+      <summary>Requisitos básicos: {si} de {ps.length} programas cumplen lo revisado</summary>
       <ul>
         {ps.map(p => {
           const [t, s] = ETI_PROG[p.status] || ['', '']
@@ -134,6 +135,7 @@ function Evaluacion({ c }) {
               <span className={`sello ${s}`}>{t}</span> <b>{p.program}</b>
               <span className="nota">
                 {p.fails?.length ? ' · ' + p.fails.join('; ') : p.missing?.length ? ' · Falta saber: ' + p.missing.join(' ') : ' · Cumple los requisitos básicos revisados.'}
+                {p.note && <> · {p.note}</>}
                 {p.source && <> · <a href={p.source} target="_blank" rel="noopener">ficha oficial{p.valid_as_of ? ` (${p.valid_as_of})` : ''}</a></>}
               </span>
             </li>
@@ -147,20 +149,23 @@ function Evaluacion({ c }) {
 
 // Revisión humana: aprobar el diagnóstico preliminar o modificar la orientación, siempre con motivo.
 function Revision({ c, responsable, alOrientar }) {
-  const cumplen = (c.programas || []).filter(p => p.status === 'cumple_requisitos_basicos').map(p => p.program)
+  const e = c.evaluacion
+  const opciones = (e?.rutas || []).filter(r => r.estado !== 'no_aplica')
+  const inicial = c.orientacion?.ruta_id || e?.sugerida || opciones[0]?.id || ''
   const o = c.orientacion
   const [editando, setEditando] = useState(!o)
-  const [decision, setDecision] = useState(o?.decision || 'aprobada')
-  const [ruta, setRuta] = useState(o?.ruta ?? (cumplen[0] || ''))
+  const [ruta, setRuta] = useState(inicial)
+  const decision = ruta && ruta === e?.sugerida ? 'aprobada' : 'modificada'
   // El paso se escribe para la familia, no es la tarea interna de la oficina (`c.accion`).
-  const [paso, setPaso] = useState(o?.siguiente_paso || (cumplen.length ? 'Espera nuestra llamada para preparar tu postulación al próximo llamado. Mientras, no retires plata de tu cuenta de ahorro.' : ''))
+  const [paso, setPaso] = useState(o?.siguiente_paso || opciones.find(r => r.id === inicial)?.siguiente_paso || '')
   const [motivo, setMotivo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const guardar = async ev => {
     ev.preventDefault()
     setGuardando(true); setError('')
-    const r = await alOrientar(c.codigo, { decision, ruta, motivo, siguiente_paso: paso, responsable })
+    const r = await alOrientar(c.codigo, { decision, ruta_id: ruta, evaluacion_id: e.id,
+      revision: c.revision, motivo, siguiente_paso: paso, responsable })
     setGuardando(false)
     if (r?.error) setError(r.error.replace('datos no válidos: ', ''))
     else { setEditando(false); setMotivo('') }
@@ -174,34 +179,35 @@ function Revision({ c, responsable, alOrientar }) {
           {o.ruta && <p><b>Ruta:</b> {o.ruta}</p>}
           <p><b>Motivo:</b> {o.motivo}</p>
           <p><b>Siguiente paso para la familia:</b> {o.siguiente_paso}</p>
+          <Pendientes items={o.pendientes} />
         </div>
         <button type="button" className="btn gris" onClick={() => setEditando(true)}>Cambiar orientación</button>
       </div>
     )
   }
+  if (!opciones.length) return <p className="aviso">Estas rutas no resuelven la necesidad declarada. Contacta a la familia y registra el siguiente paso en el seguimiento de abajo.</p>
   return (
     <form className="revision" onSubmit={guardar}>
       <h4>Revisar y dejar la orientación</h4>
-      <div className="decision" role="radiogroup" aria-label="Decisión">
-        <label><input type="radio" name={'d-' + c.codigo} checked={decision === 'aprobada'} onChange={() => { setDecision('aprobada'); setRuta(cumplen[0] || '') }} /> Aprobar el diagnóstico preliminar</label>
-        <label><input type="radio" name={'d-' + c.codigo} checked={decision === 'modificada'} onChange={() => setDecision('modificada')} /> Modificar la orientación</label>
-      </div>
-      <label>Ruta que se orienta
-        <select value={ruta} onChange={ev => setRuta(ev.target.value)}>
-          {(decision === 'aprobada' ? cumplen : (c.programas || []).map(p => p.program)).map(p => <option key={p} value={p}>{p}</option>)}
-          {decision === 'modificada' && <option value="">Otra ruta (explicar en el motivo)</option>}
-          {decision === 'aprobada' && !cumplen.length && <option value="">Ninguna cumple hoy: preparar la postulación</option>}
+      <p className="nota">Apruebas una orientación para revisar, no un subsidio. Las verificaciones pendientes se mantienen.</p>
+      <label>Ruta que revisarás con la familia
+        <select value={ruta} onChange={ev => {
+          setRuta(ev.target.value)
+          setPaso(opciones.find(r => r.id === ev.target.value)?.siguiente_paso || '')
+        }} required>
+          {opciones.map(r => <option key={r.id} value={r.id}>{r.nombre}{r.id === e.sugerida ? ' · sugerida' : ''}</option>)}
         </select>
       </label>
+      {decision === 'modificada' && <p className="nota">Guardarás una alternativa a la sugerencia inicial. Explica el motivo a la familia.</p>}
       <label>Siguiente paso para la familia
         <input type="text" value={paso} onChange={ev => setPaso(ev.target.value)} maxLength={300} required />
       </label>
       <label>Motivo <span className="nota">(lo verá la familia)</span>
         <textarea value={motivo} onChange={ev => setMotivo(ev.target.value)} maxLength={600} rows={2} required
-          placeholder="Ej.: Revisamos su ahorro por teléfono: ya tiene 12 UF y cumple lo básico del DS 49." />
+          placeholder="Ej.: Priorizamos revisar el sitio declarado para mantener su red de cuidados. Falta verificar propiedad y factibilidad." />
       </label>
       <div className="botones">
-        <button className="btn" type="submit" disabled={guardando || !motivo.trim() || !paso.trim()}>{guardando ? 'Guardando…' : 'Guardar orientación'}</button>
+        <button className="btn" type="submit" disabled={guardando || !ruta || !motivo.trim() || !paso.trim()}>{guardando ? 'Guardando…' : 'Guardar orientación'}</button>
         {o && <button type="button" className="btn sec" onClick={() => setEditando(false)}>Cancelar</button>}
         {error && <span className="error" role="alert">{error}</span>}
       </div>
@@ -242,8 +248,24 @@ function FichaCaso({ c, alSeguir, alOrientar, responsable }) {
           <p className="caso-acc"><b>Siguiente paso:</b> {c.accion}</p>
         </div>
       </div>
+      <details className="evaluacion" open={!c.orientacion}>
+        <summary>Comparar las tres rutas habitacionales</summary>
+        <Rutas evaluacion={c.evaluacion} />
+      </details>
       <Evaluacion c={c} />
-      <Revision key={c.orientacion?.fecha || 'nueva'} c={c} responsable={responsable} alOrientar={alOrientar} />
+      <Revision key={c.revision || c.orientacion?.fecha || 'nueva'} c={c} responsable={responsable} alOrientar={alOrientar} />
+      {c.revisiones?.length > 0 && <details className="evaluacion">
+        <summary>Historial de orientaciones ({c.revisiones.length})</summary>
+        {c.revisiones.map((r, i) => <div key={i}>
+          <p><b>{r.ruta}</b> · {r.responsable} · {fecha(r.fecha)}</p>
+          <p>{r.motivo}</p><p><b>Siguiente paso:</b> {r.siguiente_paso}</p>
+          <details><summary>Ver evidencia guardada con esta decisión</summary>
+            <Rutas evaluacion={r.evaluacion} />
+            {!r.evaluacion && <p className="nota">Registro antiguo sin evaluación de rutas guardada.</p>}
+            <p className="nota">Versión: {r.evaluacion?.version || r.version_reglas} · Revisión {r.revision || 'anterior'}</p>
+          </details>
+        </div>)}
+      </details>}
       {c.notas?.length > 0 && (
         <ol className="historial" aria-label="Historial del caso">
           {c.notas.map((n, i) => (

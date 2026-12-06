@@ -10,7 +10,7 @@ Backend en **FastAPI** (`server.py`), frontend en **React + Vite** (`web/`), orq
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 (cd web && npm install && npm run build)     # compila el frontend a web/dist
 .venv/bin/python server.py --puerto 8040     # sirve la API y el frontend compilado
-./probar.sh                                  # prueba de humo, 25 chequeos
+./probar.sh                                  # prueba de humo, 40 chequeos
 ```
 
 Para desarrollar con recarga en caliente, en dos terminales:
@@ -60,6 +60,26 @@ Sin llave todo sigue funcionando: las reglas, los plazos y la bandeja no usan mo
 
 Documentos de diseño e investigación en `docs/`.
 
+## Orientación familiar y revisión humana
+
+En `/habita`, el mismo formulario pregunta necesidad, posible sitio familiar (solo al buscar independencia)
+y prioridad de cercanía. El resultado y la ficha municipal comparan tres rutas: sitio familiar, otra vivienda
+y apoyo de arriendo. Los requisitos básicos siguen separados. No hay pantallas nuevas.
+
+`motor/rutas.py` aplica una política explícita del prototipo, no una regla de asignación del MINVU:
+si declara sitio y prioridad de cercanía, propone comenzar por revisarlo; si necesita arriendo, por arriendo;
+si necesita independencia en otros casos, por otra vivienda. Si falta la necesidad no prioriza; si pide
+mejoramiento, informa que ninguna de estas tres rutas lo resuelve por sí sola. Los desconocidos permanecen pendientes.
+La ubicación del sitio, los derechos sobre él, su factibilidad y la modalidad DS49 deben verificarse humanamente.
+Las fuentes describen las alternativas; no certifican esta política ni suponen llamados abiertos.
+
+La oficina selecciona una ruta evaluada y deja motivo y siguiente paso. Se conservan la evaluación completa,
+fuentes, versión y todas las revisiones; una revisión obsoleta devuelve 409. La familia consulta la orientación
+y los pendientes con su código. Esto no adjudica subsidios ni demuestra ahorros de tiempo o mejores resultados.
+Banco de suelo, scraping, mapa avanzado e integraciones con registros oficiales quedan fuera de este cambio.
+
+Guion y verificación reproducible: [demo de rutas](docs/demo-rutas.md).
+
 ---
 
 # Notas técnicas de la demo original
@@ -103,6 +123,8 @@ oficial, que traiga una cifra sin cita o que prometa elegibilidad. La página mu
 uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
 .venv/bin/python server.py            # http://localhost:8000 (requiere web/dist: cd web && npm install && npm run build)
 ./probar.sh                           # prueba de humo: 40 chequeos (P=8941 ./probar.sh para otro puerto)
+.venv/bin/python -m unittest discover -s tests -v  # contratos de rutas, persistencia y revisión
+node --test web/src/habita/datos.test.js          # preguntas condicionales y separación de datos
 .venv/bin/python motor/plazos.py      # plazos: citas literales contra el corpus y casos vigente, por vencer, vencido
 .venv/bin/python motor/plazos.py ds01 2025-03-10   # un cálculo suelto por terminal
 ```
@@ -114,8 +136,13 @@ Plazos por API: `curl -X POST localhost:8000/api/plazo -d '{"programa":"ds01","f
 Bandeja por API: `POST /api/casos` recibe el caso del vecino (contacto y autorización) y devuelve un código `HAB-…`;
 `GET /api/casos?cut=13127` lista los de la comuna; `POST /api/casos/{codigo}` con `{"cut", "estado", "nota"}` registra el avance
 (estados: recibido, contactado, derivado, cerrado; acepta `responsable`).
-`POST /api/casos/{codigo}/orientacion` con `{"cut", "decision": "aprobada"|"modificada", "ruta", "motivo", "siguiente_paso", "responsable"}`
-deja la orientación revisada y la anota en el historial. `POST /api/casos/{codigo}/consulta` con `{"telefono4"}` es la vista
+`POST /api/casos` acepta además `situacion: {necesidad, sitio_familiar, prioridad}`; el servidor calcula su evaluación.
+`POST /api/chequeo` admite esa misma `situacion` junto a los campos del hogar y devuelve `evaluacion` separada de `programas`.
+`POST /api/casos/{codigo}/orientacion` recibe `cut`, `decision` (`aprobada` o `modificada`), `ruta_id`,
+`evaluacion_id`, `revision`, `motivo`, `siguiente_paso` y `responsable`. Los identificadores y la revisión se toman
+de la bandeja. `aprobada` solo acepta la ruta sugerida; elegir otra requiere `modificada`. Rutas inexistentes o
+marcadas `no_aplica` se rechazan. Guarda una copia de la evaluación y agrega la decisión completa a `revisiones`.
+`POST /api/casos/{codigo}/consulta` con `{"telefono4"}` es la vista
 de la familia: estado, diagnóstico preliminar y orientación, sin datos de contacto ni notas internas.
 Una orientación no es una adjudicación: la postulación y la selección las hace el SERVIU.
 

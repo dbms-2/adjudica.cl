@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
-  CUENTA_DEMO, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, PREGUNTAS, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
+  CUENTA_DEMO, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
@@ -30,6 +30,7 @@ export default function App() {
   const [envio, setEnvio] = useState(null) // null | 'form' | 'enviando'
   const [enviado, setEnviado] = useState(null) // respuesta del servidor: código, comuna y fecha
   const [errorEnvio, setErrorEnvio] = useState('')
+  const [errorDiagnostico, setErrorDiagnostico] = useState('')
 
   /* ---------- municipio: casos enviados por vecinos ---------- */
   const [recibidos, setRecibidos] = useState(null)
@@ -160,8 +161,17 @@ export default function App() {
   /* ---------- vecino: diagnóstico ---------- */
   const calcular = async h => {
     setFase('cargando'); est.current.fase = 'cargando'
-    const { cut: cutHogar, ...resto } = h
-    const r = await postJson('/api/chequeo', { ...Object.fromEntries(Object.entries(resto).filter(([, v]) => v !== null)), cut: cutHogar })
+    setErrorDiagnostico('')
+    const { cut, hogar: requisitos, situacion } = separarRespuestas(h)
+    let r
+    try {
+      r = await postJson('/api/chequeo', { ...requisitos, cut, situacion })
+      if (r.error) throw new Error(r.error)
+    } catch {
+      setErrorDiagnostico('No pudimos calcular tu orientación. Tus respuestas siguen aquí; intenta continuar otra vez.')
+      pintarPaso()
+      return
+    }
     setRes({ r, hogar: h }); setEnviado(null); setEnvio(null); setErrorEnvio('')
     setFase('resultado'); est.current.fase = 'resultado'
     setSugeridas(SUG_RESULTADO)
@@ -172,10 +182,13 @@ export default function App() {
     window.scrollTo(0, 0)
   }
   const responder = valor => {
-    const h = { ...hogar, [PREGUNTAS[pasoN].k]: valor }
+    const k = preguntasPara(hogar)[pasoN].k
+    const h = { ...hogar, [k]: valor }
+    if (k === 'necesidad' && valor !== 'independencia') delete h.sitio_familiar
     setHogar(h)
-    const falta = PREGUNTAS.findIndex(p => h[p.k] === undefined)
-    if (pasoN < PREGUNTAS.length - 1) pintarPaso(pasoN + 1)
+    const preguntas = preguntasPara(h)
+    const falta = preguntas.findIndex(p => h[p.k] === undefined)
+    if (pasoN < preguntas.length - 1) pintarPaso(pasoN + 1)
     else if (falta >= 0) pintarPaso(falta)
     else calcular(h)
   }
@@ -184,8 +197,7 @@ export default function App() {
     setEnvio('enviando'); setErrorEnvio('')
     try {
       // El caso va a la oficina de la comuna que respondió la familia.
-      const { cut: cutHogar, ...resto } = res.hogar
-      const r = await postJson('/api/casos', { cut: cutHogar, hogar: resto, contacto, autoriza: true })
+      const r = await postJson('/api/casos', { ...separarRespuestas(res.hogar), contacto, autoriza: true })
       if (r.error) {
         setErrorEnvio('No pudimos enviar tu caso: ' + r.error.replace('datos no válidos: ', '') + '.')
         setEnvio('form')
@@ -324,6 +336,7 @@ export default function App() {
         <section id="v-diag" hidden={oculto('v-diag')}>
           {fase === 'preguntas' && <Intro comuna={NOMBRE_COMUNA[hogar.cut]} />}
           <Guia etapa={fase !== 'resultado' ? 0 : enviado ? 3 : envio ? 2 : 1} />
+          {errorDiagnostico && <p className="error" role="alert">{errorDiagnostico}</p>}
           <div className="diag" id="diag" hidden={fase !== 'preguntas'}>
             <Paso key={pintado} pasoN={pasoN} hogar={hogar} comunas={comunas} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
             <Respuestas pasoN={pasoN} hogar={hogar} alElegir={pintarPaso} />

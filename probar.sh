@@ -34,7 +34,7 @@ ok "página orientador" "$(curl -s $U/)" 'id="root"'
 ok "página vecino" "$(curl -s $U/habita)" 'id="root"'
 ok "página municipio" "$(curl -s $U/municipio)" 'id="root"'
 ok "api docs" "$(curl -s $U/openapi.json)" '/api/chequeo'
-COD="$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false},"contacto":{"nombre":"Prueba","telefono":"+56 9 0000 0000"},"autoriza":true}' | grep -o 'HAB-127-[0-9]*')"
+COD="$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false},"situacion":{"necesidad":"independencia","sitio_familiar":"si","prioridad":"cuidados"},"contacto":{"nombre":"Prueba","telefono":"+56 9 0000 0000"},"autoriza":true}' | grep -o 'HAB-127-[0-9]*')"
 ok "caso enviado" "$COD" '^HAB-127-[0-9]\{4\}$'
 ok "caso contactado" "$(curl -s -X POST "$U/api/casos/$COD" -d '{"cut":"13127","estado":"contactado","nota":"Llamada de prueba"}')" '"estado": "contactado".*"texto": "Llamada de prueba"'
 ok "caso con nota" "$(curl -s -X POST "$U/api/casos/$COD" -d '{"cut":"13127","nota":"Pide volver a llamar"}')" '"texto": "Pide volver a llamar"'
@@ -47,7 +47,9 @@ ok "bandeja de otra comuna" "$(curl -s "$U/api/casos?cut=13101")" '"casos": \[\]
 ok "consulta sin revisar" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')" '"orientacion": null'
 ok "consulta telefono incorrecto" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"1234"}')" 'no encontramos un caso'
 ok "orientacion sin motivo" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"","siguiente_paso":"x","responsable":"Prueba"}')" 'falta el motivo'
-ok "orientacion aprobada" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"Ahorro revisado por telefono","siguiente_paso":"Llamar a la oficina el lunes","responsable":"Prueba"}')" '"tipo": "orientacion".*"decision": "aprobada"'
+EVAL="$(curl -s "$U/api/casos?cut=13127" | "$PY" -c 'import sys,json; print(json.load(sys.stdin)["casos"][0]["evaluacion"]["id"])')"
+ORIENTACION="$("$PY" -c 'import json,sys; print(json.dumps({"cut":"13127","decision":"aprobada","ruta_id":"sitio_familiar","evaluacion_id":sys.argv[1],"revision":0,"motivo":"Revisar sitio declarado y red de cuidados","siguiente_paso":"Llamar a la oficina el lunes","responsable":"Prueba"}))' "$EVAL")"
+ok "orientacion aprobada" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d "$ORIENTACION")" '"tipo": "orientacion".*"decision": "aprobada"'
 R="$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')"
 ok "consulta con orientacion" "$R" '"siguiente_paso": "Llamar a la oficina el lunes"'
 no "consulta sin datos de contacto" "$R" '"telefono"\|"notas"\|"Prueba"'

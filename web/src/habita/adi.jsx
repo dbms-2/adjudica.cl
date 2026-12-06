@@ -38,6 +38,7 @@ const corto = nombre => nombre.split(',')[0]
 
 // Recomendación para el vecino según su resultado: una idea principal y, si hay, un «además».
 export function recomendarVecino(r) {
+  if (r?.evaluacion) return `${r.evaluacion.resumen} Es una orientación preliminar. Envía tu caso para que la oficina revise contigo las condiciones y el siguiente paso.`
   const ps = r?.programas || []
   const si = ps.filter(p => p.status === 'cumple_requisitos_basicos')
   const duda = ps.filter(p => p.status === 'falta_dato')
