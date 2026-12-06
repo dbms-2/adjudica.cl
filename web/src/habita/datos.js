@@ -12,7 +12,17 @@ export const NAV = {
   vecino: [['v-diag', 'Mi diagnóstico']],
   muni: [['m-casos', 'Bandeja de casos'], ['m-resumen', 'Mi comuna'], ['m-sim', 'Simulador'], ['m-proy', 'Proyectos']],
 }
-export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id)
+export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('m-login')
+
+/* funcionario: cuenta de demostración. El ingreso es simulado: no hay autenticación real y la comuna
+   viene con la cuenta, así cada oficina ve solo sus casos. En producción sería la cuenta municipal. */
+export const CUENTA_DEMO = {
+  usuario: 'funcionaria.recoleta', clave: 'demo2026', nombre: 'Funcionaria demo', iniciales: 'FD',
+  cargo: 'Oficina de Vivienda', cut: '13127', comuna: 'Recoleta',
+}
+
+/* nombre de cada comuna por código; se llena al cargar la lista desde /api/comunas */
+export const NOMBRE_COMUNA = {}
 
 /* glosario: explicaciones en simple, escritas por el equipo (revisar antes de publicar) */
 export const GLOSARIO = {
@@ -35,6 +45,8 @@ export const GLOSARIO = {
 
 /* vecino: diagnóstico. `a` dice cómo responder; `por`, para qué sirve el dato (sale de motor/rules.py). */
 export const PREGUNTAS = [
+  { k: 'cut', c: 'Comuna', t: '¿En qué comuna vives?', a: 'La comuna donde vive hoy tu familia.', tipo: 'comuna',
+    por: 'Si envías tu caso, llega a la Oficina de Vivienda de tu comuna, que es la que te orienta.' },
   { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años',
     por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
   { k: 'family_size', c: 'Personas', t: '¿Cuántas personas viven contigo, contándote?', a: 'Tu grupo familiar: quienes postularían contigo.', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
@@ -53,7 +65,7 @@ export const PREGUNTAS = [
 
 /* vecino: las tres etapas del recorrido, siempre visibles arriba del formulario */
 export const ETAPAS_GUIA = [
-  ['Responde', '7 preguntas sobre tu hogar'],
+  ['Responde', '8 preguntas sobre tu hogar'],
   ['Mira tu resultado', 'Qué puedes postular y qué te falta'],
   ['Envía tu caso', 'Opcional: la oficina te contacta'],
 ]
@@ -62,6 +74,7 @@ export const valTxt = (p, hogar) => {
   const v = hogar[p.k]
   if (v === undefined) return ''
   if (v === null) return 'No lo sé'
+  if (p.tipo === 'comuna') return NOMBRE_COMUNA[v] || v
   return p.op ? (p.op.find(o => o[0] === v) || [0, v])[1] : fmt(v) + ' ' + p.u
 }
 

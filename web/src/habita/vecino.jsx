@@ -19,7 +19,7 @@ export function Intro({ comuna }) {
       <div>
         <p className="ojo">Oficina de Vivienda{comuna ? ` · ${comuna}` : ''}</p>
         <h1>Tu camino a la vivienda, explicado en simple.</h1>
-        <p className="bajada">Responde siete preguntas, una a la vez. Te decimos a qué subsidio puedes postular, qué te falta y cómo seguir. Si quieres, envías tu caso y la Oficina de Vivienda te contacta.</p>
+        <p className="bajada">Responde ocho preguntas, una a la vez. Te decimos a qué subsidio puedes postular, qué te falta y cómo seguir. Si quieres, envías tu caso y la Oficina de Vivienda te contacta.</p>
         <ul className="garantias"><li>Toma unos 5 minutos</li><li>No pedimos RUT ni claves</li><li>Es gratuito</li></ul>
       </div>
       <div className="a-mano">
@@ -108,7 +108,7 @@ export function Guia({ etapa }) {
 
 // Una pregunta a la vez. Se monta de nuevo cada vez que se «pinta» un paso (key en el padre),
 // así el campo numérico parte con el valor guardado y recibe el foco.
-export function Paso({ pasoN, hogar, alResponder, alAtras }) {
+export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
   const p = PREGUNTAS[pasoN], v = hogar[p.k], ult = pasoN === PREGUNTAS.length - 1
   const [valor, setValor] = useState(v == null ? '' : String(v))
   const campo = useRef(null)
@@ -117,7 +117,10 @@ export function Paso({ pasoN, hogar, alResponder, alAtras }) {
 
   const mover = d => { setValor(String(Math.max(0, (Number(valor) || 0) + d))); campo.current.focus() }
   const siguiente = () => {
-    if (!p.op) {
+    if (p.tipo === 'comuna') {
+      if (!valor) return campo.current.focus()
+      alResponder(valor)
+    } else if (!p.op) {
       if (valor === '' || Number(valor) < 0) return campo.current.focus()
       alResponder(Number(valor))
     } else if (v !== undefined) alResponder(v)
@@ -132,7 +135,13 @@ export function Paso({ pasoN, hogar, alResponder, alAtras }) {
         <p className="nota" style={{ margin: '0 0 10px' }}>Pregunta {pasoN + 1} de {PREGUNTAS.length}</p>
         <label htmlFor="campo">{p.t}{p.g && <Ayuda t={p.g} />}</label>
         <p className="ayuda">{p.a}</p>
-        {p.op ? (
+        {p.tipo === 'comuna' ? (
+          <select id="campo" ref={campo} className="elige-comuna" value={valor} onChange={e => setValor(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') siguiente() }}>
+            <option value="">Elige tu comuna</option>
+            {comunas.map(x => <option key={x.cut} value={x.cut}>{x.comuna}</option>)}
+          </select>
+        ) : p.op ? (
           <div className={`opciones ${p.corta ? 'corta' : ''}`}>
             {p.op.map(([val, txt]) => (
               <button type="button" key={String(val)} aria-pressed={String(v) === String(val)} onClick={() => alResponder(val)}>{txt}</button>

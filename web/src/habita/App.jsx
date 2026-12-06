@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
-  GLOSARIO, HILO, INST, NAV, PREGUNTAS, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
+  CUENTA_DEMO, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, PREGUNTAS, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
-import { Robot, SALUDO_MUNI, SALUDO_VECINO, recomendarMuni, recomendarVecino } from './adi.jsx'
-import { Casos, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
+import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
+import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 
 export default function App() {
@@ -16,6 +16,9 @@ export default function App() {
   const [catastro, setCatastro] = useState(null)
   const [lista, setLista] = useState(null)
   const rol = vista && vista[0] === 'm' ? 'muni' : 'vecino'
+  // Sesión simulada del funcionario: dura mientras la pestaña esté abierta.
+  const [sesion, setSesion] = useState(() => { try { return JSON.parse(sessionStorage.getItem('adjudica-sesion')) } catch { return null } })
+  const enMuni = rol === 'muni' && Boolean(sesion) && vista !== 'm-login'
 
   /* ---------- vecino ---------- */
   const [hogar, setHogar] = useState({})
@@ -42,11 +45,13 @@ export default function App() {
   const [pregunta, setPregunta] = useState('')
   const [contraste, setContraste] = useState(false)
   const [aviso, setAviso] = useState(false) // Adi tiene una recomendación nueva sin leer
+  const [consejo, setConsejo] = useState(null) // frase que Adi dice de vez en cuando
+  const nConsejo = useRef(0)
   const zoom = useRef(1), nMsj = useRef(0), refHilo = useRef(null), refPregunta = useRef(null), dichos = useRef(new Set())
 
   // Valores vigentes para las funciones asíncronas y los manejadores que se llaman en cadena.
   const est = useRef({})
-  est.current = { ...est.current, vista, fase, recibidos, comuna }
+  est.current = { ...est.current, vista, fase, recibidos, comuna, sesion, cutVecino: hogar.cut }
 
   const pintarPaso = n => {
     if (n !== undefined) setPasoN(n)
@@ -54,6 +59,8 @@ export default function App() {
     setPintado(x => x + 1)
   }
   const ir = id => {
+    // Las pantallas del funcionario piden iniciar sesión primero.
+    if (id[0] === 'm' && id !== 'm-login' && !est.current.sesion) id = 'm-login'
     setVista(id); est.current.vista = id
     history.replaceState(null, '', '#' + id); window.scrollTo(0, 0)
     if (id === 'v-diag' && est.current.fase !== 'resultado') pintarPaso()
@@ -67,14 +74,35 @@ export default function App() {
     setComuna(c); setCatastro(null); setLista(null)
     return true
   }
-  const cambiarComuna = async nuevo => { if (await cargarComuna(nuevo)) ir(est.current.vista) }
+
+  /* ---------- ingreso simulado del funcionario: la comuna viene con la cuenta ---------- */
+  const entrar = async (usuario, clave) => {
+    await new Promise(r => setTimeout(r, 350))
+    if (usuario !== CUENTA_DEMO.usuario || clave !== CUENTA_DEMO.clave) return 'Usuario o clave incorrectos.'
+    const s = { usuario: CUENTA_DEMO.usuario, nombre: CUENTA_DEMO.nombre, iniciales: CUENTA_DEMO.iniciales,
+      cargo: CUENTA_DEMO.cargo, cut: CUENTA_DEMO.cut, comuna: CUENTA_DEMO.comuna }
+    sessionStorage.setItem('adjudica-sesion', JSON.stringify(s))
+    setSesion(s); est.current.sesion = s
+    setRecibidos(null); setMensajes([]); dichos.current = new Set()
+    await cargarComuna(s.cut)
+    ir('m-casos')
+    return null
+  }
+  const salir = () => {
+    sessionStorage.removeItem('adjudica-sesion')
+    setSesion(null); est.current.sesion = null
+    setAbierto(false); setAviso(false); setMensajes([]); dichos.current = new Set()
+    ir('v-diag')
+  }
 
   /* ---------- inicio ---------- */
   useEffect(() => {
     (async () => {
       const c = await getJson('/api/comunas')
-      setComunas(c.comunas)
-      await cargarComuna(new URLSearchParams(location.search).get('cut') || '13127')
+      const lista = [...c.comunas].sort((a, b) => a.comuna.localeCompare(b.comuna, 'es'))
+      lista.forEach(x => { NOMBRE_COMUNA[x.cut] = x.comuna })
+      setComunas(lista)
+      await cargarComuna(est.current.sesion?.cut || CUENTA_DEMO.cut)
       const h = location.hash.slice(1)
       ir(VISTAS.includes(h) ? h : 'v-diag')
     })()
@@ -131,7 +159,8 @@ export default function App() {
   /* ---------- vecino: diagnóstico ---------- */
   const calcular = async h => {
     setFase('cargando'); est.current.fase = 'cargando'
-    const r = await postJson('/api/chequeo', { ...Object.fromEntries(Object.entries(h).filter(([, v]) => v !== null)), cut: est.current.cut })
+    const { cut: cutHogar, ...resto } = h
+    const r = await postJson('/api/chequeo', { ...Object.fromEntries(Object.entries(resto).filter(([, v]) => v !== null)), cut: cutHogar })
     setRes({ r, hogar: h }); setEnviado(null); setEnvio(null); setErrorEnvio('')
     setFase('resultado'); est.current.fase = 'resultado'
     setSugeridas(SUG_RESULTADO)
@@ -153,7 +182,9 @@ export default function App() {
   const enviar = async contacto => {
     setEnvio('enviando'); setErrorEnvio('')
     try {
-      const r = await postJson('/api/casos', { cut: est.current.cut, hogar: res.hogar, contacto, autoriza: true })
+      // El caso va a la oficina de la comuna que respondió la familia.
+      const { cut: cutHogar, ...resto } = res.hogar
+      const r = await postJson('/api/casos', { cut: cutHogar, hogar: resto, contacto, autoriza: true })
       if (r.error) {
         setErrorEnvio('No pudimos enviar tu caso: ' + r.error.replace('datos no válidos: ', '') + '.')
         setEnvio('form')
@@ -190,7 +221,8 @@ export default function App() {
     const id = decir({ quien: 'el', texto: 'Déjame revisar los textos oficiales…', pensando: true })
     const cambiar = msj => setMensajes(m => m.map(x => (x.id === id ? { id, quien: 'el', ...msj } : x)))
     try {
-      const r = await postJson('/api/chat', { q, hilo: HILO, cut: est.current.cut })
+      const { vista: v, cutVecino, cut: cutMuni } = est.current
+      const r = await postJson('/api/chat', { q, hilo: HILO, cut: (v?.[0] === 'v' && cutVecino) || cutMuni })
       cambiar({ texto: r.texto || 'No encontré una respuesta en los documentos cargados.', fuentes: (r.fuentes || []).slice(0, 2) })
     } catch {
       cambiar({ texto: 'No pude conectarme con el servidor. Intenta de nuevo.' })
@@ -206,6 +238,21 @@ export default function App() {
   }
   const abrirYPreguntar = q => { abrir(); preguntar(q) }
   const preguntarGlosario = useCallback(t => abrirYPreguntar(GLOSARIO[t][0]), []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // De vez en cuando Adi dice algo en un globo junto a su cara; se cierra solo a los seis segundos.
+  useEffect(() => {
+    setConsejo(null)
+    if (abierto || !vista || vista === 'm-login') return
+    let apagar
+    const hablar = () => {
+      const lista = consejosAdi(est.current)
+      setConsejo(lista[nConsejo.current++ % lista.length])
+      clearTimeout(apagar); apagar = setTimeout(() => setConsejo(null), 6000)
+    }
+    const primero = setTimeout(hablar, 3000), cada = setInterval(hablar, 18000)
+    return () => { clearTimeout(primero); clearInterval(cada); clearTimeout(apagar) }
+  }, [abierto, vista])
+  const globo = aviso ? (rol === 'muni' ? 'Te sugiero por dónde partir' : 'Tengo una recomendación para ti') : consejo
 
   useEffect(() => { if (refHilo.current) refHilo.current.scrollTop = 1e6 }, [mensajes])
   useEffect(() => { if (foco) refPregunta.current?.focus() }, [foco])
@@ -232,17 +279,21 @@ export default function App() {
       <header>
         <div className="barra">
           <div className="marca"><span className="logo" aria-label="adjudica.cl">adjudica<span>.cl</span></span></div>
-          <div className="rol" role="group" aria-label="Quién usa el sistema">
-            <button type="button" aria-pressed={vista ? rol === 'vecino' : undefined} onClick={() => ir('v-diag')}>Soy vecino</button>
-            <button type="button" aria-pressed={vista ? rol === 'muni' : undefined} onClick={() => ir('m-casos')}>Soy funcionario</button>
-          </div>
-          <label className="nota" htmlFor="cut">Comuna</label>
-          <select id="cut" value={cut} onChange={e => cambiarComuna(e.target.value)}>
-            {comunas.map(x => <option key={x.cut} value={x.cut}>{x.comuna}</option>)}
-          </select>
+          {enMuni ? (
+            <>
+              <span className="muni-nombre">Municipalidad de {sesion.comuna}<small>{sesion.cargo}</small></span>
+              <span className="usuario">
+                <span className="avatar" aria-hidden="true">{sesion.iniciales}</span>
+                <span className="u-nombre">{sesion.nombre}<small>{sesion.usuario}</small></span>
+                <button type="button" className="btn gris salir" onClick={salir}>Cerrar sesión</button>
+              </span>
+            </>
+          ) : vista && vista !== 'm-login' && (
+            <button type="button" className="btn gris soy-func" onClick={() => ir('m-casos')}>Soy funcionario</button>
+          )}
         </div>
-        {/* Con una sola sección (el vecino) no hay pestañas que elegir. */}
-        {vista && NAV[rol].length > 1 && (
+        {/* El vecino tiene una sola sección: no hay pestañas que elegir. */}
+        {enMuni && (
           <nav id="nav" aria-label="Secciones">
             {NAV[rol].map(([id, t]) => (
               <button type="button" key={id} aria-current={id === vista ? 'page' : undefined} onClick={() => ir(id)}>{t}</button>
@@ -254,18 +305,18 @@ export default function App() {
       <main id="main" tabIndex={-1}>
         {/* ================= VECINO: una sola pestaña, información y recorrido guiado ================= */}
         <section id="v-diag" hidden={oculto('v-diag')}>
-          {fase === 'preguntas' && <Intro comuna={comuna?.comuna} />}
+          {fase === 'preguntas' && <Intro comuna={NOMBRE_COMUNA[hogar.cut]} />}
           {fase === 'preguntas' && <Consulta alConsultar={consultarCaso} />}
           <Guia etapa={fase !== 'resultado' ? 0 : enviado ? 3 : envio ? 2 : 1} />
           <div className="diag" id="diag" hidden={fase !== 'preguntas'}>
-            <Paso key={pintado} pasoN={pasoN} hogar={hogar} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
+            <Paso key={pintado} pasoN={pasoN} hogar={hogar} comunas={comunas} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
             <Respuestas pasoN={pasoN} hogar={hogar} alElegir={pintarPaso} />
           </div>
           {fase === 'preguntas' && (
             <p className="gratis" style={{ marginTop: 24 }}><b>Este trámite es gratuito.</b> Nadie puede cobrarte por inscribirte, por postular ni por «asegurar un cupo». Si alguien te pide dinero, avisa a la Oficina de Vivienda. <Ayuda t="cobros" etiqueta="Explícame por qué es gratuito" /></p>
           )}
           {fase === 'resultado' && res && (
-            <Resultado r={res.r} hogar={res.hogar} comuna={comuna?.comuna} envio={envio} enviado={enviado} errorEnvio={errorEnvio}
+            <Resultado r={res.r} hogar={res.hogar} comuna={NOMBRE_COMUNA[res.hogar.cut]} envio={envio} enviado={enviado} errorEnvio={errorEnvio}
               alCambiar={() => pintarPaso(0)}
               alAbrirEnvio={() => { setEnvio('form'); setErrorEnvio('') }}
               alEnviar={enviar}
@@ -275,9 +326,12 @@ export default function App() {
         </section>
 
         {/* ================= MUNICIPIO ================= */}
+        <section id="m-login" hidden={oculto('m-login')}>
+          {vista === 'm-login' && <Login alEntrar={entrar} alVolver={() => ir('v-diag')} />}
+        </section>
         <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} />}</section>
         <section id="m-casos" hidden={oculto('m-casos')}>
-          <Recibidos datos={recibidos} alActualizar={cargarRecibidos} alSeguir={seguirCaso} alOrientar={orientarCaso} />
+          <Recibidos datos={recibidos} responsable={sesion?.nombre} alActualizar={cargarRecibidos} alSeguir={seguirCaso} alOrientar={orientarCaso} />
           {/* Muestra de cómo se vería un catastro completo. Son hogares inventados: va plegado y rotulado. */}
           <details className="demo">
             <summary>Ver un catastro de ejemplo (hogares inventados)</summary>
@@ -295,14 +349,12 @@ export default function App() {
         <span>adjudica.cl es un prototipo de hackathon. No reemplaza la postulación oficial ni la evaluación del SERVIU. Reglas de los programas leídas en ChileAtiende entre el 9 de octubre y el 3 de diciembre de 2026.</span>
       </footer>
 
-      <div className="abrir-adi" hidden={abierto}>
-        {aviso && (
-          <button type="button" className="burbuja" onClick={abrir}>
-            {rol === 'muni' ? 'Te sugiero por dónde partir' : 'Tengo una recomendación para ti'}
-          </button>
-        )}
-        <button className={'btn' + (aviso ? ' llama' : '')} id="abrir" type="button" onClick={abrir}>
-          <span className="cara"><Robot /></span>¿Dudas? Habla con Adi{aviso && <i className="punto" aria-label="(hay una recomendación nueva)" />}
+      {/* Adi: solo su cara en un círculo; los globos salen de su lado y llevan al chat. */}
+      <div className="abrir-adi" hidden={abierto || !vista || vista === 'm-login'}>
+        {globo && <button type="button" className="burbuja" key={globo} onClick={abrir}>{globo}</button>}
+        <button className={(aviso ? 'llama' : '') + (consejo ? ' habla' : '')} id="abrir" type="button" onClick={abrir}
+          aria-label={'Abrir el chat con Adi, tu guía de vivienda' + (aviso ? ' (hay una recomendación nueva)' : '')}>
+          <Robot />{aviso && <i className="punto" aria-hidden="true" />}
         </button>
       </div>
       <aside id="asistente" hidden={!abierto} aria-label="Adi, asistente de vivienda">

@@ -1,6 +1,37 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { COLS_PROYECTOS, INST, dec, fmt, pc } from './datos.js'
+import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, pc } from './datos.js'
 import { Ayuda } from './vecino.jsx'
+
+/* ---------- ingreso de funcionarios (simulado) ---------- */
+
+// Las credenciales de demostración vienen escritas y el foco queda en «Ingresar»: basta con Enter.
+export function Login({ alEntrar, alVolver }) {
+  const [usuario, setUsuario] = useState(CUENTA_DEMO.usuario)
+  const [clave, setClave] = useState(CUENTA_DEMO.clave)
+  const [error, setError] = useState('')
+  const [entrando, setEntrando] = useState(false)
+  const boton = useRef(null)
+  useEffect(() => { boton.current?.focus() }, [])
+  const entrar = async ev => {
+    ev.preventDefault()
+    setEntrando(true); setError('')
+    const e = await alEntrar(usuario.trim(), clave)
+    if (e) { setError(e); setEntrando(false) }
+  }
+  return (
+    <div className="login">
+      <form className="login-caja" onSubmit={entrar}>
+        <div><h1>Ingreso de funcionarios</h1><p className="nota">Oficina de Vivienda municipal</p></div>
+        <label>Usuario<input type="text" autoComplete="username" value={usuario} onChange={ev => setUsuario(ev.target.value)} required /></label>
+        <label>Clave<input type="password" autoComplete="current-password" value={clave} onChange={ev => setClave(ev.target.value)} required /></label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn" ref={boton} disabled={entrando}>{entrando ? 'Ingresando…' : 'Ingresar'}</button>
+        <p className="nota">Acceso de demostración: el usuario y la clave ya vienen escritos, presiona Enter. En producción se ingresaría con la cuenta municipal.</p>
+        <button type="button" className="btn sec" onClick={alVolver}>Volver a la vista del vecino</button>
+      </form>
+    </div>
+  )
+}
 
 /* ---------- mi comuna ---------- */
 
@@ -237,9 +268,8 @@ function FichaCaso({ c, alSeguir, alOrientar, responsable }) {
   )
 }
 
-export function Recibidos({ datos, alActualizar, alSeguir, alOrientar }) {
-  // Rol de demo: quién firma las notas y las orientaciones. En producción vendría del inicio de sesión.
-  const [responsable, setResponsable] = useState('Funcionaria demo')
+// Quien firma las notas y las orientaciones es la persona que inició sesión.
+export function Recibidos({ datos, responsable = 'Oficina de Vivienda', alActualizar, alSeguir, alOrientar }) {
   const [estado, setEstado] = useState('todos')
   const [clase, setClase] = useState('todas')
   const casos = datos?.casos || []
@@ -255,7 +285,6 @@ export function Recibidos({ datos, alActualizar, alSeguir, alOrientar }) {
           {datos ? (nuevos ? <><b>{nuevos}</b> {nuevos === 1 ? 'caso nuevo' : 'casos nuevos'} sin contactar</> : 'Todos los casos tienen seguimiento') : 'Cargando…'}
         </p>
         <span className="bandeja-acc">
-          <label className="caso-estado">Revisa<input type="text" value={responsable} maxLength={60} onChange={ev => setResponsable(ev.target.value)} /></label>
           <button className="btn gris" type="button" id="r-actualizar" onClick={alActualizar}>Actualizar</button>
         </span>
       </div>
@@ -268,7 +297,7 @@ export function Recibidos({ datos, alActualizar, alSeguir, alOrientar }) {
           cuenta={id => porEstado.filter(c => id === 'todas' || c.lista === id).length} />
       </>}
       {visibles.length ? (
-        <div className="casos" id="r-casos">{visibles.map(c => <FichaCaso key={c.codigo} c={c} alSeguir={alSeguir} alOrientar={alOrientar} responsable={responsable.trim() || 'Oficina de Vivienda'} />)}</div>
+        <div className="casos" id="r-casos">{visibles.map(c => <FichaCaso key={c.codigo} c={c} alSeguir={alSeguir} alOrientar={alOrientar} responsable={responsable} />)}</div>
       ) : (
         <p className="tarjeta" id="r-vacio">{!datos ? 'Cargando…' : casos.length ? 'Ningún caso calza con estos filtros.' : 'Todavía no llegan casos de vecinos de esta comuna. Cuando alguien envía su diagnóstico, aparece aquí.'}</p>
       )}

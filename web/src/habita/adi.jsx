@@ -77,3 +77,19 @@ export function recomendarMuni({ vista, recibidos, comuna }) {
   const urgente = comuna?.hallazgos?.find(h => h.gravedad === 'alta') || comuna?.hallazgos?.[0]
   return urgente ? `Lo primero que miraría en ${comuna.comuna}: ${urgente.titulo.charAt(0).toLowerCase() + urgente.titulo.slice(1)}. Mi recomendación: ${urgente.accion.charAt(0).toLowerCase() + urgente.accion.slice(1)}` : null
 }
+
+// Frases cortas que Adi dice de vez en cuando en un globo junto a su cara, según dónde está la persona.
+export function consejosAdi({ vista, fase, recibidos }) {
+  if (vista?.[0] === 'm') {
+    const casos = recibidos?.casos || []
+    const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido').length
+    const sinOrientar = casos.filter(c => !c.orientacion).length
+    return [
+      nuevos ? `Tienes ${nuevos} ${nuevos === 1 ? 'caso' : 'casos'} sin contactar.` : '¡La bandeja está al día!',
+      sinOrientar ? `${sinOrientar} ${sinOrientar === 1 ? 'caso espera' : 'casos esperan'} tu orientación.` : 'Todas las orientaciones están listas.',
+      '¿Te ayudo a decidir a quién llamar primero?',
+    ]
+  }
+  if (fase === 'resultado') return ['¿Te explico tu resultado?', 'Envía tu caso y la oficina te llama.', 'No retires plata de tu cuenta de ahorro.']
+  return ['¡Hola! Soy Adi. ¿Te ayudo?', '¿No sabes tu tramo? Pregúntame.', 'Postular es gratis: nadie puede cobrarte.', 'Nunca te pido RUT ni claves.']
+}
