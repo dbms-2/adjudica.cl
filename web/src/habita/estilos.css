@@ -405,3 +405,7 @@ footer > span{max-width:calc(100% - 96px)}
 .campo.con-error,.campo.con-error:focus-within{border-color:var(--rojo);border-width:2px}
 .elige-comuna[aria-invalid="true"]{border-color:var(--rojo);border-width:2px}
 body.contraste .error-campo{background:#fff;color:#1d1d1f;border:1.5px solid #1d1d1f;border-left:5px solid var(--rojo)}
+/* control: persistencia y deshacer */
+.control-caja{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin:16px 0;padding:14px 18px;border-radius:4px;border-left:5px solid var(--azul);background:var(--azul-claro);color:var(--tinta);font-size:16px;line-height:1.5}
+.control-caja p{margin:0;flex:1 1 280px}
+.control-caja .btn{flex:none}

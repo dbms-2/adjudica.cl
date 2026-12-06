@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
-  CUENTA_DEMO, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
+  CLAVE_AVANCE, CUENTA_DEMO, GLOSARIO, guardarAvance, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, restaurarAvance, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
@@ -22,8 +22,10 @@ export default function App() {
   const enMuni = rol === 'muni' && Boolean(sesion) && vista !== 'm-login'
 
   /* ---------- vecino ---------- */
-  const [hogar, setHogar] = useState({})
-  const [pasoN, setPasoN] = useState(0)
+  // Lo que el vecino ya respondió en esta pestaña (sessionStorage): al recargar la página no se pierde.
+  const [avance] = useState(() => { try { return restaurarAvance(sessionStorage.getItem(CLAVE_AVANCE)) } catch { return null } })
+  const [hogar, setHogar] = useState(avance?.hogar || {})
+  const [pasoN, setPasoN] = useState(avance?.pasoN || 0)
   const [fase, setFase] = useState('preguntas') // preguntas | cargando | resultado
   const [pintado, setPintado] = useState(0) // cada «pintar paso» vuelve a montar la pregunta
   const [res, setRes] = useState(null)
@@ -31,6 +33,9 @@ export default function App() {
   const [enviado, setEnviado] = useState(null) // respuesta del servidor: código, comuna y fecha
   const [errorEnvio, setErrorEnvio] = useState('')
   const [errorDiagnostico, setErrorDiagnostico] = useState('')
+  // Aviso de control: { tipo: 'borrado', previo } permite deshacer; 'recuperado' y 'restaurado' solo informan.
+  const [control, setControl] = useState(null)
+  const refControl = useRef(null)
 
   /* ---------- municipio: casos enviados por vecinos ---------- */
   const [recibidos, setRecibidos] = useState(null)
@@ -59,6 +64,7 @@ export default function App() {
     if (n !== undefined) setPasoN(n)
     setFase('preguntas'); est.current.fase = 'preguntas'
     setPintado(x => x + 1)
+    setControl(c => (c?.tipo === 'borrado' ? c : null)) // la opción de deshacer sigue hasta el próximo resultado
   }
   const ir = id => {
     // Las pantallas del funcionario piden iniciar sesión primero.
@@ -107,6 +113,14 @@ export default function App() {
       await cargarComuna(est.current.sesion?.cut || CUENTA_DEMO.cut)
       const h = location.hash.slice(1)
       ir(VISTAS.includes(h) ? h : 'v-diag')
+      // Si había un avance guardado, se retoma donde quedó; el resultado se vuelve a calcular.
+      if (avance) {
+        if (avance.hogar.cut !== undefined && !lista.some(x => x.cut === avance.hogar.cut)) {
+          const { cut: _, ...resto } = avance.hogar
+          setHogar(resto); pintarPaso(0)
+        } else if (avance.enResultado) return calcular(avance.hogar, avance.enviado, true)
+        setControl({ tipo: 'restaurado' })
+      }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -159,7 +173,7 @@ export default function App() {
   }, [vista, cut])
 
   /* ---------- vecino: diagnóstico ---------- */
-  const calcular = async h => {
+  const calcular = async (h, yaEnviado = null, restaurado = false) => {
     setFase('cargando'); est.current.fase = 'cargando'
     setErrorDiagnostico('')
     const { cut, hogar: requisitos, situacion } = separarRespuestas(h)
@@ -172,8 +186,9 @@ export default function App() {
       pintarPaso()
       return
     }
-    setRes({ r, hogar: h }); setEnviado(null); setEnvio(null); setErrorEnvio('')
+    setRes({ r, hogar: h }); setEnviado(yaEnviado); setEnvio(null); setErrorEnvio('')
     setFase('resultado'); est.current.fase = 'resultado'
+    setControl(restaurado ? { tipo: 'restaurado' } : null)
     setSugeridas(SUG_RESULTADO)
     // Adi deja su recomendación en la conversación y avisa con una burbuja junto a su botón.
     setMensajes(m => [...(m.length ? m : [{ id: ++nMsj.current, quien: 'el', texto: SALUDO_VECINO }]),
@@ -192,6 +207,38 @@ export default function App() {
     else if (falta >= 0) pintarPaso(falta)
     else calcular(h)
   }
+  // El avance se guarda en cada cambio. Mientras se calcula no se toca: si falla, se vuelve a las preguntas.
+  useEffect(() => {
+    if (!vista || fase === 'cargando') return
+    try { sessionStorage.setItem(CLAVE_AVANCE, guardarAvance({ hogar, pasoN, enResultado: fase === 'resultado', enviado })) } catch { /* sin almacenamiento: se sigue sin guardar */ }
+  }, [vista, hogar, pasoN, fase, enviado])
+
+  // «Responder de nuevo» borra de inmediato, pero deja a mano lo borrado para poder deshacer.
+  const borrarRespuestas = () => {
+    const previo = { hogar, pasoN, fase: est.current.fase, res, enviado }
+    setHogar({}); setEnviado(null); setEnvio(null); setErrorEnvio(''); setErrorDiagnostico('')
+    pintarPaso(0)
+    setControl({ tipo: 'borrado', previo })
+  }
+  const deshacerBorrado = () => {
+    const p = control?.previo
+    if (!p) return
+    setHogar(p.hogar); setEnviado(p.enviado); setRes(p.res)
+    if (p.fase === 'resultado' && p.res) {
+      setPasoN(p.pasoN); setFase('resultado'); est.current.fase = 'resultado'
+      setSugeridas(SUG_RESULTADO)
+    } else pintarPaso(p.pasoN)
+    setControl({ tipo: 'recuperado' })
+  }
+  // El aviso queda a la vista; al deshacer, el foco pasa al aviso porque el botón desaparece.
+  useEffect(() => {
+    if (control?.tipo === 'borrado') refControl.current?.scrollIntoView({ block: 'center' })
+    if (control?.tipo === 'recuperado') {
+      if (est.current.fase === 'resultado') refControl.current?.focus({ preventScroll: true })
+      refControl.current?.scrollIntoView({ block: 'center' })
+    }
+  }, [control])
+
   // El caso queda guardado en el servidor y aparece en la bandeja de la oficina de la misma comuna.
   const enviar = async contacto => {
     setEnvio('enviando'); setErrorEnvio('')
@@ -339,6 +386,26 @@ export default function App() {
           {fase === 'preguntas' && <Intro comuna={NOMBRE_COMUNA[hogar.cut]} />}
           <Guia etapa={fase !== 'resultado' ? 0 : enviado ? 3 : envio ? 2 : 1} />
           {errorDiagnostico && <p className="error" role="alert">{errorDiagnostico}</p>}
+          {/* Siempre presente para que el lector de pantalla anuncie el aviso cuando aparece. */}
+          <div className="control-aviso" id="control-aviso" role="status" tabIndex={-1} ref={refControl}>
+            {control && fase !== 'cargando' && (
+              <div className="control-caja">
+                {control.tipo === 'borrado' && (
+                  <>
+                    <p><b>Borramos tus respuestas</b> para que empieces de nuevo. Si fue sin querer, puedes recuperarlas.</p>
+                    <button type="button" className="btn gris" id="deshacer" onClick={deshacerBorrado}>Recuperar mis respuestas</button>
+                  </>
+                )}
+                {control.tipo === 'recuperado' && <p><b>Listo: recuperamos tus respuestas.</b> Están tal como las dejaste.</p>}
+                {control.tipo === 'restaurado' && (
+                  <>
+                    <p><b>Guardamos tus respuestas.</b> Sigues donde quedaste; se borran al cerrar esta pestaña.</p>
+                    {fase === 'preguntas' && <button type="button" className="btn gris" id="empezar" onClick={borrarRespuestas}>Empezar de nuevo</button>}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
           <div className="diag" id="diag" hidden={fase !== 'preguntas'}>
             <Paso key={pintado} pasoN={pasoN} hogar={hogar} comunas={comunas} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
             <Respuestas pasoN={pasoN} hogar={hogar} alElegir={pintarPaso} />
@@ -352,7 +419,7 @@ export default function App() {
               alAbrirEnvio={() => { setEnvio('form'); setErrorEnvio('') }}
               alEnviar={enviar}
               alCancelarEnvio={() => { setEnvio(null); setErrorEnvio('') }}
-              alOtra={() => { setHogar({}); setEnviado(null); setEnvio(null); pintarPaso(0) }} />
+              alOtra={borrarRespuestas} />
           )}
         </section>
 

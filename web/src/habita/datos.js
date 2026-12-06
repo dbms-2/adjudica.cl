@@ -121,6 +121,49 @@ export const separarRespuestas = respuestas => {
     sitio_familiar: necesidad === 'independencia' ? sitio_familiar ?? null : null, prioridad: prioridad ?? null } }
 }
 
+/* vecino: el avance del diagnóstico se guarda en sessionStorage para no perderlo al recargar la página.
+   Solo van las respuestas del cuestionario, el paso y el código del caso enviado: nunca datos de contacto. */
+export const CLAVE_AVANCE = 'adjudica-avance'
+
+const respuestaValida = (p, v) => {
+  if (p.tipo === 'comuna') return typeof v === 'string' && /^\d{4,5}$/.test(v)
+  if (p.op) return (v === null && Boolean(p.ns)) || p.op.some(o => o[0] === v)
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0
+}
+
+// Deja solo respuestas conocidas y con valores posibles: lo guardado pudo quedar viejo o dañado.
+export const limpiarRespuestas = respuestas => {
+  const h = {}
+  if (!respuestas || typeof respuestas !== 'object') return h
+  for (const p of PREGUNTAS) if (Object.hasOwn(respuestas, p.k) && respuestaValida(p, respuestas[p.k])) h[p.k] = respuestas[p.k]
+  if (h.necesidad !== 'independencia') delete h.sitio_familiar
+  return h
+}
+
+export const guardarAvance = ({ hogar, pasoN, enResultado, enviado }) => JSON.stringify({
+  v: 1, hogar: limpiarRespuestas(hogar), pasoN, enResultado: Boolean(enResultado),
+  enviado: enviado?.codigo ? { codigo: String(enviado.codigo), comuna: String(enviado.comuna ?? '') } : null,
+})
+
+// Devuelve null si no hay nada que recuperar. `enResultado` solo vale si están todas las respuestas.
+export const restaurarAvance = texto => {
+  let d
+  try { d = JSON.parse(texto) } catch { return null }
+  if (!d || typeof d !== 'object' || d.v !== 1) return null
+  const hogar = limpiarRespuestas(d.hogar)
+  if (!Object.keys(hogar).length) return null
+  const preguntas = preguntasPara(hogar)
+  const falta = preguntas.findIndex(p => hogar[p.k] === undefined)
+  const enResultado = d.enResultado === true && falta < 0
+  // No se puede quedar más adelante que la primera pregunta sin responder.
+  const tope = falta < 0 ? preguntas.length - 1 : falta
+  const pasoN = Number.isInteger(d.pasoN) ? Math.min(Math.max(d.pasoN, 0), tope) : tope
+  const e = d.enviado
+  const enviado = enResultado && e && typeof e.codigo === 'string' && /^[A-Z0-9-]{1,20}$/.test(e.codigo)
+    ? { codigo: e.codigo, comuna: typeof e.comuna === 'string' ? e.comuna.slice(0, 60) : '' } : null
+  return { hogar, pasoN, enResultado, enviado }
+}
+
 /* vecino: las tres etapas del recorrido, siempre visibles arriba del formulario */
 export const ETAPAS_GUIA = [
   ['Responde', 'Tu necesidad y los datos de tu hogar'],
