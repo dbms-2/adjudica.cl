@@ -37,7 +37,12 @@ export const GLOSARIO = {
   ds49: ['¿Qué es el DS 49?', 'Es el subsidio para familias de mayor vulnerabilidad (hasta el tramo 40 %). Casi no usa crédito hipotecario: el Estado financia la mayor parte de la vivienda. Normalmente se postula en grupo, a través de un comité.'],
   ds1: ['¿Qué es el DS 1?', 'Es el subsidio para sectores medios. El Estado pone una parte, tú pones tu ahorro y el resto se cubre con un crédito hipotecario. Tiene tres tramos según el valor de la vivienda.'],
   ds52: ['¿Qué es el subsidio de arriendo?', 'El DS 52 te ayuda a pagar una parte del arriendo cada mes por un tiempo. No es una vivienda propia, pero se puede usar rápido y es compatible con seguir ahorrando.'],
-  ds27: ['¿Qué es el DS 27?', 'Es el programa para mejorar o ampliar una vivienda que ya existe: por ejemplo, agregar un dormitorio cuando la familia vive hacinada.'],
+  ds27: ['¿Qué es el DS 27?', 'Es el programa para mejorar o ampliar una vivienda que ya existe: por ejemplo, arreglar el techo o agregar un dormitorio cuando falta espacio. Es para la vivienda de quien postula; no sirve para comprar otra.'],
+  banco: ['¿Qué es el Banco de Materiales?', 'Es una ayuda del programa DS 27 que se entrega como una tarjeta para comprar materiales de construcción y arreglar tu vivienda. No es plata en efectivo. La Oficina de Vivienda te dice si hay un llamado para tu comuna.'],
+  ds10: ['¿Qué es el DS 10?', 'Es el programa de vivienda rural. Es para familias que viven en el campo o en localidades de hasta 5.000 habitantes. Sirve para construir una vivienda en tu terreno o para mejorar o ampliar la que ya tienes.'],
+  sitio: ['¿Qué es construir en sitio propio?', 'Es una forma de usar el subsidio DS 49: en vez de comprar una vivienda, el Estado financia la construcción de una casa en un terreno que ya es tuyo o, en algunos casos, de un familiar. Antes hay que comprobar de quién es el terreno y si se puede construir ahí.'],
+  rural: ['¿Qué cuenta como campo o pueblo chico?', 'Para el programa de vivienda rural cuenta el campo y también las localidades de hasta 5.000 habitantes, aunque tengan calles y plaza. Si no sabes cuánta gente vive en tu localidad, no importa: la Oficina de Vivienda lo revisa contigo.'],
+  llamado: ['¿Qué es un llamado?', 'Es el período en que se puede postular a un subsidio. Tiene una fecha de apertura y una de cierre. Fuera de ese período no se reciben postulaciones, pero puedes ir preparando tus papeles y tu ahorro.'],
   allegado: ['¿Qué es un hogar allegado?', 'Una familia que vive en la casa de otra porque no tiene vivienda propia: por ejemplo, en una pieza o al fondo del sitio de sus padres.'],
   demanda: ['¿Qué es «hogares con perfil»?', 'Es una estimación de cuántos hogares de la comuna tienen una necesidad y un tramo que calzan con un programa. Sirve para decidir dónde difundir; no es una lista de familias que califican.'],
   vence: ['¿Un subsidio ganado se vence?', 'Sí. El certificado tiene un plazo de vigencia (21 meses en los programas principales). Si no se usa a tiempo se puede perder, aunque en algunos casos se puede pedir un nuevo plazo.'],
@@ -47,25 +52,35 @@ export const GLOSARIO = {
    En las preguntas numéricas, `min` y `max` son los límites de lo que se puede escribir y `entero` prohíbe decimales.
    Son los mismos de LIMITES_HOGAR en server.py: si cambias uno, cambia el otro. No son requisitos de los subsidios:
    un menor de 18 puede responder y recibe su «hoy no cumples» con la explicación.
-   `extra` marca una pregunta que solo aparece según la respuesta anterior: no cuenta en el total (ver `contador`). */
+   `extra` marca una pregunta que solo aparece según la respuesta anterior: no cuenta en el total (ver `contador`).
+   `mejorar` trae los textos que cambian cuando la familia quiere mejorar o ampliar su vivienda (ver `preguntasPara`):
+   la pregunta y sus valores son los mismos; solo cambia cómo se explica. */
 export const PREGUNTAS = [
   { k: 'cut', c: 'Comuna', t: '¿En qué comuna vives?', a: 'La comuna donde vive hoy tu familia.', tipo: 'comuna',
     por: 'Si envías tu caso, llega a la Oficina de Vivienda de tu comuna, que es la que te orienta.' },
   { k: 'necesidad', c: 'Qué necesitas', ns: 1, t: '¿Qué necesita resolver tu familia?',
     a: 'Elige lo más importante para ti hoy.',
-    op: [['independencia', 'Tener una vivienda independiente'], ['mejorar', 'Mejorar o ampliar donde vivimos'], ['arriendo', 'Ayuda para pagar un arriendo']],
+    op: [['independencia', 'Tener una vivienda independiente (comprar o construir)'], ['mejorar', 'Mejorar o ampliar la vivienda donde vivo'], ['arriendo', 'Ayuda para pagar un arriendo']],
     por: 'Con esto comparamos los caminos posibles. Si cumples los requisitos de un subsidio se revisa aparte.' },
-  { k: 'sitio_familiar', c: 'Terreno de la familia', ns: 1, extra: 1, t: '¿Tu familia tiene un terreno donde quizás se pueda construir?',
-    a: 'Puede ser el terreno donde viven tus familiares. Decir que sí no prueba de quién es el terreno ni que haya permiso para construir.',
-    op: [['si', 'Sí, hay un terreno'], ['no', 'No']],
-    por: 'La oficina tendrá que revisar de quién es el terreno y si se puede construir ahí.' },
+  /* el campo se sigue llamando `sitio_familiar` (así lo espera el servidor): «propio» = terreno a nombre de quien postula,
+     «si» = terreno de un familiar, «no» = no hay terreno */
+  { k: 'sitio_familiar', c: 'Terreno', ns: 1, extra: 1, t: '¿Tienes un terreno donde quizás se pueda construir?',
+    a: 'Puede ser un terreno tuyo o el de un familiar, por ejemplo donde viven tus padres. Tu respuesta no prueba de quién es el terreno ni que haya permiso para construir.',
+    g: 'sitio', op: [['propio', 'Sí, un terreno que está a mi nombre'], ['si', 'Sí, un terreno de un familiar'], ['no', 'No hay terreno']],
+    por: 'Si hay un terreno, se puede revisar el camino de construir ahí. La oficina tendrá que comprobar de quién es y si se puede construir.' },
+  { k: 'zona', c: 'Ciudad o campo', ns: 1, t: '¿Dónde vives: en una ciudad, o en el campo o un pueblo chico?',
+    a: 'Un pueblo chico es una localidad de hasta 5.000 habitantes. Si no sabes cuánta gente vive ahí, elige «No lo sé todavía» y seguimos igual.',
+    g: 'rural', op: [['urbana', 'En una ciudad'], ['rural', 'En el campo o en un pueblo chico']],
+    por: 'Existe un programa de vivienda rural para quienes viven en el campo o en localidades chicas. Con tu respuesta sabemos si mostrártelo.' },
   { k: 'prioridad', c: 'Cerca de tu barrio', ns: 1, t: '¿Qué te importa mantener cerca de tu vivienda?',
     a: 'Elige lo más importante para ti. Sirve para conversar con la oficina.',
+    mejorar: { a: 'Elige lo más importante para ti. Mejorar tu vivienda no te obliga a cambiarte de barrio: esto solo sirve para conversar con la oficina.' },
     op: [['cuidados', 'Familia o personas que nos cuidan'], ['colegio', 'Colegio'], ['trabajo', 'Trabajo'], ['flexible', 'Podemos evaluar otro barrio']],
     por: 'Con tu respuesta ordenamos los caminos. No cambia los requisitos de los subsidios.' },
   { k: 'age', c: 'Edad', t: '¿Qué edad tienes?', a: 'La edad de la persona que postula.', tipo: 'num', u: 'años', min: 1, max: 120, entero: 1,
     por: 'Todos los programas piden ser mayor de edad, y el arriendo para personas mayores pide 60 años o más.' },
   { k: 'family_size', c: 'Personas', t: '¿Cuántas personas postularían contigo, contándote?', a: 'Cuenta solo a quienes se irían a vivir contigo a la nueva vivienda: por ejemplo tus hijos o tu pareja, si tienes. Si hoy vives con tus abuelos, tus padres u otros familiares y ellos no se irían contigo, no los cuentes. Si postulas por tu cuenta, elige «Solo yo».', op: [[1, 'Solo yo'], [2, '2 personas'], [3, '3 personas'], [4, '4 personas'], [5, '5 o más']],
+    mejorar: { a: 'Cuenta a las personas de tu hogar que viven en la vivienda que quieres mejorar o ampliar. Si vives por tu cuenta, elige «Solo yo».' },
     por: 'Algunos programas exigen postular con un grupo familiar.' },
   { k: 'rsh_percent', c: 'Tramo del registro social', ns: 1, corta: 1, t: '¿En qué tramo del Registro Social de Hogares está tu hogar?', a: 'Lo ves gratis en registrosocial.gob.cl o en tu municipalidad. Si no lo sabes, elige «No lo sé todavía» y seguimos igual.', g: 'rsh', op: [[40, '40 %'], [50, '50 %'], [60, '60 %'], [70, '70 %'], [80, '80 %'], [90, '90 %'], [100, '100 %']],
     por: 'Cada programa tiene un tramo máximo: por ejemplo, el DS 49 llega hasta el 40 % y el arriendo hasta el 70 %.' },
@@ -76,10 +91,16 @@ export const PREGUNTAS = [
   { k: 'monthly_income_uf', c: 'Ingreso familiar', t: '¿Cuánto es el ingreso mensual de tu familia, en UF?', a: 'La suma de lo que reciben al mes todos los que postulan contigo. Si lo sabes en pesos, divídelo por el valor de la UF del día, que publican el SII y el Banco Central.', g: 'uf', tipo: 'num', u: 'UF al mes', min: 0, max: 1000,
     por: 'El subsidio de arriendo pide un ingreso dentro de un rango, para que el arriendo se pueda pagar.' },
   { k: 'owns_home', c: 'Vivienda propia', t: '¿Tienes una vivienda a tu nombre?', a: 'Responde «Sí» si tú, o alguna de las personas que postulan contigo, es dueño de una vivienda. La casa de tus abuelos, tus padres u otro familiar donde vives hoy no cuenta si ellos no postulan contigo.', op: [[false, 'No'], [true, 'Sí']],
+    mejorar: { a: 'Para mejorar o ampliar con un subsidio, la vivienda tiene que estar a tu nombre o a nombre de alguien que postula contigo. Responde «Sí» si es así. Si la casa es de otro familiar o la arriendas, responde «No»: igual te mostramos qué caminos hay.',
+      por: 'Los subsidios para mejorar o ampliar son para la vivienda de quien postula. Los de comprar o construir son para quienes todavía no tienen vivienda.' },
     por: 'Los subsidios para comprar o construir son para quienes todavía no tienen vivienda. El de arriendo no lo exige.' },
 ]
 
-export const preguntasPara = hogar => PREGUNTAS.filter(p => p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia')
+// Las preguntas que le tocan a este hogar, en orden. El terreno solo se pregunta si se busca una vivienda
+// independiente; si se quiere mejorar la vivienda, algunas preguntas se explican de otra forma (`mejorar`).
+export const preguntasPara = hogar => PREGUNTAS
+  .filter(p => p.k !== 'sitio_familiar' || hogar.necesidad === 'independencia')
+  .map(p => (hogar.necesidad === 'mejorar' && p.mejorar ? { ...p, ...p.mejorar } : p))
 
 // La evaluación trae cada texto dos veces: el técnico (oficina) y el del bloque `vecino` («tú», sin jerga).
 // Esto deja a la vista los del vecino. Un expediente antiguo («rutas-1») no los trae: se ve el texto técnico.
@@ -114,11 +135,12 @@ export const leerNumero = (p, texto) => {
   return { valor }
 }
 
-// La necesidad y las preferencias no son requisitos del subsidio.
+// La necesidad, el terreno, la zona y las preferencias no son requisitos del subsidio: van aparte, en `situacion`.
 export const separarRespuestas = respuestas => {
-  const { cut, necesidad, sitio_familiar, prioridad, ...hogar } = respuestas
+  const { cut, necesidad, sitio_familiar, zona, prioridad, ...hogar } = respuestas
   return { cut, hogar, situacion: { necesidad: necesidad ?? null,
-    sitio_familiar: necesidad === 'independencia' ? sitio_familiar ?? null : null, prioridad: prioridad ?? null } }
+    sitio_familiar: necesidad === 'independencia' ? sitio_familiar ?? null : null,
+    zona: zona ?? null, prioridad: prioridad ?? null } }
 }
 
 /* vecino: el avance del diagnóstico se guarda en sessionStorage para no perderlo al recargar la página.
@@ -180,8 +202,55 @@ export const valTxt = (p, hogar) => {
 }
 
 export const ETI = { cumple_requisitos_basicos: ['Cumples lo básico', 'ok'], no_cumple: ['Hoy no cumples', 'no'], falta_dato: ['Falta un dato', 'ojo2'] }
-export const TERM = p => (/DS 49/.test(p) ? 'ds49' : /DS 52/.test(p) ? 'ds52' : 'ds1')
+// Entrada del glosario que explica un programa, según su nombre («DS 27, mejoramiento…»).
+export const TERM = p => (/banco de materiales/i.test(p) ? 'banco' : /DS 27/.test(p) ? 'ds27' : /DS 10/.test(p) ? 'ds10'
+  : /DS 49/.test(p) ? (/sitio/i.test(p) ? 'sitio' : 'ds49') : /DS 52/.test(p) ? 'ds52' : 'ds1')
 export const ORDEN = { cumple_requisitos_basicos: 0, falta_dato: 1, no_cumple: 2 }
+
+/* caminos: nombre de respaldo de cada ruta, por si la evaluación no lo trae ([para la familia, para la oficina]) */
+export const NOMBRE_RUTA = {
+  sitio_familiar: ['Construir en un terreno tuyo o de tu familia', 'Evaluar una solución en sitio propio o familiar'],
+  otra_vivienda: ['Buscar otra vivienda', 'Evaluar otra vivienda'],
+  arriendo: ['Ayuda para pagar un arriendo', 'Evaluar apoyo de arriendo'],
+  mejorar: ['Mejorar o ampliar tu vivienda', 'Evaluar mejoramiento o ampliación de la vivienda'],
+}
+
+/* llamados abiertos: el servidor manda, por ruta, los llamados en que hoy se puede postular */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const partesFecha = iso => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof iso === 'string' ? iso : '')
+  if (!m) return null
+  const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  return mes >= 1 && mes <= 12 && d >= 1 && d <= 31 ? { a, mes, d } : null
+}
+// «2026-12-15» → «15 de diciembre de 2026». Si no es una fecha, se devuelve tal cual para no inventar.
+export const fechaLarga = iso => {
+  const f = partesFecha(iso)
+  return f ? `${f.d} de ${MESES[f.mes - 1]} de ${f.a}` : String(iso ?? '')
+}
+// Días corridos desde `hoy` (un Date, en la hora de quien mira) hasta la fecha de cierre; null si no hay fecha.
+export const diasHasta = (iso, hoy = new Date()) => {
+  const f = partesFecha(iso)
+  if (!f) return null
+  return Math.round((Date.UTC(f.a, f.mes - 1, f.d) - Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000)
+}
+// Cuánto queda, en palabras: 0 = cierra hoy. Con un número que no sirve no se dice nada.
+export const cuantoQueda = dias => (!Number.isInteger(dias) || dias < 0 ? ''
+  : dias === 0 ? 'cierra hoy' : dias === 1 ? 'cierra mañana' : `quedan ${dias} días`)
+// La frase completa del aviso: «Cierra el 15 de diciembre de 2026 (quedan 9 días)».
+export const textoCierre = (cierra, dias) => {
+  const queda = cuantoQueda(dias)
+  return `Cierra el ${fechaLarga(cierra)}` + (queda ? ` (${queda})` : '')
+}
+/* Los llamados abiertos de una ruta, listos para mostrar. Tolera que no venga nada (respuesta o expediente antiguo).
+   `dias` es el que calculó el servidor; si no viene, se calcula con la fecha de cierre. Un llamado ya cerrado no se muestra. */
+export const llamadosDe = (llamados, rutaId, hoy = new Date()) => {
+  const lista = llamados && typeof llamados === 'object' ? llamados[rutaId] : null
+  if (!Array.isArray(lista)) return []
+  return lista.filter(l => l && typeof l === 'object' && l.nombre)
+    .map(l => ({ ...l, dias: Number.isInteger(l.dias) ? l.dias : diasHasta(l.cierra, hoy) }))
+    .filter(l => l.dias === null || l.dias >= 0)
+}
 
 /* simulador: costos por solución en UF (iniciales del documento del equipo, sin verificar) */
 export const INST = [
@@ -202,4 +271,4 @@ export const SUG = {
   v: ['¿Qué es el tramo del Registro Social de Hogares?', '¿Qué es una UF?', '¿Por qué es gratuito?'],
   m: ['¿Qué es «hogares con perfil»?', '¿Qué es una entidad patrocinante?', '¿Un subsidio ganado se vence?'],
 }
-export const SUG_RESULTADO = ['¿Qué significa «cumples los requisitos básicos»?', '¿Qué es una UF?', '¿Un subsidio ganado se vence?']
+export const SUG_RESULTADO = ['¿Qué significa «cumples los requisitos básicos»?', '¿Qué es un llamado?', '¿Qué es una UF?', '¿Un subsidio ganado se vence?']
