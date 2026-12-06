@@ -20,7 +20,7 @@ Abrir `http://127.0.0.1:8946/habita`. No se necesita un modelo de lenguaje ni en
 1. **Familia, 20 s:** usar Recoleta; necesidad de independencia; posible sitio familiar; prioridad de cuidados.
    Datos ficticios: 34 años, 3 personas, RSH 40, ahorro 12 UF, cuenta 14 meses, ingreso 14 UF, sin vivienda propia.
    Para el pitch se puede llegar con estas respuestas ya completadas.
-2. **Resultado, 20 s:** mostrar las tres rutas. Abrir «Qué falta verificar y fuentes» de sitio familiar.
+2. **Resultado, 20 s:** mostrar las tres rutas. Abrir «Qué falta revisar y dónde leer más» de «Construir en el terreno de tu familia».
    Explicar: «La preferencia hace que revisemos primero esta alternativa. Todavía debemos verificar ubicación,
    propiedad, factibilidad y modalidad; no estamos prometiendo un subsidio».
 3. **Oficina, 30 s:** enviar con nombre «Familia ficticia» y teléfono `900000000`, autorizar el contacto y guardar

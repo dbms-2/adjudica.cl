@@ -65,3 +65,68 @@ class RutasTest(unittest.TestCase):
 
     def test_evaluacion_es_determinista(self):
         self.assertEqual(self.evaluar(), self.evaluar())
+
+    # --- Textos para la familia: mismo contenido, en «tú» y sin jerga ---
+
+    SITUACIONES = [{}, {'necesidad':'mejorar'}, {'necesidad':'arriendo'},
+                   {'necesidad':'independencia'}, {'necesidad':'independencia', 'sitio_familiar':'no'},
+                   {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'cuidados'},
+                   {'necesidad':'independencia', 'sitio_familiar':'si', 'prioridad':'flexible'}]
+
+    def textos_vecino(self, e):
+        textos = [e['vecino']['resumen'], e['vecino']['aviso']]
+        for r in e['rutas']:
+            v = r['vecino']
+            textos += [v['nombre'], v['motivo'], v['siguiente_paso'], *v['pendientes']]
+        return textos
+
+    def test_cada_texto_tecnico_tiene_su_version_para_la_familia(self):
+        for s in self.SITUACIONES:
+            with self.subTest(s=s):
+                e = self.evaluar(**s)
+                self.assertTrue(all(isinstance(t, str) and t.strip() for t in self.textos_vecino(e)))
+                for r in e['rutas']:
+                    self.assertEqual(len(r['vecino']['pendientes']), len(r['pendientes']))
+                    self.assertNotEqual(r['vecino']['motivo'], r['motivo'])
+                self.assertNotEqual(e['vecino']['resumen'], e['resumen'])
+
+    def test_a_la_familia_no_se_le_habla_en_tercera_persona_ni_con_jerga_sin_explicar(self):
+        prohibido = ('declaró', 'la familia', 'sus redes', 'factibilidad', 'llamado aplicable',
+                     'titulares', 'acredit', 'elegibilidad', 'adjudica', 'modalidad', 'antecedentes')
+        for s in self.SITUACIONES:
+            for t in self.textos_vecino(self.evaluar(**s)):
+                with self.subTest(t=t):
+                    self.assertFalse([p for p in prohibido if p in t.lower()])
+                    if 'SERVIU' in t:
+                        self.assertIn('Servicio de Vivienda y Urbanización', t)
+                    if 'DOM' in t:
+                        self.assertIn('Dirección de Obras Municipales', t)
+                    for termino in ('densificación predial', 'pequeño condominio', 'entidad patrocinante', 'llamado'):
+                        if termino in t:
+                            self.assertRegex(t, termino + r'»? \(')
+
+    def test_la_version_para_la_familia_no_promete_nada(self):
+        for s in self.SITUACIONES:
+            aviso = self.evaluar(**s)['vecino']['aviso'].lower()
+            for parte in ('orientación preliminar', 'lo que nos contaste', 'tiene que revisarla',
+                          'no confirma que cumplas', 'no entrega un subsidio'):
+                self.assertIn(parte, aviso)
+
+    def test_los_textos_tecnicos_de_la_oficina_no_cambian(self):
+        e = self.evaluar(necesidad='independencia', sitio_familiar='si', prioridad='cuidados')
+        self.assertEqual(e['resumen'], 'Comenzar por el sitio familiar para explorar mantener sus redes.')
+        self.assertEqual(e['rutas'][0]['nombre'], 'Evaluar una solución en sitio familiar')
+        self.assertIn('entidad patrocinante, DOM y SERVIU', e['rutas'][0]['pendientes'][2])
+        self.assertIn('no acredita elegibilidad', e['aviso'])
+
+    def test_lo_dicho_a_la_familia_tambien_queda_identificado_por_el_id(self):
+        import copy, hashlib, json
+        e = self.evaluar(necesidad='arriendo')
+        self.assertEqual(e['version'], 'rutas-2')
+        def huella(x):
+            x = {k: v for k, v in x.items() if k != 'id'}
+            return hashlib.sha256(json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
+        self.assertEqual(huella(e), e['id'])
+        otra = copy.deepcopy(e)
+        otra['vecino']['resumen'] += ' Seguro lo obtienes.'
+        self.assertNotEqual(huella(otra), e['id'])

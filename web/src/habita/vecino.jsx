@@ -86,7 +86,7 @@ export function Consulta({ alConsultar, fija = false, codigoInicial = '' }) {
               <details open={!o}>
                 <summary>Diagnóstico preliminar: {caso.preliminar?.titulo}</summary>
                 <p>{caso.preliminar?.detalle}</p>
-                <Rutas evaluacion={caso.preliminar?.evaluacion} />
+                <Rutas evaluacion={caso.preliminar?.evaluacion} vecino />
               </details>
               <p className="aviso">{caso.aviso}</p>
             </div>
@@ -276,10 +276,10 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
         <p className="sub" id="res-sub">
           Tu necesidad y tus preferencias orientan esta comparación. Una persona de la oficina revisará contigo los requisitos y lo que falta comprobar.
         </p>
-        <Rutas evaluacion={r.evaluacion} situacion={false} />
+        <Rutas evaluacion={r.evaluacion} situacion={false} vecino />
         <section className="chequeo" aria-labelledby="chequeo-titulo">
-          <h3 id="chequeo-titulo">Chequeo de requisitos básicos</h3>
-          <p className="chequeo-cuenta"><b>{si.length} de {ps.length}</b> programas cumplen lo revisado</p>
+          <h3 id="chequeo-titulo">Subsidio por subsidio</h3>
+          <p className="chequeo-cuenta">Con lo que nos contaste, cumples lo básico en <b>{si.length} de {ps.length}</b> subsidios.</p>
           <div id="rutas">
             {Object.keys(ORDEN).sort((a, b) => ORDEN[a] - ORDEN[b]).map(estado => {
               const grupo = ps.filter(p => p.status === estado)
