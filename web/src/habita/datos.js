@@ -14,11 +14,19 @@ export const NAV = {
 }
 export const VISTAS = [...NAV.vecino, ...NAV.muni].map(([id]) => id).concat('v-caso', 'm-login')
 
-/* funcionario: cuenta de demostración. El ingreso es simulado: no hay autenticación real y la comuna
-   viene con la cuenta, así cada oficina ve solo sus casos. En producción sería la cuenta municipal. */
-export const CUENTA_DEMO = {
-  usuario: 'funcionaria.recoleta', clave: 'demo2026', nombre: 'Funcionaria demo', iniciales: 'FD',
-  cargo: 'Oficina de Vivienda', cut: '13127', comuna: 'Recoleta',
+/* funcionario: cuentas de demostración. El ingreso es simulado: no hay autenticación real ni clave.
+   Hay una cuenta por comuna, «funcionario.<comuna>» (sin tildes ni espacios: funcionario.maipu,
+   funcionario.estacioncentral), y la comuna viene con la cuenta, así cada oficina ve solo sus casos.
+   En producción sería la cuenta municipal. */
+export const CUENTA_DEMO = { usuario: 'funcionario.recoleta', cut: '13127' }
+export const usuarioDe = comuna => 'funcionario.' + plano(comuna).replace(/[^a-z0-9]/g, '')
+
+// Busca la comuna de una cuenta; acepta mayúsculas, tildes y espacios («funcionario.Estación Central»).
+export function cuentaPara(usuario, comunas) {
+  const u = plano(usuario).replace(/[^a-z0-9.]/g, '')
+  const c = comunas.find(x => usuarioDe(x.comuna) === u)
+  return c ? { usuario: usuarioDe(c.comuna), nombre: 'Funcionario demo', iniciales: 'FD',
+    cargo: 'Oficina de Vivienda', cut: c.cut, comuna: c.comuna } : null
 }
 
 /* nombre de cada comuna por código; se llena al cargar la lista desde /api/comunas */

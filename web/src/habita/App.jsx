@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
-  CUENTA_DEMO, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
+  CUENTA_DEMO, cuentaPara, GLOSARIO, HILO, INST, NAV, NOMBRE_COMUNA, preguntasPara, separarRespuestas, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
@@ -78,11 +78,10 @@ export default function App() {
   }
 
   /* ---------- ingreso simulado del funcionario: la comuna viene con la cuenta ---------- */
-  const entrar = async (usuario, clave) => {
+  const entrar = async usuario => {
     await new Promise(r => setTimeout(r, 350))
-    if (usuario !== CUENTA_DEMO.usuario || clave !== CUENTA_DEMO.clave) return 'Usuario o clave incorrectos.'
-    const s = { usuario: CUENTA_DEMO.usuario, nombre: CUENTA_DEMO.nombre, iniciales: CUENTA_DEMO.iniciales,
-      cargo: CUENTA_DEMO.cargo, cut: CUENTA_DEMO.cut, comuna: CUENTA_DEMO.comuna }
+    const s = cuentaPara(usuario, comunas)
+    if (!s) return `No existe la cuenta «${usuario}». Escribe funcionario. y el nombre de una comuna de la Región Metropolitana, sin tildes ni espacios (por ejemplo funcionario.maipu).`
     sessionStorage.setItem('adjudica-sesion', JSON.stringify(s))
     setSesion(s); est.current.sesion = s
     setRecibidos(null); setMensajes([]); dichos.current = new Set()
@@ -370,7 +369,7 @@ export default function App() {
 
         {/* ================= MUNICIPIO ================= */}
         <section id="m-login" hidden={oculto('m-login')}>
-          {vista === 'm-login' && <Login alEntrar={entrar} alVolver={() => ir('v-diag')} />}
+          {vista === 'm-login' && <Login comunas={comunas} alEntrar={entrar} alVolver={() => ir('v-diag')} />}
         </section>
         <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} casos={recibidos?.casos || []} />}</section>
         <section id="m-casos" hidden={oculto('m-casos')}>
