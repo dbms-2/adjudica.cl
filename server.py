@@ -299,9 +299,22 @@ def api_comuna(cut: str = ""):
     return comuna(cut) or {}
 
 
+# Cierre que la página agrega al resumen de la evaluación (recomendarVecino, en web/src/habita/adi.jsx). La
+# firma cubre el texto completo: si la página arma otra frase, ese mensaje queda sin botón «Escuchar».
+CIERRE_RECOMENDACION = ("Es una orientación preliminar: no asegura un subsidio. Envía tu caso para que la Oficina de "
+                        "Vivienda revise contigo los requisitos y te diga qué hacer después.")
+
+
+def lectura_firmada(texto):
+    firma = M.firmar_habla(texto)
+    return {"texto": texto, "firma": firma} if firma else None
+
+
 @api.post("/chequeo")
 async def api_chequeo(request: Request):
-    return chequear(validar_hogar(await cuerpo_json(request)))
+    r = chequear(validar_hogar(await cuerpo_json(request)))
+    e = r["evaluacion"]  # se firma lo mismo que ve el vecino: el resumen en «tú» más el cierre de adi.jsx
+    return {**r, "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
 
 
 @api.post("/plazo")
@@ -311,13 +324,18 @@ async def api_plazo(request: Request):
     return plazos.calcular(str(datos.get("programa", "")), str(datos.get("fecha", "")), datos.get("hoy") or None)
 
 
+MODOS_CON_LECTURA = ("respuesta_verificada", "seguimiento", "elegibilidad")  # no los avisos de «no encontré»
+
+
 @api.post("/chat")
 async def api_chat(request: Request):
     datos = await cuerpo_json(request)
     t0 = time.time()
     r = await run_in_threadpool(grafo.conversar, GRAFO, str(datos.get("q", "")), str(datos.get("hilo", "demo")),
                                 datos.get("cut"))
-    return {**r, "ms": round((time.time() - t0) * 1000)}
+    # Solo las respuestas con contenido se pueden oír: se firman aquí y /api/habla no lee nada sin firma.
+    firma = M.firmar_habla(r.get("texto")) if r.get("modo") in MODOS_CON_LECTURA else ""
+    return {**r, "firma_habla": firma, "ms": round((time.time() - t0) * 1000)}
 
 
 @api.post("/pregunta")
@@ -622,13 +640,17 @@ async def api_voz(request: Request):
 # ---------- lectura en voz alta (ElevenLabs) ----------
 @api.post("/habla")
 async def api_habla(request: Request):
-    """Lee en voz alta un mensaje del asistente y devuelve un MP3. Hasta 900 caracteres por lectura y un
-    presupuesto diario global; el audio no se guarda en disco."""
+    """Lee en voz alta un texto que este servidor entregó firmado (`firma_habla` de /api/chat, `lectura` de
+    /api/chequeo) y devuelve un MP3. Sin firma válida no se llama al proveedor: no es un sintetizador abierto
+    ni se le puede hacer decir otra cosa. La coletilla legal no se lee: queda escrita en pantalla."""
     datos = await cuerpo_json(request)
     if not M.HABLA:
         return Json({"error": "la lectura en voz alta no está activa en este servidor"}, status_code=503)
+    texto = datos.get("texto")
+    if not isinstance(texto, str) or not M.firma_habla_valida(texto, datos.get("firma")):
+        return Json({"error": "solo se leen en voz alta las respuestas de este servidor; vuelve a preguntar"}, status_code=403)
     try:
-        audio = await run_in_threadpool(M.hablar, datos.get("texto"))
+        audio = await run_in_threadpool(M.hablar, texto, (A.DISCLAIMER,))
     except M.ModeloNoDisponible as exc:
         return Json({"error": f"no pudimos leer el mensaje: {exc}"}, status_code=502)
     return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})

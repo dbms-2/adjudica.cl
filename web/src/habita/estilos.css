@@ -430,3 +430,7 @@ body.contraste .error-campo{background:#fff;color:#1d1d1f;border:1.5px solid #1d
   .abrir-adi .burbuja{max-width:min(250px,calc(100vw - 130px))}
 }
 @supports (height:100dvh){@media(max-width:520px){#asistente{height:min(600px,calc(100dvh - 30px))}}}
+/* habla: lectura en voz alta */
+.lectura{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
+.escuchar.ritmo{min-height:32px;padding:2px 10px;border:1px solid currentColor;border-radius:999px}
+.escuchar.ritmo[aria-pressed="true"]{background:var(--azul);color:#fff;border-color:var(--azul)}

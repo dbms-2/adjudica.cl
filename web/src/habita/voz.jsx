@@ -93,13 +93,18 @@ export function BotonVoz({ alTexto, alError }) {
   )
 }
 
-// Lectura en voz alta (ElevenLabs): un botón «Escuchar» en cada mensaje del asistente.
-// Solo suena si la persona lo pide; nunca se reproduce solo. Un mensaje a la vez.
+// Lectura en voz alta (ElevenLabs): un botón «Escuchar» solo en las respuestas con contenido que el servidor
+// firmó (`firma`); /api/habla no lee nada sin esa firma. Los mensajes armados en el navegador (saludo,
+// «déjame revisar…», errores) no la tienen y no llevan botón. Solo suena si la persona lo pide. Uno a la vez.
 let sonando = null // { audio, soltar } del mensaje que se está oyendo
+let masLento = false // «Más lento» vale para todas las lecturas siguientes
+const RITMO_LENTO = 0.85
+const ritmo = audio => { audio.preservesPitch = true; audio.playbackRate = masLento ? RITMO_LENTO : 1 }
 
-export function Escuchar({ texto }) {
+export function Escuchar({ texto, firma }) {
   const [disponible, setDisponible] = useState(false)
   const [estado, setEstado] = useState('listo') // listo | cargando | sonando | error
+  const [lento, setLento] = useState(masLento)
   const url = useRef(null), vivo = useRef(true)
 
   useEffect(() => {
@@ -108,7 +113,7 @@ export function Escuchar({ texto }) {
     activo.then(r => { if (vivo.current) setDisponible(Boolean(r.habla)) })
     return () => { vivo.current = false; if (url.current) URL.revokeObjectURL(url.current) }
   }, [])
-  if (!disponible || !texto) return null
+  if (!disponible || !texto || !firma) return null
 
   const parar = () => { sonando?.audio.pause(); sonando?.soltar(); sonando = null }
   const pulsar = async () => {
@@ -118,29 +123,36 @@ export function Escuchar({ texto }) {
     try {
       if (!url.current) {
         setEstado('cargando')
-        const r = await fetch('/api/habla', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) })
-        if (!r.ok) throw new Error('sin audio')
+        const r = await fetch('/api/habla', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, firma }) })
+        if (!r.ok) throw new Error('sin audio') // también si el servidor se reinició y la firma ya no vale
         url.current = URL.createObjectURL(await r.blob())
       }
       const audio = new Audio(url.current)
+      ritmo(audio)
       const soltar = () => { if (vivo.current) setEstado('listo') }
       audio.onended = () => { sonando = null; soltar() }
       sonando = { audio, soltar }
       await audio.play()
-      if (vivo.current) setEstado('sonando')
+      if (vivo.current) { setLento(masLento); setEstado('sonando') }
     } catch {
       sonando = null
       if (vivo.current) setEstado('error')
     }
   }
+  const cambiarRitmo = () => { masLento = !masLento; setLento(masLento); if (sonando) ritmo(sonando.audio) }
   const etiqueta = { listo: 'Escuchar', cargando: 'Preparando el audio…', sonando: 'Detener', error: 'No se pudo leer en voz alta' }[estado]
   return (
-    <button type="button" className={`escuchar ${estado}`} onClick={pulsar} disabled={estado === 'cargando'} aria-pressed={estado === 'sonando'}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {estado === 'sonando' ? <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />
-          : <><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a4 4 0 0 1 0 6" /></>}
-      </svg>
-      {etiqueta}
-    </button>
+    <span className="lectura">
+      <button type="button" className={`escuchar ${estado}`} onClick={pulsar} disabled={estado === 'cargando'} aria-pressed={estado === 'sonando'}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {estado === 'sonando' ? <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />
+            : <><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a4 4 0 0 1 0 6" /></>}
+        </svg>
+        {etiqueta}
+      </button>
+      {estado === 'sonando' && (
+        <button type="button" className="escuchar ritmo" onClick={cambiarRitmo} aria-pressed={lento}>Más lento</button>
+      )}
+    </span>
   )
 }
