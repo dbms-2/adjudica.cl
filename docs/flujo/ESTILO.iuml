@@ -1,0 +1,131 @@
+@startuml
+skinparam backgroundColor $BG
+skinparam defaultFontName Menlo
+skinparam defaultFontSize 12
+skinparam defaultFontColor $INK
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam ArrowColor $INK
+skinparam ArrowFontColor $MUTED
+skinparam ArrowFontSize 11
+skinparam NoteBackgroundColor $SOFT
+skinparam NoteBorderColor $LINE
+skinparam NoteFontColor $INK
+skinparam NoteFontSize 11
+skinparam TitleFontSize 15
+skinparam TitleFontColor $INK
+skinparam PackageBackgroundColor $BG
+skinparam PackageBorderColor $LINE
+skinparam PackageFontColor $MUTED
+skinparam PackageFontSize 12
+skinparam ComponentBackgroundColor $SOFT
+skinparam ComponentBorderColor $LINE
+skinparam ComponentFontColor $INK
+skinparam DatabaseBackgroundColor $SOFT
+skinparam DatabaseBorderColor $LINE
+skinparam DatabaseFontColor $INK
+skinparam QueueBackgroundColor $SOFT
+skinparam QueueBorderColor $LINE
+skinparam RectangleBackgroundColor $SOFT
+skinparam RectangleBorderColor $LINE
+skinparam RectangleFontColor $INK
+skinparam CloudBackgroundColor $SOFT
+skinparam CloudBorderColor $LINE
+skinparam NodeBackgroundColor $SOFT
+skinparam NodeBorderColor $LINE
+skinparam ActorBorderColor $INK
+skinparam ActorBackgroundColor $SOFT
+skinparam SequenceLifeLineBorderColor $LINE
+skinparam SequenceLifeLineBackgroundColor $BG
+skinparam SequenceGroupBackgroundColor $SOFT
+skinparam SequenceGroupBorderColor $LINE
+skinparam SequenceGroupFontColor $INK
+skinparam SequenceGroupHeaderFontColor $INK
+skinparam SequenceBoxBackgroundColor $BG
+skinparam SequenceBoxBorderColor $LINE
+skinparam SequenceBoxFontColor $MUTED
+skinparam SequenceDividerBackgroundColor $SOFT
+skinparam SequenceDividerBorderColor $LINE
+skinparam SequenceDividerFontColor $INK
+skinparam ParticipantBackgroundColor $SOFT
+skinparam ParticipantBorderColor $LINE
+skinparam ParticipantFontColor $INK
+skinparam ActivityBackgroundColor $SOFT
+skinparam ActivityBorderColor $LINE
+skinparam ActivityFontColor $INK
+skinparam ActivityDiamondBackgroundColor $BG
+skinparam ActivityDiamondBorderColor $LINE
+skinparam ActivityDiamondFontColor $INK
+skinparam ActivityStartColor $INK
+skinparam ActivityEndColor $INK
+skinparam ActivityBarColor $INK
+skinparam StateBackgroundColor $SOFT
+skinparam StateBorderColor $LINE
+skinparam StateFontColor $INK
+skinparam StateArrowColor $INK
+skinparam StateStartColor $INK
+skinparam StateEndColor $INK
+
+
+skinparam rectangle {
+  BackgroundColor<<peligro>> $BADBG
+  BorderColor<<peligro>> $BAD
+  FontColor<<peligro>> $BAD
+  BackgroundColor<<ok>> $OKBG
+  BorderColor<<ok>> $OK
+  FontColor<<ok>> $OK
+  BackgroundColor<<clave>> $ACCBG
+  BorderColor<<clave>> $ACC
+  FontColor<<clave>> $ACC
+}
+skinparam component {
+  BackgroundColor<<peligro>> $BADBG
+  BorderColor<<peligro>> $BAD
+  FontColor<<peligro>> $BAD
+  BackgroundColor<<clave>> $ACCBG
+  BorderColor<<clave>> $ACC
+  FontColor<<clave>> $ACC
+  BackgroundColor<<roto>> $BADBG
+  BorderColor<<roto>> $BAD
+  FontColor<<roto>> $BAD
+}
+skinparam database {
+  BackgroundColor<<clave>> $ACCBG
+  BorderColor<<clave>> $ACC
+  FontColor<<clave>> $ACC
+}
+skinparam state {
+  BackgroundColor<<peligro>> $BADBG
+  BorderColor<<peligro>> $BAD
+  FontColor<<peligro>> $BAD
+  BackgroundColor<<ok>> $OKBG
+  BorderColor<<ok>> $OK
+  FontColor<<ok>> $OK
+}
+skinparam node {
+  BackgroundColor<<peligro>> $BADBG
+  BorderColor<<peligro>> $BAD
+  FontColor<<peligro>> $BAD
+}
+
+
+skinparam card {
+  BackgroundColor<<peligro>> $BADBG
+  BorderColor<<peligro>> $BAD
+  FontColor<<peligro>> $BAD
+  BackgroundColor<<ok>> $OKBG
+  BorderColor<<ok>> $OK
+  FontColor<<ok>> $OK
+  BackgroundColor<<clave>> $ACCBG
+  BorderColor<<clave>> $ACC
+  FontColor<<clave>> $ACC
+  BackgroundColor<<obs>> $BG
+  BorderColor<<obs>> $MUTED
+  FontColor<<obs>> $MUTED
+}
+skinparam frame {
+  BackgroundColor $SOFT
+  BorderColor $LINE
+  FontColor $INK
+}
+@enduml

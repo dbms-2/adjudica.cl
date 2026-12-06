@@ -1,0 +1,53 @@
+@startuml
+!include TEMA.iuml
+!include ../ESTILO.iuml
+title Diagrama 3 — El circuito familia → oficina → familia: el diagnostico se recalcula en el servidor\ny la familia solo recupera lo que le corresponde ver
+
+actor "Vecino" as V
+participant "Portal /habita\n(React)" as P
+participant "API FastAPI\n(server.py)" as A
+participant "motor/rules.py" as R
+database "datos_locales/\ncasos.json" as D
+actor "Funcionario" as F
+
+== 1. Diagnostico (no guarda nada) ==
+V -> P : responde 7 preguntas
+P -> A : POST /api/chequeo (App.jsx:134)
+A -> R : check_all(hogar) (server.py:152)
+R --> A : 6 resultados
+A --> P : programas + resumen
+P -> V : rutas + recomendacion del asistente\nrecomendarVecino() (App.jsx:140)
+
+== 2. Envio del caso ==
+V -> P : nombre, telefono, autorizacion
+P -> A : POST /api/casos (App.jsx:156)
+A -> A : valida comuna, nombre, telefono,\ncorreo (opcional) y autorizacion;\nquita RUT del nombre (server.py:325)
+A -> R : **recalcula** el diagnostico:\nno confia en el resultado del navegador
+A -> A : clasificar_caso() -> lista (server.py:305)
+A -> D : guarda caso con codigo HAB-xxx-nnnn,\nestado «recibido», version de reglas
+A --> P : codigo
+P -> V : «guarda tu codigo»
+
+== 3. Trabajo de la oficina ==
+F -> P : abre la bandeja
+P -> A : GET /api/casos?cut= (App.jsx:95)
+note right of A
+  Sin inicio de sesion: devuelve
+  nombre y telefono (server.py:365).
+  Limite de demo declarado.
+end note
+A --> P : casos de la comuna
+F -> P : anota estado o nota
+P -> A : POST /api/casos/{codigo} (App.jsx:101)
+A -> D : estado + nota al historial (server.py:373)
+F -> P : aprueba o modifica la orientacion
+P -> A : POST /api/casos/{codigo}/orientacion (App.jsx:119)
+A -> D : orientacion con motivo, siguiente paso,\nresponsable y fecha (server.py:402)
+
+== 4. La familia vuelve ==
+V -> P : codigo + 4 ultimos digitos del telefono
+P -> A : POST /api/casos/{codigo}/consulta (App.jsx:111)
+A -> D : busca el caso solo por codigo,\nsin comuna (server.py:442)
+A --> P : estado, diagnostico preliminar,\norientacion y siguiente paso\n**sin** contacto ni notas internas
+P -> V : orientacion revisada
+@enduml

@@ -325,3 +325,8 @@ footer div{border-top:1px solid var(--linea);padding-top:16px;display:flex;gap:8
 @keyframes escribe{0%,60%,100%{transform:translateY(0);opacity:.3}30%{transform:translateY(-4px);opacity:1}}
 @keyframes frase-entra{from{opacity:0;transform:translateY(3px)}}
 @media (prefers-reduced-motion:reduce){.escribiendo i,.abrir-adi .burbuja .frase{animation:none}}
+/* lectura de documentos (documento.jsx) */
+.doc{margin:10px 0 14px;font-size:15px}.doc-abrir{border:0;background:transparent;color:var(--azul);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.doc-caja{border:1.5px dashed var(--linea);border-radius:12px;padding:14px 16px;display:grid;gap:10px}.doc-caja p{margin:0}
+.paso label.doc-ok{display:flex;gap:10px;align-items:flex-start;font-family:inherit;font-size:14px;font-weight:400;line-height:1.4;letter-spacing:0;color:inherit;margin:0}.doc-ok input{margin-top:3px;flex:none}
+.doc-res{border-top:1px solid var(--linea);padding-top:10px;display:grid;gap:8px;justify-items:start}

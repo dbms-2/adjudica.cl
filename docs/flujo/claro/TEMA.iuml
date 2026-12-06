@@ -1,0 +1,13 @@
+@startuml
+!$BG    = "#FFFFFF"
+!$INK   = "#14181F"
+!$MUTED = "#5A6472"
+!$LINE  = "#C3CBD6"
+!$SOFT  = "#F2F4F8"
+!$ACC   = "#2B5C8A"
+!$ACCBG = "#E8EFF6"
+!$BAD   = "#B4471F"
+!$BADBG = "#FAEDE7"
+!$OK    = "#2E6B4F"
+!$OKBG  = "#E7F1EB"
+@enduml

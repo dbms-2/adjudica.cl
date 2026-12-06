@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ETAPAS_GUIA, ETI, GLOSARIO, ORDEN, PREGUNTAS, TERM, valTxt } from './datos.js'
+import { LeerDocumento } from './documento.jsx'
 
 // El «?» junto a cada palabra técnica abre el asistente con la pregunta del glosario.
 export const AyudaCtx = createContext(() => {})
@@ -137,6 +138,7 @@ export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
         <p className="nota" style={{ margin: '0 0 10px' }}>Pregunta {pasoN + 1} de {PREGUNTAS.length}</p>
         <label htmlFor="campo">{p.t}{p.g && <Ayuda t={p.g} />}</label>
         <p className="ayuda">{p.a}</p>
+        <LeerDocumento campo={p.k} alUsar={alResponder} />
         {p.tipo === 'comuna' ? (
           <select id="campo" ref={campo} className="elige-comuna" value={valor} onChange={e => setValor(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') siguiente() }}>

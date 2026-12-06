@@ -1,0 +1,71 @@
+@startuml
+!include TEMA.iuml
+!include ../ESTILO.iuml
+title Diagrama 1 — Cada programa pasa por las mismas 8 preguntas, en orden, y ninguna corta el recorrido:\nse acumulan todas las fallas y todos los datos que faltan
+
+start
+:Hogar con las 7 respuestas del portal
+(web/src/habita/datos.js:37-51)
+POST /api/chequeo -> chequear()
+(server.py:144);
+note right
+  Solo el tramo del Registro Social admite
+  «No lo sé todavía» (datos.js:42, ns: 1).
+  El portal **no pregunta** discapacidad, viudez,
+  pueblo originario ni residencia definitiva:
+  esos campos quedan en su valor por defecto
+  (rules.py:22-25) y sus excepciones no se activan.
+end note
+
+partition "check(hogar, programa) — se repite para los 6 programas (rules.py:54, 105-107)" {
+  :1. EDAD (rules.py:64-69)
+  minimo 18; el arriendo para mayores pide 60
+  (se baja a 18 si hay discapacidad);
+  :2. TRAMO RSH (rules.py:70-75)
+  tope del programa; si la persona tiene 60 o mas
+  y el programa lo define, se usa el tope senior
+  DS 1 tramo 3 no revisa tramo (max_rsh = None):
+  ni el tramo ni el ingreso lo cierran;
+  :3. AHORRO (rules.py:76-78)
+  minimo en UF; calcula «le faltan N UF»
+  el arriendo para mayores pide 0 y no lo revisa;
+  :4. VIVIENDA PROPIA (rules.py:79-81)
+  ser propietario falla
+  los dos DS 52 de arriendo NO lo revisan;
+  :5. GRUPO FAMILIAR (rules.py:82-85)
+  solo DS 49 y DS 52 regular
+  persona sola falla; en DS 49 se exime a quien
+  tiene 60 o mas (y discapacidad, viudez o pueblo
+  originario, que el portal no pregunta);
+  :6. INGRESO (rules.py:86-93)
+  DS 52 regular: entre 7 y 25 UF, y el tope sube
+  8 UF por integrante sobre 3 (el portal guarda
+  «5 o mas» como 5: tope maximo 41 UF)
+  DS 52 mayores: minimo 5 UF;
+  :7. ANTIGUEDAD DE LA CUENTA (rules.py:94-96)
+  solo los tres tramos del DS 1: 12 meses;
+  :8. RESIDENCIA DEFINITIVA (rules.py:97-98)
+  DS 49 y DS 1; el portal nunca la marca;
+}
+
+if (¿quedo alguna falla?\n(rules.py:100)) then (si)
+  :NO_CUMPLE
+  con la lista de requisitos que fallan; <<$BADBG>>
+  note right
+    **La falla manda sobre la duda.**
+    Si un requisito falla, el estado es no_cumple
+    aunque ademas falte un dato: la lista `missing`
+    viaja igual dentro del resultado.
+  end note
+elseif (¿falto algun dato?) then (si)
+  :FALTA_DATO
+  con la pregunta que hay que hacer; <<$ACCBG>>
+else (no)
+  :CUMPLE_REQUISITOS_BASICOS
+  nunca «elegible»: la seleccion depende
+  de puntaje y cupos (rules.py:4); <<$OKBG>>
+endif
+:6 resultados, ordenados: cumple, falta dato, no cumple
+(rules.py:105-107);
+stop
+@enduml

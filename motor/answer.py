@@ -45,29 +45,64 @@ SCHEMA = {
 def squash(text: str) -> str:
     text = unicodedata.normalize("NFD", text.lower())
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
-    return re.sub(r"[^a-z0-9%,.]+", " ", text).strip()
+    # El espacio antes de un signo no cuenta: el corpus trae «4 UF .» y un modelo que copia bien escribe «4 UF.»
+    return re.sub(r"\s+([%,.])", r"\1", re.sub(r"[^a-z0-9%,.]+", " ", text)).strip()
+
+
+MAX_RESPUESTA = 900  # caracteres; el prompt pide 120 palabras
+ID_RE = re.compile(r"[\w.:-]{1,60}")
+# Lo que una orientación sobre la norma nunca necesita y una inyección sí: enlaces, montos en pesos,
+# teléfonos o cuentas, y pedir plata. Las fuentes ya llevan su enlace oficial aparte, desde el corpus.
+PELIGRO = [
+    (re.compile(r"https?://|www\.|\.(?:cl|com|net|org)\b", re.I), "contiene un enlace"),
+    (re.compile(r"\$|\bpesos\b|\bclp\b", re.I), "menciona montos en pesos"),
+    (re.compile(r"(?:\d\s?){8,}"), "contiene un número largo"),  # teléfonos y cuentas; las fechas con guion no calzan
+    (re.compile(r"whatsapp|cuenta ?rut|cuenta (corriente|vista)|mercado ?pago|paypal|bitcoin|cripto|reserva(r)? (tu |un )?cupo", re.I),
+     "pide un pago o un contacto"),
+]
+PROMESA = re.compile(r"\b(eres|es usted|usted es|seras) elegible\b|\bcalificas\b|te lo van a dar"
+                     r"|asegurad[oa]|garantiz|cumples (con )?todos|ya (lo )?tienes el subsidio|vas a (obtener|ganar|recibir)")
+
+
+def _rechazo(motivo: str) -> dict:
+    return {"ok": False, "reason": motivo, "text": FALLBACK, "sources": []}
 
 
 def verify(result: dict, by_id: dict) -> dict:
-    """Devuelve la respuesta solo si TODAS las citas existen literalmente en su fragmento
-    y todas las cifras de la respuesta están dentro de alguna cita verificada."""
-    if result.get("sin_respaldo") or not result.get("citas"):
-        return {"ok": False, "reason": "sin respaldo", "text": FALLBACK, "sources": []}
+    """Devuelve la respuesta solo si TODAS las citas existen literalmente en su fragmento,
+    todas las cifras de la respuesta están dentro de alguna cita verificada y el texto no trae
+    nada que una orientación no necesite (enlaces, pesos, números largos, pedir pagos, promesas).
+
+    El modelo es una entrada no confiable: cualquier forma inesperada se rechaza, nunca lanza.
+    Los motivos de rechazo salen de una lista cerrada: nada que escriba el modelo llega al navegador."""
+    if not isinstance(result, dict) or result.get("sin_respaldo") or not result.get("citas"):
+        return _rechazo("sin respaldo")
+    respuesta, citas = result.get("respuesta"), result["citas"]
+    if not isinstance(respuesta, str) or not respuesta.strip() or not isinstance(citas, list):
+        return _rechazo("formato inesperado")
+    if len(respuesta) > MAX_RESPUESTA or len(citas) > 6:
+        return _rechazo("respuesta demasiado larga")
     quoted, sources = "", []
-    for c in result["citas"]:
+    for c in citas:
+        if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not isinstance(c.get("cita"), str):
+            return _rechazo("formato inesperado")
         chunk = by_id.get(c["id"])
         if chunk is None or len(c["cita"].split()) < 5 or squash(c["cita"]) not in squash(chunk["text"]):
-            return {"ok": False, "reason": f"cita no verificable: {c['id']}", "text": FALLBACK, "sources": []}
+            return _rechazo("cita no verificable" + (f": {c['id']}" if ID_RE.fullmatch(c["id"]) and chunk else ""))
         quoted += " " + squash(c["cita"])
         sources.append({"doc": chunk["doc_title"], "article": chunk["article"], "url": chunk["url"],
                         "version": chunk["version_date"], "quote": c["cita"]})
-    figures = re.findall(r"\d+(?:[.,]\d+)?(?=\s*(?:uf|%|unidades|meses|anos|puntos))", squash(result["respuesta"]))
+    plano = squash(respuesta)
+    figures = re.findall(r"\d+(?:[.,]\d+)?(?=\s*(?:uf|%|unidades|meses|anos|dias|puntos))", plano)
     loose = [f for f in figures if not re.search(rf"(?<![\d.,]){re.escape(f)}(?![\d])", quoted)]
     if loose:
-        return {"ok": False, "reason": f"cifra sin cita: {loose}", "text": FALLBACK, "sources": []}
-    if re.search(r"\b(eres|es usted|usted es|seras) elegible\b|\bcalificas\b|te lo van a dar", squash(result["respuesta"])):
-        return {"ok": False, "reason": "promete elegibilidad", "text": FALLBACK, "sources": []}
-    return {"ok": True, "reason": "", "text": result["respuesta"] + "\n\n" + DISCLAIMER, "sources": sources}
+        return _rechazo("cifra sin cita")
+    for patron, motivo in PELIGRO:
+        if patron.search(respuesta):
+            return _rechazo(motivo)
+    if PROMESA.search(plano):
+        return _rechazo("promete elegibilidad")
+    return {"ok": True, "reason": "", "text": respuesta.strip() + "\n\n" + DISCLAIMER, "sources": sources}
 
 
 def build_context(chunks) -> str:

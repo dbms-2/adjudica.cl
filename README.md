@@ -33,8 +33,27 @@ El frontend son tres páginas independientes, cada una con su carpeta en `web/sr
 - Reales: cifras por comuna y unidad vecinal (MINVU, Censo 2024, Registro Social de Hogares), reglas de programas (ChileAtiende) y plazos con cita literal (BCN).
 - De ejemplo: los hogares del catastro (va plegado en la bandeja) y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
 - Propios del sistema: los casos que los vecinos envían desde `/habita`, la orientación que la oficina aprueba o modifica (con motivo, responsable y versión de reglas) y el seguimiento que anota (estado y notas). La familia vuelve con su código y los 4 últimos dígitos del teléfono y ve la orientación revisada y su siguiente paso. El funcionario entra con un ingreso simulado (usuario `funcionaria.recoleta`, clave `demo2026`, ya escritos: basta Enter); la comuna viene con la cuenta y su nombre firma las orientaciones. No hay autenticación real. El vecino elige su comuna en la primera pregunta y su caso llega a esa oficina. Se guardan en `datos_locales/casos.json`, que no se sube; para vaciar la bandeja antes de una demo, borra ese archivo.
-- Sin probar: cualquier modelo de lenguaje real. La llave va en un `.env` junto a `server.py` (`INKLING_API_KEY`); nunca se sube.
+- Probado con Mistral real el 2026-12-06: el asistente (`mistral-medium-latest`, 7 de 8 preguntas de prueba con cita verificada) y la lectura de una cartola ficticia en PDF. Sin probar: cartolas reales ni fotos tomadas con celular. `pruebas/mistral_falso.py` simula el proveedor para probar sin llave.
 - `preparar_datos.py`, `territorio/construir.py` y `territorio/catastro.py` regeneran `datos_demo/` desde datos crudos que no están en este repositorio.
+
+## Modelo de lenguaje y lectura de documentos (Mistral)
+
+Copia `.env.example` como `.env` (queda fuera de git) y pega tu `MISTRAL_API_KEY`. Con eso se activan dos cosas:
+
+- **Redacción del asistente.** El prompt de sistema tiene dos partes: la personalidad, en `motor/prompts/asistente.md` (se edita sin tocar código; el nombre sale de `ASISTENTE_NOMBRE`), y las reglas de cita y formato, en `motor/answer.py`. Toda respuesta pasa por el verificador: sin cita literal, no se muestra.
+- **Lectura de documentos** (`POST /api/documento`, Mistral Document AI). En las preguntas de tramo, ahorro y antigüedad de la cuenta, el vecino puede subir su cartola; el sistema transcribe el archivo, propone el dato con la frase donde lo leyó y el vecino decide si usarlo. Exige autorización explícita porque el archivo se envía a Mistral; no se guarda nada y el RUT se borra de la transcripción antes de pedir la extracción.
+
+**El modelo se trata como una entrada no confiable.** Lo que protege no es el prompt sino lo que se comprueba después:
+
+- Chat (`answer.verify`): cada cita debe existir literal en su fragmento y cada cifra debe estar dentro de una cita. Además se rechaza toda respuesta con enlaces, montos en pesos, números largos (teléfonos, cuentas), pedidos de pago o promesas de resultado, o de más de 900 caracteres. El motivo del rechazo sale de una lista cerrada: nada que escriba el modelo llega al navegador por esa vía.
+- Documentos (`modelo.validar_extraccion`): un dato se acepta solo si su cita existe en la transcripción y además contiene ese dato (el tramo, el monto en UF, el año y mes).
+- `pruebas/seguridad.py` simula 27 salidas de un modelo manipulado y comprueba, sin red, que se rechacen.
+
+Sin llave todo sigue funcionando: las reglas, los plazos y la bandeja no usan modelo. Toda la configuración vive en `motor/modelo.py`.
+
+## Mapa del flujo y pruebas por perfil
+
+`docs/flujo/index.html` explica cómo decide el sistema según las características del hogar (diagramas, tabla de requisitos por programa y hallazgos). `pruebas/perfiles.py` corre una matriz de hogares tipo contra el motor, la bandeja y el asistente, y falla si alguno deja de responder lo esperado.
 
 Documentos de diseño e investigación en `docs/`.
 

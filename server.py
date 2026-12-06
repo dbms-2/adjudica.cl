@@ -17,7 +17,7 @@ Tres piezas, separadas a propósito:
 
 Uso: python server.py [--puerto 8000]   (o: uvicorn server:app --reload)
 Documentación interactiva de la API en /docs.
-Modelo (opcional): INKLING_API_KEY en el entorno o en un .env junto a server.py. Nunca se imprime.
+Modelo (opcional): MISTRAL_API_KEY (o INKLING_API_KEY) en el entorno o en el .env de la raíz; ver .env.example.
 """
 import argparse
 import json
@@ -42,6 +42,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI / "motor"))
 import answer as A  # noqa: E402
 import catastro  # noqa: E402
+import modelo as M  # noqa: E402
 import plazos  # noqa: E402
 import retrieval as R  # noqa: E402
 import rules  # noqa: E402
@@ -51,25 +52,10 @@ CHUNKS = R.load_chunks(str(DATOS / "chunks.jsonl"))
 BY_ID = {c["id"]: c for c in CHUNKS}
 BM25 = R.Bm25(CHUNKS)
 TERRITORIO = json.load(open(DATOS / "territorio.json", encoding="utf-8"))
-LLM_URL = os.environ.get("LLM_BASE_URL", "https://inkling.velum.sh/v1")
-LLM_MODEL = os.environ.get("LLM_MODEL", "inkling-2-mini")
+LLM_URL, LLM_MODEL, LLAVE = M.LLM_URL, M.LLM_MODEL, M.LLAVE  # llaves, URL y modelos viven en motor/modelo.py
 RUT_RE = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}\s*-\s*[\dkK]\b")
 
 
-def leer_llave():
-    for nombre in ("LLM_API_KEY", "INKLING_API_KEY", "VELUM_API_KEY"):
-        if os.environ.get(nombre):
-            return os.environ[nombre].strip()
-    env = AQUI / ".env"
-    if env.exists() and not os.environ.get("DEMO_NO_ENV"):
-        for linea in env.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\s*(?:export\s+)?(?:INKLING_API_KEY|VELUM_API_KEY)\s*=\s*(.*)", linea)
-            if m and m.group(1).strip():
-                return m.group(1).split(" #")[0].strip().strip("'\"")
-    return ""
-
-
-LLAVE = leer_llave()
 GRAFO = None  # se construye al final, cuando ya existen las funciones que usa
 
 
@@ -102,16 +88,9 @@ def fuente(c, cita):
 
 
 def llamar_modelo(contexto, pregunta):
-    cuerpo = json.dumps({
-        "model": LLM_MODEL, "temperature": 0, "max_tokens": 900,
-        "messages": [{"role": "system", "content": A.SYSTEM + "\n\nFRAGMENTOS:\n" + contexto},
-                     {"role": "user", "content": pregunta}],
-    }).encode()
-    req = urllib.request.Request(LLM_URL + "/chat/completions", data=cuerpo, headers={
-        "Authorization": "Bearer " + LLAVE, "Content-Type": "application/json", "User-Agent": "demo-vivienda/0.1"})
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        crudo = json.load(resp)["choices"][0]["message"]["content"]
-    return json.loads(crudo[crudo.find("{"): crudo.rfind("}") + 1])
+    """Personalidad del asistente (motor/prompts/asistente.md) + reglas de cita y formato (answer.SYSTEM).
+    Lo que devuelva pasa después por answer.verify: sin cita literal, no se muestra."""
+    return M.chat_json(M.PERSONA + "\n\n" + A.SYSTEM + "\n\nFRAGMENTOS:\n" + contexto, pregunta)
 
 
 def preguntar(pregunta):
@@ -223,7 +202,8 @@ def api_catastro(cut: Optional[str] = None):
 def api_comunas():
     lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),
                    key=lambda c: c["comuna"])
-    return {"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS)}
+    return {"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS),
+            "documentos": M.DOCUMENTOS, "asistente": M.NOMBRE}
 
 
 @api.get("/plazos")
@@ -462,6 +442,24 @@ async def api_caso_consulta(codigo: str, request: Request):
             if o else None,
             "aviso": "Esta es una orientación de la Oficina de Vivienda, no la adjudicación de un subsidio. "
                      "La postulación y la selección las hace el SERVIU en cada llamado."}
+
+
+# ---------- lectura de documentos (Mistral Document AI) ----------
+@api.post("/documento")
+async def api_documento(request: Request):
+    """El vecino sube su cartola (Registro Social de Hogares o cuenta de ahorro) y el sistema le propone
+    el tramo, el ahorro y la antigüedad de la cuenta, cada uno con la frase del documento donde lo leyó.
+    El vecino confirma antes de usarlos. Exige autorización explícita porque el archivo se envía a Mistral
+    para transcribirlo; aquí no se guarda ni el archivo ni la transcripción."""
+    datos = await cuerpo_json(request)
+    if datos.get("autoriza") is not True:
+        raise ValueError("falta tu autorización para leer el documento")
+    if not M.DOCUMENTOS:
+        return Json({"error": "la lectura de documentos no está activa en este servidor"}, status_code=503)
+    try:
+        return await run_in_threadpool(M.leer_documento, str(datos.get("archivo") or ""), datos.get("hoy") or None)
+    except M.ModeloNoDisponible as exc:
+        return Json({"error": f"no pudimos leer el documento: {exc}"}, status_code=502)
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)

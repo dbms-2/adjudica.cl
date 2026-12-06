@@ -1,0 +1,64 @@
+@startuml
+!include TEMA.iuml
+!include ../ESTILO.iuml
+title Diagrama 2 — Los mismos 6 resultados se resumen dos veces, con reglas distintas:\nla bandeja de la oficina y el asistente del vecino pueden no decir lo mismo
+
+start
+:6 resultados por programa
+(status, fails, missing);
+fork
+  partition "BANDEJA DE LA OFICINA — clasificar_caso() (server.py:305)" {
+    if (¿algun programa cumple?\n(server.py:308)) then (si)
+      :LISTO
+      «Cumple lo basico»; <<$OKBG>>
+    elseif (¿algun `missing` en CUALQUIER programa,\naunque ese programa ya falle?\n(server.py:311)) then (si)
+      :FALTA_DATO
+      «Falta un dato»; <<$ACCBG>>
+    elseif (¿algun programa falla SOLO por\nahorro o antiguedad de la cuenta?\n(server.py:314)) then (si)
+      :FALTA_POCO
+      «Le falta ahorro o antiguedad»
+      muestra el primero en el orden del motor,
+      no el de menor brecha (server.py:316); <<$ACCBG>>
+    else (no)
+      :NO_CUMPLE
+      «No cumple hoy»; <<$BADBG>>
+    endif
+  }
+fork again
+  partition "ASISTENTE DEL VECINO — recomendarVecino() (adi.jsx:40)" {
+    if (¿algun programa cumple?\n(adi.jsx:51)) then (si)
+      :«Mi recomendacion: calzas con...
+      Envia tu caso»; <<$OKBG>>
+    elseif (¿algun programa con ESTADO falta_dato?\n(adi.jsx:43, 55)) then (si)
+      :«Estamos a un paso,
+      nos falta un dato»; <<$ACCBG>>
+    elseif (¿el programa mas cercano, entre los que fallan solo\npor ahorro o antiguedad, tiene brecha > 0 UF?\n(adi.jsx:45-47, 60)) then (si)
+      :«Estas mas cerca de lo que parece:
+      solo le falta ahorro, N UF»; <<$ACCBG>>
+    else (no)
+      :«Hoy no calzas con los programas
+      que reviso»; <<$BADBG>>
+    endif
+  }
+end fork
+note right
+  **Tres diferencias comprobadas** (pruebas/perfiles.py):
+
+  1. Algun programa falla solo por antiguedad de la cuenta
+     (p. ej. DS 1 tramo 1): su brecha en UF es 0 y queda
+     primero al ordenar, asi que el asistente dice «hoy no
+     calzas» mientras la bandeja dice «le falta ahorro
+     o antiguedad».
+
+  2. No sabe su tramo y ademas falla en todo lo que lo pide:
+     la bandeja mira `missing` de programas que ya fallan y
+     lo deja en «falta un dato»; el asistente mira el estado
+     y dice «hoy no calzas» (o «estas mas cerca» si algun
+     programa falla solo por ahorro).
+
+  3. Ahorro con decimales: el motor escribe «le faltan 2.5 UF»
+     (rules.py:78) y el asistente borra el punto al leerlo
+     (adi.jsx:35): le dice al vecino que le faltan 25 UF.
+end note
+stop
+@enduml
