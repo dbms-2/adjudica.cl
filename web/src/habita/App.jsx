@@ -48,7 +48,9 @@ export default function App() {
   const [contraste, setContraste] = useState(false)
   const [aviso, setAviso] = useState(false) // Adi tiene una recomendación nueva sin leer
   const [consejo, setConsejo] = useState(null) // { texto, sale }: frase que Adi dice de vez en cuando
-  const ultimoConsejo = useRef(''), avisoDicho = useRef(false)
+  const consejosDichos = useRef(new Set()), avisoDicho = useRef(false)
+  // Panel de Adi: quién lo abrió (para devolverle el foco al cerrar) y si la persona pidió no ver más globos.
+  const refPanel = useRef(null), abridor = useRef(null), volverFoco = useRef(false), callado = useRef(false), globoY = useRef(0)
   const zoom = useRef(1), nMsj = useRef(0), refHilo = useRef(null), refPregunta = useRef(null), dichos = useRef(new Set())
 
   // Valores vigentes para las funciones asíncronas y los manejadores que se llaman en cadena.
@@ -213,6 +215,8 @@ export default function App() {
   /* ---------- asistente ---------- */
   const decir = msj => { const id = ++nMsj.current; setMensajes(m => [...m, { id, ...msj }]); return id }
   const abrir = () => {
+    const activo = document.activeElement
+    if (activo && activo !== document.body && !refPanel.current?.contains(activo)) abridor.current = activo
     setAbierto(true); setAviso(false)
     const { vista: v, recibidos: rec, comuna: com } = est.current
     const muni = v?.[0] === 'm'
@@ -225,6 +229,28 @@ export default function App() {
     })
     setFoco(x => x + 1)
   }
+  // Cerrar devuelve el foco a quien abrió el panel, solo si el foco estaba dentro (no se lo quita a la página).
+  const cerrar = () => {
+    const activo = document.activeElement
+    volverFoco.current = !activo || activo === document.body || Boolean(refPanel.current?.contains(activo))
+    setAbierto(false)
+  }
+  useEffect(() => {
+    // La clase deja que el CSS corra el contenido para que el panel no tape la acción principal.
+    document.body.classList.toggle('adi-abierto', abierto)
+    if (abierto) {
+      const tecla = e => { if (e.key === 'Escape' && !e.defaultPrevented) cerrar() }
+      document.addEventListener('keydown', tecla)
+      return () => document.removeEventListener('keydown', tecla)
+    }
+    if (!volverFoco.current) return
+    volverFoco.current = false
+    const a = abridor.current, r = a?.isConnected ? a.getBoundingClientRect() : null
+    const visible = r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight
+    ;(visible ? a : document.getElementById('abrir'))?.focus()
+  }, [abierto]) // eslint-disable-line react-hooks/exhaustive-deps
+  // La persona puede callar los globos: no vuelven, salvo que haya una recomendación nueva.
+  const callar = () => { callado.current = true; setConsejo(null) }
   // En la bandeja, si hay casos sin contactar, Adi avisa que tiene por dónde partir.
   useEffect(() => {
     if (vista === 'm-casos' && !abierto && recibidos?.casos?.some(c => (c.estado || 'recibido') === 'recibido')) setAviso(true)
@@ -264,10 +290,13 @@ export default function App() {
       let texto
       if (est.current.aviso && !avisoDicho.current) { texto = lista[0]; avisoDicho.current = true }
       else {
-        const otras = lista.filter(x => x !== ultimoConsejo.current)
+        // Cada frase se dice una sola vez; cuando se acaban, o si la persona calló los globos, Adi no insiste.
+        const otras = lista.filter(x => !consejosDichos.current.has(x))
+        if (callado.current || !otras.length) return
         texto = otras[Math.floor(Math.random() * otras.length)]
       }
-      ultimoConsejo.current = texto
+      consejosDichos.current.add(texto)
+      globoY.current = window.scrollY
       // Primero «escribe» (tres puntos) y después muestra la frase.
       setConsejo({ texto, sale: false, escribiendo: true })
       despues(() => setConsejo(c => c && { ...c, escribiendo: false }), 900)
@@ -277,7 +306,16 @@ export default function App() {
     }
     if (!aviso) avisoDicho.current = false
     despues(hablar, aviso && !avisoDicho.current ? 1200 : 3500)
-    return () => relojes.forEach(clearTimeout)
+    // El globo flota sobre la página: se quita si la persona se desplaza a leer, o con Escape.
+    const alDesplazar = () => { if (Math.abs(window.scrollY - globoY.current) > 80) setConsejo(null) }
+    const tecla = e => { if (e.key === 'Escape') setConsejo(c => { if (c) callado.current = true; return null }) }
+    window.addEventListener('scroll', alDesplazar, { passive: true })
+    document.addEventListener('keydown', tecla)
+    return () => {
+      relojes.forEach(clearTimeout)
+      window.removeEventListener('scroll', alDesplazar)
+      document.removeEventListener('keydown', tecla)
+    }
   }, [abierto, vista, aviso])
 
   useEffect(() => { if (refHilo.current) refHilo.current.scrollTop = 1e6 }, [mensajes])
@@ -399,17 +437,20 @@ export default function App() {
             {consejo.escribiendo ? <span className="escribiendo" aria-hidden="true"><i /><i /><i /></span> : <span className="frase">{consejo.texto}</span>}
           </button>
         )}
+        {consejo && !consejo.sale && (
+          <button type="button" className="calla" aria-label="Ocultar los consejos de Adi" onClick={() => { callar(); document.getElementById('abrir')?.focus() }}>✕</button>
+        )}
         <button className={consejo && !consejo.sale ? 'habla' : ''} id="abrir" type="button" onClick={abrir}
           aria-label={'Abrir el chat con Adi, tu guía de vivienda' + (aviso ? ' (hay una recomendación nueva)' : '')}>
           <Robot />
         </button>
       </div>
-      <aside id="asistente" hidden={!abierto} aria-label="Adi, asistente de vivienda">
-        <button id="cerrar" type="button" aria-label="Cerrar el chat" onClick={() => setAbierto(false)}>✕</button>
+      <aside id="asistente" ref={refPanel} hidden={!abierto} aria-label="Adi, asistente de vivienda">
+        <button id="cerrar" type="button" aria-label="Cerrar el chat" title="Cerrar (tecla Esc)" onClick={cerrar}>✕</button>
         <div className="adi-tarjeta">
           <div className="adi-cab">
             <span className="cara"><Robot pensando={mensajes.some(m => m.pensando)} /></span>
-            <span><b>Adi</b><small>Tu guía de vivienda · no pide RUT ni claves</small></span>
+            <span><b>Adi</b><small>{mensajes.some(m => m.pensando) ? 'Buscando tu respuesta, espera un momento…' : 'Tu guía de vivienda · no pide RUT ni claves'}</small></span>
           </div>
           <div id="hilo" aria-live="polite" ref={refHilo}>
             {mensajes.map(m => (
@@ -431,7 +472,7 @@ export default function App() {
           <div className="sugeridas" id="sugeridas">
             {vista && (sugeridas || SUG[vista[0]]).map(s => <button type="button" key={s} onClick={() => preguntar(s)}>{s}</button>)}
           </div>
-          <form id="f" onSubmit={e => { e.preventDefault(); preguntar(pregunta) }}>
+          <form id="f" onSubmit={e => { e.preventDefault(); preguntar(pregunta); refPregunta.current?.focus() }}>
             <input id="pregunta" ref={refPregunta} placeholder="Escribe tu duda…" autoComplete="off" aria-label="Tu pregunta" value={pregunta} onChange={e => setPregunta(e.target.value)} />
             <BotonVoz alTexto={t => { setPregunta(t); refPregunta.current?.focus() }} alError={t => decir({ quien: 'el', texto: t })} />
             <button className="enviar" aria-label="Enviar pregunta" disabled={!pregunta.trim()}>
