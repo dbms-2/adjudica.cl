@@ -5,6 +5,8 @@
 // El robot del equipo, redibujado en SVG para que se vea nítido en cualquier tamaño.
 // Las partes van en grupos para animarlas por CSS: flota, parpadea, mueve las antenas y
 // saluda al pasar el mouse. `pensando` lo hace mirar a los lados mientras busca una respuesta.
+import { cierraPronto, ordenar, textoLlamado } from './bandeja.js'
+
 export function Robot({ className = 'robot', titulo, pensando = false }) {
   return (
     <svg className={className + (pensando ? ' pensando' : '')} viewBox="180 60 664 880" role={titulo ? 'img' : undefined}
@@ -71,6 +73,11 @@ export function recomendarMuni({ vista, recibidos, comuna }) {
     const casos = recibidos?.casos || []
     const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido')
     if (!nuevos.length) return casos.length ? 'Todos los casos tienen seguimiento. Buen momento para revisar los «Contactados» que esperan respuesta.' : null
+    // Si corre un llamado que cierra pronto, ese caso va primero: es el mismo orden «Más urgente primero» de la bandeja.
+    const primero = ordenar(casos, 'urgencia')[0]
+    if (primero && cierraPronto(primero)) {
+      return `Tienes ${nuevos.length} ${nuevos.length === 1 ? 'caso' : 'casos'} sin contactar. Parte por ${primero.codigo}: en su ruta hay un ${textoLlamado(primero).replace('Llamado abierto: ', 'llamado abierto y ')}. Está primero en la bandeja. Después de llamar, anota cómo te fue para que el resto del equipo lo vea.`
+    }
     const listos = nuevos.filter(c => c.lista === 'listo').length
     return `Tienes ${nuevos.length} ${nuevos.length === 1 ? 'caso' : 'casos'} sin contactar.` +
       (listos ? ` Te recomiendo partir por ${listos === 1 ? 'el que cumple lo básico: puede' : `los ${listos} que cumplen lo básico: pueden`} postular en el próximo llamado.` : ' Parte por el más antiguo.') +

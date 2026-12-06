@@ -587,3 +587,62 @@ body.contraste .opcion-ruta .sin-llamado{background:#fff;border:1.5px solid #1d1
   .opcion-ruta .sin-llamado,#resultado .opcion-ruta .sin-llamado{padding:10px 12px}
   .llamado-linea{padding:10px 12px}
 }
+
+/* bandeja: mejoras de la oficina */
+/* Buscar, ordenar y filtrar por ruta: tres controles en una fila; en tableta el buscador ocupa el ancho; en teléfono, uno por fila. */
+.bandeja-prio{margin:0 0 14px;font-size:16px;color:var(--tinta);max-width:75ch}
+.bandeja-herr{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.bandeja-herr label{display:grid;gap:4px;min-width:0;font-size:14.5px;font-weight:700;color:var(--suave)}
+.bandeja-herr input,.bandeja-herr select{width:100%;min-height:46px;border:1.5px solid var(--borde);border-radius:var(--r-s);padding:10px 12px;font-size:16px;font-weight:400;background:#fff;color:var(--tinta)}
+.bandeja-herr input:focus-visible{outline:0;border-color:var(--azul);box-shadow:0 0 0 3px var(--foco)}
+.bandeja-cuenta{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:0 0 8px;min-height:46px;font-size:15px;color:var(--suave)}
+.bandeja-cab .contador{flex:1 1 240px}
+#r-error{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}
+/* Fila del caso: código y nombre abren la ficha; el teléfono queda fuera del botón para llamar sin abrir nada. */
+.caso{gap:14px}
+.caso.cerrado{opacity:1;background:#f7f8fa}
+.caso-fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center}
+.caso-titulo{margin:0;min-width:0;font-size:19px}
+.caso-abrir{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:100%;min-height:48px;border:0;border-radius:var(--r-s);background:none;padding:4px 6px 4px 0;font-weight:700;color:var(--marino);text-align:left;cursor:pointer}
+.caso-abrir:hover .caso-ver{color:var(--azul)}
+.caso-abrir .caso-cod{margin-right:0}
+.caso-nombre{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.caso-ver{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;color:var(--azul-osc);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.caso-ver::after{content:"";width:8px;height:8px;margin-top:-4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.caso-abrir[aria-expanded="true"] .caso-ver::after{margin-top:4px;transform:rotate(-135deg)}
+.caso-llamar{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 16px;border:1.5px solid var(--azul);border-radius:var(--r-s);background:var(--hoja);color:var(--azul-osc);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;text-decoration:none;white-space:nowrap}
+.caso-llamar:hover{background:var(--azul-claro)}
+.caso-sellos{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.caso-datos{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.6fr);gap:8px 22px;margin:0}
+.caso-datos div{min-width:0}
+.caso-datos dt{font-size:14px;font-weight:700;color:var(--suave)}
+.caso-datos dd{margin:2px 0 0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.caso-ficha{display:grid;gap:16px;border-top:1px solid var(--linea-suave);padding-top:14px}
+.caso-ficha .caso-cuerpo .nota{margin:0 0 4px}.caso-ficha .caso-det{margin-top:0}
+.caso-hecho{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:0;font-size:16px}
+.caso-hecho:empty{display:none}
+/* Orientación: textos de partida y campos de 44 px */
+.plantillas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 8px}
+.plantillas .nota{flex-basis:100%}
+.plantillas button{min-height:44px;border:1.5px solid var(--azul);border-radius:999px;background:var(--hoja);color:var(--azul-osc);padding:6px 16px;font-size:15px;cursor:pointer}
+.plantillas button:hover{background:var(--azul-tenue)}
+.revision input[type=text],.revision select,.revision textarea{min-height:46px;max-width:100%}
+.sim input[type=range]{min-height:44px}
+body.contraste .caso,body.contraste .caso-llamar,body.contraste .plantillas button{border:1.5px solid #1d1d1f}
+body.contraste .caso.cerrado{background:#fff}
+@media(max-width:820px){
+  .bandeja-herr{grid-template-columns:repeat(2,minmax(0,1fr))}.bandeja-herr label:first-child{grid-column:1/-1}
+  .caso-datos{grid-template-columns:repeat(2,minmax(0,1fr))}.caso-datos div:last-child{grid-column:1/-1}
+}
+@media(max-width:640px){
+  .bandeja-herr,.caso-datos,.caso-fila{grid-template-columns:minmax(0,1fr)}
+  .caso-llamar{width:100%}
+  .caso-pie{align-items:stretch}.caso-pie>*{flex:1 1 100%}.caso-pie input{min-width:0}.caso-estado select{width:100%}
+  .revision .botones .btn,.orientacion-lista .btn,#r-actualizar{flex:1 1 100%;justify-content:center}
+  .bandeja-acc{flex:1 1 100%}
+  /* cabecera del funcionario: el nombre de la municipalidad y la sesión pasan a una segunda fila en vez de apretarse */
+  .barra:has(.usuario){flex-wrap:wrap}
+  .barra:has(.usuario) .muni-nombre{flex:1 1 0;min-width:0;font-size:15px;text-align:right}
+  .barra:has(.usuario) .usuario{flex:1 1 100%;justify-content:space-between;min-width:0}
+  .barra:has(.usuario) .u-nombre{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+}

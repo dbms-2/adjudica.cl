@@ -142,7 +142,15 @@ export default function App() {
   // Los casos enviados por vecinos se piden cada vez que se abre la bandeja o cambia la comuna.
   const cargarRecibidos = async () => {
     const pedido = est.current.cut
-    const r = await getJson('/api/casos?cut=' + pedido)
+    let r
+    try {
+      r = await getJson('/api/casos?cut=' + pedido)
+      if (!Array.isArray(r?.casos)) throw new Error('respuesta sin casos')
+    } catch {
+      // Sin conexión o con una respuesta rara, la bandeja avisa y conserva lo que ya mostraba.
+      if (est.current.cut === pedido) setRecibidos(x => ({ casos: x?.casos || [], error: 'No se pudo cargar la bandeja. Revisa la conexión e intenta de nuevo.' }))
+      return
+    }
     if (est.current.cut === pedido) setRecibidos(r)
   }
   // El funcionario cambia el estado o agrega una nota; luego se vuelve a pedir la bandeja.

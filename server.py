@@ -829,13 +829,25 @@ async def api_oficina_salir(request: Request):
     return {"ok": True}
 
 
+def con_llamados(caso, hoy=None):
+    """Llamados abiertos hoy para las rutas del caso, con el mismo filtro que ve la familia (su zona, sin los
+    cortes solo para grupos). No se guardan en el expediente: cambian con el calendario."""
+    e = caso.get("evaluacion") or {}
+    ids = [r["id"] for r in e.get("rutas") or []]   # un expediente de tres rutas no recibe llamados de la cuarta
+    abiertos = llamados.abiertos(hoy, ids, zona=(e.get("situacion") or {}).get("zona"), grupos=False)
+    return {**caso, "llamados": {r: abiertos[r] for r in ids}}
+
+
 @api.get("/casos")
-def api_casos(request: Request, cut: Optional[str] = None):
+def api_casos(request: Request, cut: Optional[str] = None, hoy: Optional[str] = None):
     """Casos de una comuna, del más nuevo al más antiguo. Trae el contacto de la familia: exige la sesión
-    del funcionario de esa comuna."""
+    del funcionario de esa comuna. Cada caso lleva los llamados abiertos hoy para sus rutas, para que la
+    oficina vea qué plazo corre. `hoy` solo existe para que las pruebas sean reproducibles."""
     cut = solo_digitos(cut)
     sesion_oficina(request, cut)
-    return {"casos": [con_evaluacion(x) for x in leer_casos() if x["cut"] == cut][::-1]}
+    if hoy is not None and llamados.fecha(hoy) is None:
+        raise ValueError("la fecha de hoy debe tener la forma AAAA-MM-DD")
+    return {"casos": [con_llamados(con_evaluacion(x), hoy) for x in leer_casos() if x["cut"] == cut][::-1]}
 
 
 @api.post("/casos/{codigo}")
@@ -964,6 +976,8 @@ async def api_caso_consulta(codigo: str, request: Request):
                            "detalle": detalle_familia(caso["detalle"]), "programas": caso["programas"],
                            "version_reglas": caso.get("version_reglas"), "evaluacion": caso["evaluacion"]},
             "orientacion": orientacion_familia(o) if o else None,
+            # Llamados abiertos hoy, calculados al leer (no se guardan en el expediente): los mismos del diagnóstico.
+            "llamados": con_llamados(caso)["llamados"],
             "aviso": "Esta es una orientación de la Oficina de Vivienda, no la adjudicación de un subsidio. "
                      "La postulación y la selección las hace el SERVIU en cada llamado."}
 
