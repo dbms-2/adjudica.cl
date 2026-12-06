@@ -6,6 +6,7 @@ import {
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
+import { BotonVoz } from './voz.jsx'
 
 export default function App() {
   /* ---------- navegación y comuna ---------- */
@@ -418,6 +419,7 @@ export default function App() {
           </div>
           <form id="f" onSubmit={e => { e.preventDefault(); preguntar(pregunta) }}>
             <input id="pregunta" ref={refPregunta} placeholder="Escribe tu duda…" autoComplete="off" aria-label="Tu pregunta" value={pregunta} onChange={e => setPregunta(e.target.value)} />
+            <BotonVoz alTexto={t => { setPregunta(t); refPregunta.current?.focus() }} alError={t => decir({ quien: 'el', texto: t })} />
             <button className="enviar" aria-label="Enviar pregunta" disabled={!pregunta.trim()}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5" /><path d="m6 11 6-6 6 6" />

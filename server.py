@@ -203,7 +203,7 @@ def api_comunas():
     lista = sorted(({"cut": c["cut"], "comuna": c["comuna"]} for c in TERRITORIO["comunas"].values()),
                    key=lambda c: c["comuna"])
     return {"comunas": lista, "modelo": bool(LLAVE), "fragmentos": len(CHUNKS),
-            "documentos": M.DOCUMENTOS, "asistente": M.NOMBRE}
+            "documentos": M.DOCUMENTOS, "voz": M.VOZ, "asistente": M.NOMBRE}
 
 
 @api.get("/plazos")
@@ -460,6 +460,23 @@ async def api_documento(request: Request):
         return await run_in_threadpool(M.leer_documento, str(datos.get("archivo") or ""), datos.get("hoy") or None)
     except M.ModeloNoDisponible as exc:
         return Json({"error": f"no pudimos leer el documento: {exc}"}, status_code=502)
+
+
+# ---------- dictado por voz (Mistral Voxtral) ----------
+@api.post("/voz")
+async def api_voz(request: Request):
+    """Recibe una grabación corta del micrófono y devuelve su texto. No responde la pregunta: el portal
+    pone el texto en el cuadro del chat para que la persona lo revise y lo envíe ella misma. Exige
+    autorización explícita porque el audio se envía a Mistral para transcribirlo; aquí no se guarda."""
+    datos = await cuerpo_json(request)
+    if datos.get("autoriza") is not True:
+        raise ValueError("falta tu autorización para usar el micrófono")
+    if not M.VOZ:
+        return Json({"error": "el dictado por voz no está activo en este servidor"}, status_code=503)
+    try:
+        return {"texto": await run_in_threadpool(M.transcribir, str(datos.get("audio") or ""))}
+    except M.ModeloNoDisponible as exc:
+        return Json({"error": f"no pudimos transcribir el audio: {exc}"}, status_code=502)
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)

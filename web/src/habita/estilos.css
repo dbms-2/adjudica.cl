@@ -330,3 +330,12 @@ footer div{border-top:1px solid var(--linea);padding-top:16px;display:flex;gap:8
 .doc-caja{border:1.5px dashed var(--linea);border-radius:12px;padding:14px 16px;display:grid;gap:10px}.doc-caja p{margin:0}
 .paso label.doc-ok{display:flex;gap:10px;align-items:flex-start;font-family:inherit;font-size:14px;font-weight:400;line-height:1.4;letter-spacing:0;color:inherit;margin:0}.doc-ok input{margin-top:3px;flex:none}
 .doc-res{border-top:1px solid var(--linea);padding-top:10px;display:grid;gap:8px;justify-items:start}
+/* dictado por voz (voz.jsx) */
+#f{position:relative}
+.voz{flex:none;width:36px;height:36px;border:1.5px solid var(--linea);border-radius:50%;background:#fff;color:var(--logo,var(--azul));display:grid;place-items:center;cursor:pointer;padding:0}
+.voz svg{width:18px;height:18px}.voz:disabled{opacity:.45;cursor:progress}.voz:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.voz.grabando{background:var(--acento);border-color:var(--acento);color:#fff;animation:voz-pulso 1.2s ease-in-out infinite}
+@keyframes voz-pulso{50%{box-shadow:0 0 0 7px rgba(226,44,44,.18)}}
+.voz-aviso{position:absolute;left:0;right:0;bottom:calc(100% + 8px);background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.14);display:flex;flex-wrap:wrap;gap:8px;z-index:5;font-size:14px}
+.voz-aviso p{margin:0;flex-basis:100%;line-height:1.4}.voz-aviso .btn{font-size:14px;padding:8px 14px}
+@media(prefers-reduced-motion:reduce){.voz.grabando{animation:none}}

@@ -4,7 +4,7 @@ Proveedor según la llave que exista (en el entorno o en el .env de la raíz; nu
   MISTRAL_API_KEY                   -> Mistral: chat en /v1/chat/completions y Document AI (OCR) en /v1/ocr
   LLM_API_KEY / INKLING_API_KEY / VELUM_API_KEY -> cualquier API compatible con OpenAI (por defecto, Inkling)
 
-Variables opcionales: LLM_BASE_URL, LLM_MODEL, OCR_MODEL, ASISTENTE_NOMBRE.
+Variables opcionales: LLM_BASE_URL, LLM_MODEL, OCR_MODEL, VOZ_MODEL, ASISTENTE_NOMBRE.
 Con DEMO_NO_ENV=1 se ignora el .env (lo usan las pruebas para correr sin modelo).
 
 El modelo nunca decide elegibilidad: redacta sobre fragmentos oficiales (su salida pasa por answer.verify)
@@ -15,6 +15,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+import uuid
 from datetime import date
 from pathlib import Path
 
@@ -50,7 +51,9 @@ else:
     LLM_URL = conf("LLM_BASE_URL", "https://inkling.velum.sh/v1")
     LLM_MODEL = conf("LLM_MODEL", "inkling-2-mini")
 OCR_MODEL = conf("OCR_MODEL", "mistral-ocr-latest")
+VOZ_MODEL = conf("VOZ_MODEL", "voxtral-mini-latest")
 DOCUMENTOS = PROVEEDOR == "mistral"  # la lectura de documentos solo existe con Mistral
+VOZ = PROVEEDOR == "mistral"         # el dictado usa Voxtral, de Mistral
 NOMBRE = conf("ASISTENTE_NOMBRE", "Adi")
 PERSONA = (Path(__file__).resolve().parent / "prompts" / "asistente.md").read_text(encoding="utf-8").replace("{nombre}", NOMBRE)
 
@@ -199,3 +202,43 @@ def leer_documento(data_uri, hoy=None):
     return {"tipo": r.get("tipo") if isinstance(r, dict) and r.get("tipo") in ("cartola_rsh", "cuenta_ahorro") else "otro",
             "campos": campos, "evidencia": {k: RUT_RE.sub("[RUT omitido]", str(v))[:200] for k, v in evidencia.items()},
             "paginas": len(ocr.get("pages", []))}
+
+
+# ---------- voz: dictar la pregunta en vez de escribirla (Voxtral) ----------
+TIPOS_AUDIO = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav", "audio/x-wav": "wav",
+               "audio/mpeg": "mp3"}  # webm lo graba Chrome y Firefox; mp4, Safari
+MAX_AUDIO = 3 * 1024 * 1024  # unos 3 minutos de voz comprimida; el portal corta la grabación al minuto
+
+
+def transcribir(data_uri):
+    """Convierte una grabación corta en texto con Voxtral. No guarda el audio. Devuelve solo texto plano,
+    sin RUT y con el mismo tope de 500 caracteres que una pregunta escrita: el texto dictado entra al chat
+    por el mismo camino y con las mismas defensas que uno tecleado."""
+    if not VOZ:
+        raise ModeloNoDisponible("el dictado necesita MISTRAL_API_KEY")
+    m = re.match(r"data:([\w/+.-]+)(?:;[\w=.+-]+)*;base64,([A-Za-z0-9+/=\s]+)$", data_uri or "")
+    if not m or m.group(1) not in TIPOS_AUDIO:
+        raise ValueError("no pudimos usar esa grabación; prueba de nuevo o escribe tu pregunta")
+    import base64
+    audio = base64.b64decode(m.group(2))
+    if len(audio) > MAX_AUDIO:
+        raise ValueError("la grabación es muy larga; cuéntalo en menos de un minuto")
+    if len(audio) < 800:
+        raise ValueError("la grabación quedó vacía; mantén presionado el botón mientras hablas")
+    limite = uuid.uuid4().hex
+    cuerpo = b"".join(
+        [f'--{limite}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+         for k, v in (("model", VOZ_MODEL), ("language", "es"))] +
+        [f'--{limite}\r\nContent-Disposition: form-data; name="file"; filename="voz.{TIPOS_AUDIO[m.group(1)]}"\r\n'
+         f"Content-Type: {m.group(1)}\r\n\r\n".encode() + audio + b"\r\n", f"--{limite}--\r\n".encode()])
+    req = urllib.request.Request(LLM_URL + "/audio/transcriptions", data=cuerpo, headers={
+        "Authorization": "Bearer " + LLAVE, "Content-Type": f"multipart/form-data; boundary={limite}",
+        "Accept": "application/json", "User-Agent": "habita-plus/0.2"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            texto = json.load(resp).get("text") or ""
+    except urllib.error.HTTPError as exc:
+        raise ModeloNoDisponible(f"el proveedor respondió {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise ModeloNoDisponible(f"sin conexión con el proveedor ({type(exc).__name__})") from None
+    return re.sub(r"\s+", " ", RUT_RE.sub("[RUT omitido]", str(texto))).strip()[:500]
