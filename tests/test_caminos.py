@@ -196,7 +196,7 @@ class SoloSiAplicaTest(unittest.TestCase):
         for campo in rules.CONTEXT_FIELDS:
             self.assertNotIn(campo, server.CAMPOS)
         limpio = server.validar_hogar({'age': 30, 'rural': 'quizás', 'has_land': {'x': 1}, 'wants_improvement': 7})
-        self.assertEqual(limpio, {'age': 30, 'cut': '', 'situacion': {'necesidad': None, 'sitio_familiar': None,
+        self.assertEqual(limpio, {'age': 30, 'cut': '', 'situacion': {'necesidad': None, 'tipo_mejora': None, 'sitio_familiar': None,
                                                                      'zona': None, 'prioridad': None}})
         r = server.chequear({'age': 30, 'rural': True, 'has_land': True, 'wants_improvement': True})
         self.assertEqual(sorted(p['key'] for p in r['programas']), sorted(ANTIGUOS))
@@ -217,12 +217,15 @@ class CuatroRutasTest(unittest.TestCase):
         for s in ({}, {'necesidad': 'mejorar', 'zona': 'rural'}, {'necesidad': 'independencia', 'sitio_familiar': 'propio', 'zona': 'rural'}):
             r = server.chequear({'age': 40, 'owns_home': True, 'rsh_percent': 40, 'savings_uf': 5, 'situacion': s})
             e = r['evaluacion']
-            self.assertEqual(e['version'], 'rutas-3')
+            self.assertEqual(e['version'], 'rutas-4')
             self.assertEqual([x['id'] for x in e['rutas']], list(rutas.RUTAS))
-            self.assertEqual(set(e['situacion']), {'necesidad', 'sitio_familiar', 'zona', 'prioridad'})
+            self.assertEqual(set(e['situacion']), {'necesidad', 'tipo_mejora', 'sitio_familiar', 'zona', 'prioridad'})
             for x in e['rutas']:
-                self.assertEqual(set(x), campos)
-                self.assertEqual(set(x['vecino']), {'nombre', 'motivo', 'pendientes', 'siguiente_paso'})
+                # lo común a toda ruta; el catálogo agrega, según la alternativa, modalidades, avisos y opción constructiva
+                self.assertLessEqual(campos | {'programa'}, set(x))
+                self.assertLessEqual(set(x) - campos, {'programa', 'modalidades', 'opcion_constructiva', 'aviso_llamado', 'aviso_requisitos'})
+                self.assertLessEqual({'nombre', 'motivo', 'pendientes', 'siguiente_paso'}, set(x['vecino']))
+                self.assertLessEqual(set(x['vecino']), {'nombre', 'motivo', 'pendientes', 'siguiente_paso', 'aviso_llamado'})
                 self.assertIn(x['estado'], ('por_verificar', 'requiere_datos', 'no_aplica'))
                 self.assertEqual(x['programas'], [p for p in r['programas'] if p['ruta'] == x['id']])
                 self.assertTrue(x['fuentes'])
@@ -326,7 +329,7 @@ class CuatroRutasTest(unittest.TestCase):
     def test_programas_sin_ruta_de_una_version_anterior_se_ubican_por_nombre(self):
         viejos = [{k: v for k, v in p.items() if k not in ('key', 'ruta')} for p in rules.check_all(H(age=30))]
         e = rutas.evaluar({'necesidad': 'arriendo'}, viejos)
-        self.assertEqual([len(r['programas']) for r in e['rutas']], [0, 4, 2, 0])
+        self.assertEqual([len(r['programas']) for r in e['rutas']], [0, 4, 2, 0, 0, 0, 0, 0, 0])
 
     def test_los_llamados_no_mueven_el_id_de_la_evaluacion(self):
         e = rutas.evaluar({'necesidad': 'mejorar', 'zona': 'rural'}, [])
@@ -467,7 +470,8 @@ class LlamadosTest(unittest.TestCase):
 
 
 class ExpedientesAnterioresTest(unittest.TestCase):
-    """Lo guardado con «rutas-1» y «rutas-2» (tres rutas, sin zona) se consulta y se orienta tal cual quedó."""
+    """Lo guardado con «rutas-1» y «rutas-2» (tres rutas, sin zona) y con «rutas-3» (cuatro rutas, con zona) se
+    consulta y se orienta tal cual quedó, también con el catálogo ampliado de «rutas-4»."""
     HOGAR = {'age': 34, 'family_size': 3, 'rsh_percent': 40, 'savings_uf': 12, 'savings_account_months': 14,
              'monthly_income_uf': 14, 'owns_home': False}
     SITUACION = {'necesidad': 'independencia', 'sitio_familiar': 'si', 'prioridad': 'cuidados'}
@@ -485,7 +489,8 @@ class ExpedientesAnterioresTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def guardar_como(self, version, situacion=None):
-        """Crea un caso y lo deja como lo guardaba esa versión: tres rutas, sin zona, programas sin clave ni ruta."""
+        """Crea un caso y lo deja como lo guardaba esa versión. «rutas-1» y «rutas-2»: tres rutas, sin zona,
+        programas sin clave ni ruta. «rutas-3»: cuatro rutas con zona, sin lo que agregó el catálogo de «rutas-4»."""
         r = self.client.post('/api/casos', json={'cut': '13127', 'hogar': self.HOGAR, 'situacion': situacion or self.SITUACION,
                                                  'contacto': {'nombre': 'Familia ficticia', 'telefono': '900000000'}, 'autoriza': True})
         self.assertEqual(r.status_code, 200, r.text)
@@ -494,21 +499,28 @@ class ExpedientesAnterioresTest(unittest.TestCase):
 
         def sin_nuevo(programas):
             return [{k: v for k, v in p.items() if k not in ('key', 'ruta')} for p in programas if p['key'] in ANTIGUOS]
-        caso['programas'] = sin_nuevo(caso['programas'])
         e = caso['evaluacion']
         e.pop('id')
         e['version'] = version
-        e['situacion'].pop('zona')
-        caso['situacion'].pop('zona', None)
-        e['rutas'] = [x for x in e['rutas'] if x['id'] != 'mejorar']
+        e.pop('destacadas')                       # nada de esto existía antes de «rutas-4»
+        e['situacion'].pop('tipo_mejora'); caso['situacion'].pop('tipo_mejora', None)
+        tres = version in ('rutas-1', 'rutas-2')
+        e['rutas'] = [x for x in e['rutas'] if x['id'] in ('sitio_familiar', 'otra_vivienda', 'arriendo') + (() if tres else ('mejorar',))]
         for x in e['rutas']:
-            x['programas'] = sin_nuevo(x['programas'])
+            for nuevo in ('programa', 'modalidades', 'opcion_constructiva', 'aviso_llamado', 'aviso_requisitos'):
+                x.pop(nuevo, None)
+        if tres:
+            caso['programas'] = sin_nuevo(caso['programas'])
+            e['situacion'].pop('zona')
+            caso['situacion'].pop('zona', None)
+            for x in e['rutas']:
+                x['programas'] = sin_nuevo(x['programas'])
+                if version == 'rutas-1':
+                    x.pop('vecino')
             if version == 'rutas-1':
-                x.pop('vecino')
-        if version == 'rutas-1':
-            e.pop('vecino')
-        if e['situacion']['necesidad'] == 'mejorar':      # antes no había ruta sugerida para mejorar
-            e['sugerida'] = None
+                e.pop('vecino')
+            if e['situacion']['necesidad'] == 'mejorar':      # antes no había ruta sugerida para mejorar
+                e['sugerida'] = None
         e['id'] = huella(e)
         server.guardar_casos(raw)
         return r.json()['codigo'], copy.deepcopy(e)
@@ -519,15 +531,17 @@ class ExpedientesAnterioresTest(unittest.TestCase):
                      'siguiente_paso': 'Revisar antecedentes del terreno.', 'responsable': 'Funcionaria demo'}, **cambios)
 
     def test_se_consultan_y_orientan_con_su_id_original(self):
-        for version in ('rutas-1', 'rutas-2'):
+        for version in ('rutas-1', 'rutas-2', 'rutas-3'):
             with self.subTest(version=version):
                 server.guardar_casos([])
                 codigo, antigua = self.guardar_como(version)
                 with patch.object(server.rutas, 'evaluar', side_effect=AssertionError('No recalcular')):
                     c = self.client.get('/api/casos?cut=13127').json()['casos'][0]
                     self.assertEqual(c['evaluacion'], antigua)
-                    self.assertEqual((c['evaluacion']['version'], len(c['evaluacion']['rutas'])), (version, 3))
-                    self.assertNotIn('zona', c['evaluacion']['situacion'])
+                    self.assertEqual((c['evaluacion']['version'], len(c['evaluacion']['rutas'])), (version, 4 if version == 'rutas-3' else 3))
+                    self.assertEqual('zona' in c['evaluacion']['situacion'], version == 'rutas-3')
+                    self.assertTrue(c['evaluacion_actualizable'])          # se ofrece actualizar, no se hace sola
+                    self.assertEqual(c['trabajo']['estado'], 'por_revisar')  # la mesa de trabajo lee el expediente antiguo
                     consulta = self.client.post(f'/api/casos/{codigo}/consulta', json={'telefono4': '0000'}).json()
                     self.assertEqual(consulta['preliminar']['evaluacion'], antigua)
                     r = self.client.post(f'/api/casos/{codigo}/orientacion', json=self.decision(c))
@@ -555,7 +569,7 @@ class ExpedientesAnterioresTest(unittest.TestCase):
                                                  'contacto': {'nombre': 'Familia ficticia', 'telefono': '900000000'}, 'autoriza': True})
         self.assertEqual(r.status_code, 200, r.text)
         c = self.client.get('/api/casos?cut=13127').json()['casos'][0]
-        self.assertEqual((c['lista'], c['situacion']['zona'], c['evaluacion']['version']), ('listo', 'urbana', 'rutas-3'))
+        self.assertEqual((c['lista'], c['situacion']['zona'], c['evaluacion']['version']), ('listo', 'urbana', 'rutas-4'))
         self.assertIn('DS 27', c['detalle'])
         r = self.client.post(f"/api/casos/{c['codigo']}/orientacion", json=self.decision(c, ruta_id='mejorar'))
         self.assertEqual(r.status_code, 200, r.text)

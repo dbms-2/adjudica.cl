@@ -93,3 +93,13 @@ test('ser dueño cierra también el arriendo, y no serlo tiene su propia recomen
   const m = { evaluacion: { sugerida: 'mejorar' }, programas: [{ ...P('ds27', 'mejorar', 'no_cumple', ['Ser propietario o asignatario de la vivienda que se quiere mejorar']), faltas: [{ tipo: 'no_propietario', texto: '' }] }] }
   assert.deepEqual(recomendaciones(m, { rsh_percent: 50 }).map(x => x.tipo), ['no_propietario'])
 })
+
+test('reparar, ampliar y adaptar usan los programas de mejoramiento del camino sugerido', () => {
+  for (const sugerida of ['mejoramiento', 'ampliacion', 'adecuacion']) {
+    const r = { evaluacion: { sugerida }, programas: [P('ds52', 'arriendo', 'cumple_requisitos_basicos'), P('ds27', 'mejorar', 'cumple_requisitos_basicos')] }
+    assert.equal(programaObjetivo(r).key, 'ds27', sugerida)
+    assert.ok(documentos(r, {}).some(d => /papeles de la vivienda que quieres mejorar/.test(d)), sugerida)
+  }
+  const danos = { evaluacion: { sugerida: 'diagnostico_reconstruccion' }, programas: [] }
+  assert.ok(documentos(danos, {}).some(d => /papeles de la vivienda/.test(d)))
+})

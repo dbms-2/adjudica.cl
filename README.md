@@ -10,7 +10,7 @@ Backend en **FastAPI** (`server.py`), frontend en **React + Vite** (`web/`), orq
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 (cd web && npm install && npm run build)     # compila el frontend a web/dist
 .venv/bin/python server.py --puerto 8040     # sirve la API y el frontend compilado
-./probar.sh                                  # prueba de humo, 40 chequeos
+./probar.sh                                  # prueba de humo del flujo de demo
 ```
 
 Para desarrollar con recarga en caliente, en dos terminales:
@@ -31,7 +31,7 @@ El frontend son tres páginas independientes, cada una con su carpeta en `web/sr
 ## Qué es real y qué no
 
 - Reales: cifras por comuna y unidad vecinal (MINVU, Censo 2024, Registro Social de Hogares), reglas de programas (ChileAtiende) y plazos con cita literal (BCN).
-- De ejemplo: los hogares del catastro (va plegado en la bandeja) y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
+- De ejemplo: los hogares del catastro (alimentan el escenario hipotético; ya no se listan en la bandeja) y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
 - Propios del sistema: los casos que los vecinos envían desde `/habita`, la orientación que la oficina aprueba o modifica (con motivo, responsable y versión de reglas) y el seguimiento que anota (estado y notas). La familia vuelve con su código y los 4 últimos dígitos del teléfono y ve la orientación revisada y su siguiente paso. El funcionario entra con un ingreso simulado (usuario `funcionaria.recoleta`, clave `demo2026`, ya escritos: basta Enter); la comuna viene con la cuenta y su nombre firma las orientaciones. No hay autenticación real. El vecino elige su comuna en la primera pregunta y su caso llega a esa oficina. Se guardan en `datos_locales/casos.json`, que no se sube; para vaciar la bandeja antes de una demo, borra ese archivo.
 - Probado con Mistral real el 2026-12-06: el asistente (`mistral-medium-latest`, 7 de 8 preguntas de prueba con cita verificada) y la lectura de una cartola ficticia en PDF. Sin probar: cartolas reales ni fotos tomadas con celular. `pruebas/mistral_falso.py` simula el proveedor para probar sin llave.
 - `preparar_datos.py`, `territorio/construir.py` y `territorio/catastro.py` regeneran `datos_demo/` desde datos crudos que no están en este repositorio.
@@ -62,21 +62,44 @@ Documentos de diseño e investigación en `docs/`.
 
 ## Orientación familiar y revisión humana
 
-En `/habita`, el mismo formulario pregunta necesidad, posible sitio familiar (solo al buscar independencia)
-y prioridad de cercanía. El resultado y la ficha municipal comparan tres rutas: sitio familiar, otra vivienda
-y apoyo de arriendo. Los requisitos básicos siguen separados. No hay pantallas nuevas.
+En `/habita`, el formulario pregunta necesidad y prioridad de cercanía. Solo al buscar independencia
+pregunta por un terreno (propio o de un familiar); solo al pedir mejoras pregunta si necesita reparación,
+ampliación, accesibilidad o evaluación de daños graves. A todos pregunta si viven en ciudad o en zona rural.
+No se agregan pantallas.
 
-`motor/rutas.py` aplica una política explícita del prototipo, no una regla de asignación del MINVU:
-si declara sitio y prioridad de cercanía, propone comenzar por revisarlo; si necesita arriendo, por arriendo;
-si necesita independencia en otros casos, por otra vivienda. Si falta la necesidad no prioriza; si pide
-mejoramiento, informa que ninguna de estas tres rutas lo resuelve por sí sola. Los desconocidos permanecen pendientes.
-La ubicación del sitio, los derechos sobre él, su factibilidad y la modalidad DS49 deben verificarse humanamente.
-Las fuentes describen las alternativas; no certifican esta política ni suponen llamados abiertos.
+`motor/rutas.py` (versión `rutas-4`) compara alternativas del catálogo `motor/rutas_catalogo.json`:
+la ruta general de mejorar o ampliar (DS27, o DS10 en zona rural); reparación, ampliación y adecuación DS27; sitio familiar DS49 (sitio propio, densificación o pequeño
+condominio); compra de vivienda existente; apoyo de arriendo; proyecto en terreno nuevo; y diagnóstico
+técnico para daños graves, aún sin programa determinado. La industrialización se muestra como opción
+constructiva condicionada al proyecto y llamado, no como subsidio independiente.
 
-La oficina selecciona una ruta evaluada y deja motivo y siguiente paso. Se conservan la evaluación completa,
-fuentes, versión y todas las revisiones; una revisión obsoleta devuelve 409. La familia consulta la orientación
-y los pendientes con su código. Esto no adjudica subsidios ni demuestra ahorros de tiempo o mejores resultados.
-Banco de suelo, scraping, mapa avanzado e integraciones con registros oficiales quedan fuera de este cambio.
+El resultado muestra hasta tres alternativas pertinentes y pliega las demás. Cada alternativa trae su texto
+técnico para la oficina y el mismo contenido en «tú» para la familia. Los requisitos básicos siguen separados de
+la orientación: el chequeo de compra y arriendo no se reutiliza como elegibilidad de DS27 ni de construcción; los
+programas de mejoramiento (DS27, DS10) y de sitio propio se evalúan solo cuando aplican al caso y se muestran
+dentro de su alternativa como chequeo básico, no como elegibilidad. Los expedientes guardados con versiones
+anteriores (`rutas-1` a `rutas-3`) se leen tal cual; actualizarlos es una acción explícita de la oficina.
+El llamado nacional DS27 2026 consultado figura cerrado y con resultados; se muestra esta limitación.
+No se prometen montos, cupos, plazos ni disponibilidad. Las fuentes oficiales describen las alternativas,
+pero no certifican la política de orientación del prototipo. Los desconocidos permanecen pendientes.
+
+La oficina selecciona una ruta evaluada y deja motivo y siguiente paso. Se conservan la evaluación,
+fuentes, versión y revisiones; una revisión obsoleta devuelve 409. En expedientes con catálogo antiguo,
+«Actualizar alternativas» recalcula explícitamente y conserva la evaluación anterior. Una orientación
+previa queda pendiente de nueva revisión; la familia ve ese estado al consultar con su código.
+Esto no adjudica subsidios ni demuestra ahorros de tiempo o mejores resultados habitacionales.
+Banco de suelo, scraping, mapa avanzado e integraciones con registros oficiales quedan fuera del cambio.
+
+La bandeja municipal organiza el trabajo por necesidad y estado de gestión: por revisar, esperando
+antecedentes, evaluación técnica, listo para orientar, revisar alternativa, orientado o derivado.
+Cada antecedente puede quedar pendiente, confirmado o desfavorable; resolverlo exige una referencia
+escrita por quien revisa. La siguiente acción conserva responsable, instrucciones para la familia,
+motivo y evidencia. No se envían solicitudes automáticamente a otras instituciones.
+
+La ficha muestra un expediente a la vez. El contexto comunal incluye una distribución de las necesidades
+de los casos recibidos, separada de las estimaciones poblacionales. El chequeo de compra/arriendo queda
+como referencia complementaria; no clasifica ni ordena la nueva bandeja. La consulta familiar muestra
+el siguiente paso actual sin exponer las referencias internas de verificación.
 
 Guion y verificación reproducible: [demo de rutas](docs/demo-rutas.md).
 
@@ -122,12 +145,15 @@ oficial, que traiga una cifra sin cita o que prometa elegibilidad. La página mu
 ```sh
 uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
 .venv/bin/python server.py            # http://localhost:8000 (requiere web/dist: cd web && npm install && npm run build)
-./probar.sh                           # prueba de humo: 40 chequeos (P=8941 ./probar.sh para otro puerto)
+./probar.sh                           # prueba de humo del flujo de demo (P=8941 ./probar.sh para otro puerto)
+.venv/bin/pip install -r requirements-dev.txt    # dependencias adicionales para pruebas
 .venv/bin/python -m unittest discover -s tests -v  # contratos de rutas, persistencia y revisión
-node --test web/src/habita/datos.test.js          # preguntas condicionales y separación de datos
+npm test --prefix web                          # preguntas condicionales y bandeja municipal
 .venv/bin/python motor/plazos.py      # plazos: citas literales contra el corpus y casos vigente, por vencer, vencido
 .venv/bin/python motor/plazos.py ds01 2025-03-10   # un cálculo suelto por terminal
 ```
+
+La plantilla `docs/ci-github-actions.yml` está preparada, pero el CI de GitHub todavía no está activo. Para activarlo, una persona con permiso para administrar workflows debe copiarla a `.github/workflows/ci.yml`. Verifica cada push y pull request a `main`: pruebas de Python y JavaScript, compilación del frontend, cobertura mínima del 80% para rutas y gestión municipal, y prueba de integración HTTP. Usa casos temporales y funciona sin credenciales de proveedores IA. El chequeo territorial que requiere datos crudos externos se omite cuando estos no están disponibles.
 
 Plazos por API: `curl -X POST localhost:8000/api/plazo -d '{"programa":"ds01","fecha":"2025-03-10"}'`
 (`fecha` acepta `AAAA-MM-DD` o `AAAA-MM`; `hoy` es opcional y solo sirve para pruebas reproducibles).

@@ -3,6 +3,8 @@
 // Las recomendaciones se deducen de las razones que entrega el motor de reglas: `faltas` (cada razón como dato)
 // y, en resultados guardados antes de que existiera, el texto de `fails` leído con expresiones regulares.
 
+import { grupoRuta } from './datos.js'
+
 const CUMPLE = 'cumple_requisitos_basicos'
 const num = t => Number(String(t).replace(',', '.'))
 
@@ -10,7 +12,7 @@ const num = t => Number(String(t).replace(',', '.'))
    si no hay, uno que cumpla en cualquier camino; si no, el del camino sugerido al que le falta menos. */
 export const programaObjetivo = r => {
   const ps = r?.programas || [], sugerida = r?.evaluacion?.sugerida
-  const delCamino = ps.filter(p => p.ruta === sugerida)
+  const delCamino = ps.filter(p => p.ruta === grupoRuta(sugerida))
   const menosFaltas = lista => [...lista].sort((a, b) => (a.fails?.length || 0) + (a.missing?.length || 0) - (b.fails?.length || 0) - (b.missing?.length || 0))[0]
   return delCamino.find(p => p.status === CUMPLE) || ps.find(p => p.status === CUMPLE) || menosFaltas(delCamino.length ? delCamino : ps) || null
 }
@@ -46,7 +48,7 @@ const uf = n => Number(n).toLocaleString('es-CL', { maximumFractionDigits: 2 })
 export const recomendaciones = (r, hogar = {}, valorUf = null) => {
   const ps = r?.programas || [], objetivo = programaObjetivo(r)
   // Solo cuentan las faltas del camino sugerido: lo que le falta a un subsidio de otro camino no es tarea de esta persona.
-  const sugerida = r?.evaluacion?.sugerida, delCamino = ps.filter(p => p.ruta === sugerida)
+  const sugerida = r?.evaluacion?.sugerida, delCamino = ps.filter(p => p.ruta === grupoRuta(sugerida))
   const orden = [objetivo, ...(delCamino.length ? delCamino : ps).filter(p => p !== objetivo)].filter(Boolean)
   const vistas = new Set(), lista = []
   const agregar = (tipo, rec) => { if (!vistas.has(tipo)) { vistas.add(tipo); lista.push({ tipo, ...rec }) } }
@@ -129,7 +131,7 @@ export const documentos = (r, hogar = {}) => {
   if (!p || !/arriendo/i.test(p.program) || (hogar.savings_uf || 0) > 0) lista.push('El comprobante de tu cuenta de ahorro para la vivienda, con el saldo y la fecha en que la abriste.')
   if ((hogar.family_size || 1) > 1) lista.push('La cédula de cada persona que postula contigo. Todas deben aparecer en tu Registro Social de Hogares.')
   if (sugerida === 'sitio_familiar') lista.push('Los papeles del terreno, que muestren de quién es. La oficina te dice cuáles sirven.')
-  if (sugerida === 'mejorar') lista.push('Los papeles de la vivienda que quieres mejorar, que muestren que es tuya o que puedes disponer de ella. La oficina te dice cuáles sirven.')
+  if (grupoRuta(sugerida) === 'mejorar' || sugerida === 'diagnostico_reconstruccion') lista.push('Los papeles de la vivienda que quieres mejorar, que muestren que es tuya o que puedes disponer de ella. La oficina te dice cuáles sirven.')
   if (sugerida === 'arriendo') lista.push('Un comprobante de tus ingresos (por ejemplo liquidaciones de sueldo, boletas de honorarios o el comprobante de pago de tu pensión).')
   return lista
 }

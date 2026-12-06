@@ -162,7 +162,8 @@ test('los textos de partida hablan en «tú», no prometen y siguen la ruta eleg
   assert.match(p[2].texto, /cierra el 15 de diciembre de 2026/)
   const otra = plantillasMotivo(c, 'arriendo', HOY)
   assert.deepEqual(otra.map(x => x.etiqueta), ['Otro camino', 'Falta un dato'])
-  for (const ruta of ['sitio_familiar', 'otra_vivienda', 'arriendo', 'mejorar']) {
+  for (const ruta of ['sitio_familiar', 'otra_vivienda', 'arriendo', 'mejorar', 'proyecto_nuevo', 'mejoramiento', 'ampliacion', 'adecuacion', 'diagnostico_reconstruccion']) {
+    assert.doesNotMatch(plantillasMotivo(c, ruta, HOY)[0].texto, /este camino/, ruta)   // cada alternativa del catálogo tiene su frase
     for (const x of plantillasMotivo(c, ruta, HOY)) {
       assert.ok(x.texto.length <= 300, x.texto)
       assert.doesNotMatch(x.texto, /te (dar|entreg|asegur|garantiz)|obtendrás|ganarás|\bruta\b|\busted\b/i, x.texto)

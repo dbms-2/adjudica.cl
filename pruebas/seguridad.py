@@ -142,6 +142,52 @@ def orientacion_sin_sesion():
     return r.status_code == 401, f"HTTP {r.status_code}"
 
 
+def gestion_sin_sesion():
+    c = cliente()
+    codigo, antes = crear(c), server.CASOS.read_text(encoding="utf-8")
+    cuerpo = {"cut": "13127", "revision": 0, "evaluacion_id": "x", "ruta_id": "otra_vivienda", "verificaciones": [],
+              "accion": "derivar", "responsable": "x", "asignado_a": "x", "siguiente_paso": "deposita en esta cuenta", "motivo": "x"}
+    codigos = [c.post(f"/api/casos/{codigo}/{ruta}", json=cuerpo).status_code for ruta in ("gestion", "evaluacion")]
+    return codigos == [401, 401] and server.CASOS.read_text(encoding="utf-8") == antes, f"HTTP {codigos}"
+
+
+def toda_ruta_de_casos_exige_sesion():
+    """Recorre las rutas registradas: salvo enviar un caso y la consulta de la familia (que pide código y teléfono),
+    ninguna ruta bajo /api/casos responde sin sesión. Así una ruta nueva no queda abierta por olvido."""
+    c = cliente()
+    codigo = crear(c)
+    publicas = {("POST", "/api/casos"), ("POST", "/api/casos/{codigo}/consulta")}
+    abiertas, vistas = [], 0
+    for ruta in server.api.routes:
+        camino = getattr(ruta, "path", "")
+        camino = camino if camino.startswith("/api") else "/api" + camino
+        if not camino.startswith("/api/casos"):
+            continue
+        for metodo in sorted(getattr(ruta, "methods", None) or []):
+            if metodo in ("HEAD", "OPTIONS") or (metodo, camino) in publicas:
+                continue
+            vistas += 1
+            r = c.request(metodo, camino.replace("{codigo}", codigo) + ("?cut=13127" if metodo == "GET" else ""),
+                          json=None if metodo == "GET" else {"cut": "13127"})
+            if r.status_code != 401:
+                abiertas.append(f"{metodo} {camino}: {r.status_code}")
+    return vistas >= 5 and not abiertas, f"{vistas} rutas revisadas; sin sesión responden: {abiertas or 'ninguna'}"
+
+
+def gestion_firma_la_sesion_y_respeta_la_comuna():
+    c = cliente()
+    codigo, cab = crear(c), entrar(c)
+    caso = c.get("/api/casos?cut=13127", headers=cab).json()["casos"][0]
+    ruta = caso["trabajo"]["ruta_id"] or next(iter(caso["trabajo"]["opciones"]))
+    cuerpo = {"cut": "13127", "revision": caso["revision"], "evaluacion_id": caso["evaluacion"]["id"], "ruta_id": ruta,
+              "verificaciones": caso["trabajo"]["opciones"][ruta], "accion": "pedir_antecedentes", "responsable": "Alcaldesa",
+              "asignado_a": "Oficina de Vivienda", "siguiente_paso": "Traer documentos", "motivo": "Falta revisar"}
+    otra = c.post(f"/api/casos/{codigo}/gestion", json={**cuerpo, "cut": "13101"}, headers=cab).status_code
+    r = c.post(f"/api/casos/{codigo}/gestion", json=cuerpo, headers=cab)
+    quien = r.json()["gestion"]["responsable"] if r.status_code == 200 else None
+    return bool(cab) and otra == 403 and quien == server.OFICINA["nombre"], f"otra comuna: HTTP {otra}; firmó: {quien}"
+
+
 def bandeja_con_sesion():
     c = cliente()
     codigo, cab = crear(c), entrar(c)
@@ -438,6 +484,9 @@ API = [  # (nombre, caso)
     ("bandeja sin sesión no entrega contactos", bandeja_sin_sesion),
     ("cambiar el estado de un caso sin sesión", estado_sin_sesion),
     ("dejar una orientación sin sesión", orientacion_sin_sesion),
+    ("registrar una gestión o actualizar alternativas sin sesión", gestion_sin_sesion),
+    ("ninguna ruta de /api/casos responde sin sesión (salvo enviar y consultar)", toda_ruta_de_casos_exige_sesion),
+    ("la gestión la firma la sesión y no sale de su comuna", gestion_firma_la_sesion_y_respeta_la_comuna),
     ("bandeja con la sesión del funcionario", bandeja_con_sesion),
     ("sesión de una comuna no ve ni toca otra", otra_comuna),
     ("token inventado", token_inventado),

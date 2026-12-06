@@ -82,7 +82,8 @@ class RegistroTest(unittest.TestCase):
         self.assertIsNone(next(p for p in s['preguntas'] if p['pregunta'] == 'age')['tasa_ns'])  # sin datos no hay tasa
         self.assertEqual(s['chequeos']['total'], 4)
         self.assertEqual(s['chequeos']['tasa_con_programa'], 0.75)
-        self.assertEqual(s['chequeos']['rutas'], {'sitio_familiar': 0, 'otra_vivienda': 0, 'arriendo': 1, 'mejorar': 2, 'ninguna': 1})
+        self.assertEqual(s['chequeos']['rutas'], {'sitio_familiar': 0, 'otra_vivienda': 0, 'arriendo': 1, 'mejorar': 2, 'proyecto_nuevo': 0, 'mejoramiento': 0,
+                                                 'ampliacion': 0, 'adecuacion': 0, 'diagnostico_reconstruccion': 0, 'ninguna': 1})
         self.assertEqual((s['casos']['orientados'], s['casos']['revisiones']), (1, 2))
 
     def test_percentiles(self):

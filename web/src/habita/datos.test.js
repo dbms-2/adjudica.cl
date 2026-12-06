@@ -12,12 +12,12 @@ test('el terreno solo se pregunta si se busca independencia', () => {
 test('cambiar la necesidad no arrastra terreno ni preferencias a las reglas de requisitos', () => {
   const r = separarRespuestas({ cut: '13127', age: 34, necesidad: 'arriendo', sitio_familiar: 'si', prioridad: 'colegio' })
   assert.deepEqual(r.hogar, { age: 34 })
-  assert.deepEqual(r.situacion, { necesidad: 'arriendo', sitio_familiar: null, zona: null, prioridad: 'colegio' })
+  assert.deepEqual(r.situacion, { necesidad: 'arriendo', tipo_mejora: null, sitio_familiar: null, zona: null, prioridad: 'colegio' })
   assert.equal(r.cut, '13127')
 })
 
 test('las respuestas desconocidas se conservan como desconocidas', () => {
-  assert.deepEqual(separarRespuestas({}).situacion, { necesidad: null, sitio_familiar: null, zona: null, prioridad: null })
+  assert.deepEqual(separarRespuestas({}).situacion, { necesidad: null, tipo_mejora: null, sitio_familiar: null, zona: null, prioridad: null })
   assert.equal(separarRespuestas({ necesidad: 'independencia', sitio_familiar: 'no' }).situacion.sitio_familiar, 'no')
 })
 
@@ -174,14 +174,18 @@ test('el terreno tiene tres opciones: propio, de un familiar o no hay', () => {
 test('la zona y el terreno propio van en la situación y no entran a las reglas de requisitos', () => {
   const r = separarRespuestas({ cut: '13127', age: 50, owns_home: false, necesidad: 'independencia', sitio_familiar: 'propio', zona: 'rural', prioridad: 'trabajo' })
   assert.deepEqual(r.hogar, { age: 50, owns_home: false })
-  assert.deepEqual(r.situacion, { necesidad: 'independencia', sitio_familiar: 'propio', zona: 'rural', prioridad: 'trabajo' })
+  assert.deepEqual(r.situacion, { necesidad: 'independencia', tipo_mejora: null, sitio_familiar: 'propio', zona: 'rural', prioridad: 'trabajo' })
   const m = separarRespuestas({ necesidad: 'mejorar', sitio_familiar: 'propio', zona: 'urbana' })
-  assert.deepEqual(m.situacion, { necesidad: 'mejorar', sitio_familiar: null, zona: 'urbana', prioridad: null })
+  assert.deepEqual(m.situacion, { necesidad: 'mejorar', tipo_mejora: null, sitio_familiar: null, zona: 'urbana', prioridad: null })
   assert.equal(separarRespuestas({ necesidad: 'arriendo', zona: null }).situacion.zona, null)
 })
 
 test('para mejorar la vivienda cambian las explicaciones, no las preguntas ni sus valores', () => {
-  const normal = preguntasPara({ necesidad: 'arriendo' }), mejorar = preguntasPara({ necesidad: 'mejorar' })
+  // quien quiere mejorar recibe una sola pregunta más (qué cambio necesita); las demás son las mismas
+  const normal = preguntasPara({ necesidad: 'arriendo' }), todas = preguntasPara({ necesidad: 'mejorar' })
+  assert.deepEqual(todas.filter(p => !normal.some(n => n.k === p.k)).map(p => [p.k, Boolean(p.extra)]), [['tipo_mejora', true]])
+  assert.equal(todas.findIndex(p => p.k === 'tipo_mejora'), todas.findIndex(p => p.k === 'necesidad') + 1)
+  const mejorar = todas.filter(p => p.k !== 'tipo_mejora')
   assert.deepEqual(mejorar.map(p => p.k), normal.map(p => p.k))
   assert.deepEqual(mejorar.map(p => p.op), normal.map(p => p.op))
   const de = (lista, k) => lista.find(p => p.k === k)
@@ -290,5 +294,18 @@ test('cada programa, también los nuevos, tiene su explicación en el glosario',
   const titulos = Object.values(GLOSARIO).map(g => g[0])
   assert.equal(new Set(titulos).size, titulos.length)
   for (const p of PREGUNTAS) if (p.g) assert.ok(GLOSARIO[p.g], p.k)
-  assert.deepEqual(Object.keys(NOMBRE_RUTA).sort(), ['arriendo', 'mejorar', 'otra_vivienda', 'sitio_familiar'])
+  assert.deepEqual(Object.keys(NOMBRE_RUTA).sort(), ['adecuacion', 'ampliacion', 'arriendo', 'diagnostico_reconstruccion', 'mejoramiento', 'mejorar', 'otra_vivienda', 'proyecto_nuevo', 'sitio_familiar'])
+})
+
+test('precisa la mejora solo si la familia quiere intervenir su vivienda', () => {
+  assert.ok(preguntasPara({ necesidad:'mejorar' }).some(p => p.k==='tipo_mejora'))
+  assert.ok(!preguntasPara({ necesidad:'independencia' }).some(p => p.k==='tipo_mejora'))
+  const a = separarRespuestas({ necesidad:'mejorar',tipo_mejora:'ampliar',owns_home:true })
+  assert.equal(a.situacion.tipo_mejora,'ampliar')
+  assert.deepEqual(a.hogar,{owns_home:true})
+  assert.equal(separarRespuestas({ necesidad:'arriendo',tipo_mejora:'ampliar' }).situacion.tipo_mejora,null)
+  // el avance guardado tampoco arrastra el tipo de mejora a otra necesidad, y «No lo sé todavía» se conserva
+  assert.deepEqual(limpiarRespuestas({ necesidad:'arriendo',tipo_mejora:'ampliar' }),{ necesidad:'arriendo' })
+  assert.deepEqual(limpiarRespuestas({ necesidad:'mejorar',tipo_mejora:null }),{ necesidad:'mejorar',tipo_mejora:null })
+  assert.deepEqual(limpiarRespuestas({ necesidad:'mejorar',tipo_mejora:'demoler' }),{ necesidad:'mejorar' })
 })

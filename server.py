@@ -1,8 +1,8 @@
 """Demo: orientador de subsidios de vivienda. API con FastAPI; el frontend React vive en web/.
 
 Tres piezas, separadas a propósito:
-  /api/chequeo   reglas en código (motor/rules.py): qué requisitos cumple el hogar y qué le falta; las cuatro
-                 rutas (motor/rutas.py) y los llamados abiertos hoy por ruta (motor/llamados.py).
+  /api/chequeo   reglas en código (motor/rules.py): qué requisitos cumple el hogar y qué le falta; las
+                 alternativas del catálogo (motor/rutas.py) y los llamados abiertos hoy por ruta (motor/llamados.py).
   /api/pregunta  búsqueda en decretos y fichas oficiales; si hay modelo, redacta y un verificador
                  comprueba que cada cita exista literal en la fuente. Sin modelo, muestra los fragmentos.
   /api/comuna    cifras y proyectos de la comuna desde tablas (datos_demo/territorio.json).
@@ -15,6 +15,8 @@ Tres piezas, separadas a propósito:
   /api/oficina/sesion             ingreso del funcionario: la bandeja y sus cambios exigen esa sesión.
   /api/casos/{codigo}             la oficina anota estado y notas.
   /api/casos/{codigo}/orientacion la oficina aprueba o modifica la orientación, con motivo y responsable.
+  /api/casos/{codigo}/gestion     la oficina registra antecedentes revisados y el siguiente paso (motor/gestion.py).
+  /api/casos/{codigo}/evaluacion  la oficina actualiza las alternativas de un expediente antiguo, sin borrar su historial.
   /api/casos/{codigo}/consulta    la familia ve su orientación con el código y los 4 últimos dígitos del teléfono.
   /api/evento    pasos del recorrido que cuenta el navegador; /api/metricas  agregados de uso para la oficina.
                  Solo contadores y categorías de una lista cerrada, sin datos de personas (motor/metricas.py).
@@ -57,6 +59,7 @@ import plazos  # noqa: E402
 import retrieval as R  # noqa: E402
 import rules  # noqa: E402
 import rutas  # noqa: E402
+import gestion  # noqa: E402
 
 DATOS = AQUI / "datos_demo"
 CHUNKS = R.load_chunks(str(DATOS / "chunks.jsonl"))
@@ -508,6 +511,16 @@ def lectura_firmada(texto):
     return {"texto": texto, "firma": firma} if firma else None
 
 
+def llamados_por_ruta(evaluacion, hoy=None):
+    """{ruta_id: llamados abiertos hoy} para las rutas de una evaluación, con el filtro que ve la familia (su zona,
+    sin los cortes solo para grupos). Reparar, ampliar y adaptar comparten los llamados de mejoramiento
+    (`rutas.grupo`); una evaluación antigua solo recibe llamados para las rutas que tiene."""
+    ids = [r["id"] for r in (evaluacion or {}).get("rutas") or []]
+    abiertos = llamados.abiertos(hoy, {rutas.grupo(i) for i in ids},
+                                 zona=((evaluacion or {}).get("situacion") or {}).get("zona"), grupos=False)
+    return {i: abiertos[rutas.grupo(i)] for i in ids}
+
+
 @api.post("/chequeo")
 async def api_chequeo(request: Request):
     datos = await cuerpo_json(request)
@@ -518,8 +531,7 @@ async def api_chequeo(request: Request):
     r = chequear(validar_hogar(datos))
     e = r["evaluacion"]  # se firma lo mismo que ve el vecino: el resumen en «tú» más el cierre de adi.jsx
     # Los llamados van en la raíz y no dentro de `evaluacion`: cambian con el calendario y no deben mover su id.
-    salida = {**r, "llamados": llamados.abiertos(hoy, [ruta["id"] for ruta in e["rutas"]],
-                                                 zona=(e.get("situacion") or {}).get("zona"), grupos=False),
+    salida = {**r, "llamados": llamados_por_ruta(e, hoy),
               "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
     metricas.chequeo_hecho(salida)
     return salida
@@ -624,8 +636,10 @@ def ahora():
 
 def con_evaluacion(caso):
     """Compatibilidad con expedientes antiguos: no inventar respuestas ni rehacer decisiones."""
-    return {**caso, "revision": caso.get("revision", 0),
-            "evaluacion": caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])}
+    evaluacion = caso.get("evaluacion") or rutas.evaluar(caso.get("situacion"), caso["programas"])
+    return {**caso, "revision": caso.get("revision", 0), "evaluacion": evaluacion,
+            "evaluacion_actualizable": evaluacion["version"] != rutas.VERSION,
+            "trabajo": gestion.vista(caso, evaluacion)}
 
 
 NINGUNO_MEJORAR = "No cumple los requisitos básicos de los programas de mejoramiento cargados."
@@ -667,13 +681,18 @@ def detalle_familia(detalle):
 
 def orientacion_familia(o):
     """La orientación de la oficina, con el nombre de la ruta y lo pendiente en las palabras del vecino.
-    Salen de la evaluación guardada con esa revisión; un expediente antiguo conserva el texto técnico."""
+    Salen de la evaluación guardada con esa revisión; un expediente antiguo conserva el texto técnico.
+    Si la gestión dejó solo los pendientes sin confirmar, se traduce cada uno y no se agregan los ya confirmados."""
     salida = {k: o.get(k) for k in ("decision", "ruta", "ruta_id", "motivo", "siguiente_paso", "fecha",
-                                    "version_reglas", "pendientes", "fuentes")}
+                                    "version_reglas", "version_rutas", "pendientes", "fuentes")}
     rutas_vistas = (o.get("evaluacion") or {}).get("rutas") or []
-    vecino = next((r.get("vecino") for r in rutas_vistas if r.get("id") == o.get("ruta_id")), None) or {}
+    ruta = next((r for r in rutas_vistas if r.get("id") == o.get("ruta_id")), None) or {}
+    vecino = ruta.get("vecino") or {}
     salida["ruta"] = vecino.get("nombre") or salida["ruta"]
-    salida["pendientes"] = vecino.get("pendientes") or salida["pendientes"]
+    tecnicos, claros = ruta.get("pendientes") or [], vecino.get("pendientes") or []
+    if len(claros) == len(tecnicos) and claros:
+        traduccion = dict(zip(tecnicos, claros))
+        salida["pendientes"] = [traduccion.get(p, p) for p in salida["pendientes"] or []]
     return salida
 
 
@@ -832,10 +851,7 @@ async def api_oficina_salir(request: Request):
 def con_llamados(caso, hoy=None):
     """Llamados abiertos hoy para las rutas del caso, con el mismo filtro que ve la familia (su zona, sin los
     cortes solo para grupos). No se guardan en el expediente: cambian con el calendario."""
-    e = caso.get("evaluacion") or {}
-    ids = [r["id"] for r in e.get("rutas") or []]   # un expediente de tres rutas no recibe llamados de la cuarta
-    abiertos = llamados.abiertos(hoy, ids, zona=(e.get("situacion") or {}).get("zona"), grupos=False)
-    return {**caso, "llamados": {r: abiertos[r] for r in ids}}
+    return {**caso, "llamados": llamados_por_ruta(caso.get("evaluacion"), hoy)}
 
 
 @api.get("/casos")
@@ -881,6 +897,78 @@ async def api_caso_seguimiento(codigo: str, request: Request):
     return caso
 
 
+@api.post("/casos/{codigo}/gestion")
+async def api_caso_gestion(codigo: str, request: Request):
+    """La oficina registra qué antecedentes revisó de una alternativa y el siguiente paso (motor/gestion.py).
+    Modifica el expediente: exige la sesión del funcionario de esa comuna, igual que el resto de la bandeja."""
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    sesion = sesion_oficina(request, cut)
+    if sesion:   # quién registra lo dice la sesión, no el formulario
+        datos["responsable"] = sesion["nombre"]
+    for campo, limite in (("responsable",60), ("asignado_a",100), ("siguiente_paso",300), ("motivo",600)):
+        datos[campo] = texto_limpio(datos.get(campo), limite)
+    if isinstance(datos.get("verificaciones"), list):
+        for v in datos["verificaciones"]:
+            if isinstance(v, dict):
+                v["evidencia"] = texto_limpio(v.get("evidencia"), 400)
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        if not caso:
+            raise ValueError("no hay un caso con ese código en esta comuna")
+        evaluacion = con_evaluacion(caso)["evaluacion"]
+        if (datos.get("evaluacion_id") != evaluacion["id"] or type(datos.get("revision")) is not int
+                or datos["revision"] != caso.get("revision",0)):
+            return Json({"error": "El caso cambió. Actualiza la bandeja antes de guardar."}, status_code=409)
+        nueva, ruta = gestion.preparar(caso, evaluacion, datos, ahora())
+        gestion.registrar(caso, evaluacion, nueva, ruta)
+        guardar_casos(casos)
+    if nueva["accion"] in ("orientar", "derivar"):   # la gestión dejó una orientación: cuenta igual que /orientacion
+        metricas.caso_orientado(caso["orientacion"]["decision"], ruta["id"], len(caso.get("revisiones") or []))
+    return con_llamados(con_evaluacion(caso))
+
+
+@api.post("/casos/{codigo}/evaluacion")
+async def api_caso_evaluacion(codigo: str, request: Request):
+    """Actualizar explícitamente el catálogo conservando evidencia y decisiones previas."""
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    sesion = sesion_oficina(request, cut)
+    responsable = sesion["nombre"] if sesion else texto_limpio(datos.get("responsable"), 60)
+    if not responsable:
+        raise ValueError("falta quién actualiza el caso")
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        if not caso:
+            raise ValueError("no hay un caso con ese código en esta comuna")
+        anterior = con_evaluacion(caso)["evaluacion"]
+        revision = caso.get("revision", 0)
+        if (datos.get("evaluacion_id") != anterior["id"] or type(datos.get("revision")) is not int
+                or datos["revision"] != revision):
+            return Json({"error": "El caso cambió. Actualiza la bandeja."}, status_code=409)
+        resultado = chequear({**caso["hogar"], "cut": cut,
+                              "situacion": caso.get("situacion") or anterior.get("situacion")})
+        caso.setdefault("evaluaciones_anteriores", []).append({"evaluacion": anterior,
+                            "fecha": ahora(), "responsable": responsable})
+        if caso.get("gestion"):
+            caso["gestion"]["desactualizada"] = True
+        caso["evaluacion"] = resultado["evaluacion"]
+        caso["situacion"] = resultado["evaluacion"]["situacion"]
+        caso["programas"] = resultado["programas"]
+        lista, detalle = clasificar_caso(caso["programas"], caso["situacion"])
+        caso.update(lista=lista, detalle=detalle, titulo=LISTAS_CASO[lista][0],
+                    accion=LISTAS_CASO[lista][1], version_reglas=VERSION_REGLAS)
+        caso["revision"] = revision + 1
+        caso["orientacion_desactualizada"] = bool(caso.get("orientacion"))
+        caso["actualizado"] = ahora()
+        caso.setdefault("notas", []).append({"fecha": ahora(), "responsable": responsable,
+            "texto": "Alternativas actualizadas. Se conserva la evidencia anterior; cualquier orientación previa requiere nueva revisión."})
+        guardar_casos(casos)
+    return con_llamados(con_evaluacion(caso))
+
+
 @api.post("/casos/{codigo}/orientacion")
 async def api_caso_orientacion(codigo: str, request: Request):
     """La oficina revisa el diagnóstico preliminar y deja la orientación que verá la familia:
@@ -919,13 +1007,20 @@ async def api_caso_orientacion(codigo: str, request: Request):
             raise ValueError("elige una ruta evaluada que corresponda al caso")
         if decision == "aprobada" and ruta_id != evaluacion["sugerida"]:
             raise ValueError("para elegir otra ruta debes modificar la orientación y explicar el motivo")
+        checks = gestion.vista(caso, evaluacion)["opciones"].get(ruta_id, [])
+        if any(v["estado"] == "no_confirmado" for v in checks):
+            raise ValueError("hay un antecedente desfavorable: revisa la alternativa antes de orientar")
+        if caso.get("gestion"):
+            caso["gestion"]["desactualizada"] = True
         anterior = caso.get("orientacion")
         caso["evaluacion"] = evaluacion
         caso["revision"] = revision + 1
+        caso["orientacion_desactualizada"] = False
         caso["orientacion"] = {"decision": decision, "ruta": ruta["nombre"], "ruta_id": ruta_id,
                                "motivo": motivo, "siguiente_paso": paso,
                                "pendientes": ruta["pendientes"], "fuentes": ruta["fuentes"],
                                "evaluacion": evaluacion, "evaluacion_id": evaluacion["id"],
+                               "version_rutas": evaluacion["version"],
                                "revision": caso["revision"],
                                "responsable": responsable, "fecha": ahora(),
                                "version_reglas": caso.get("version_reglas", VERSION_REGLAS)}
@@ -969,8 +1064,12 @@ async def api_caso_consulta(codigo: str, request: Request):
     caso = con_evaluacion(caso)
     o = caso.get("orientacion")
     return {"codigo": caso["codigo"], "recibido": caso["recibido"], "comuna": caso["comuna"],
+            "orientacion_desactualizada": caso.get("orientacion_desactualizada", False),
+            "gestion": {**{k: caso["trabajo"].get(k) for k in ("estado", "etiqueta", "siguiente_paso", "asignado_a")},
+                        "motivo": caso.get("gestion", {}).get("motivo", "")}
+            if caso.get("gestion") and not caso["gestion"].get("desactualizada") else None,
             # Si la oficina ya dejó su orientación, «aún no te contacta» confundiría a la familia.
-            "estado": ("Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
+            "estado": (caso["trabajo"]["etiqueta"] if caso.get("gestion") and not caso["gestion"].get("desactualizada") else "Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
                        else ESTADO_FAMILIA.get(caso.get("estado", "recibido"))),
             "preliminar": {"titulo": TITULO_FAMILIA.get(caso.get("lista"), caso["titulo"]),
                            "detalle": detalle_familia(caso["detalle"]), "programas": caso["programas"],
