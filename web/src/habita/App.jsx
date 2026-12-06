@@ -5,7 +5,7 @@ import {
 } from './datos.js'
 import { Robot, SALUDO_MUNI, SALUDO_VECINO, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Casos, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
-import { Ayuda, AyudaCtx, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
+import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 
 export default function App() {
   /* ---------- navegación y comuna ---------- */
@@ -105,6 +105,24 @@ export default function App() {
       return { error: 'No se pudo guardar. Revisa la conexión e intenta de nuevo.' }
     }
   }
+  // La familia consulta su caso con el código y los 4 últimos dígitos del teléfono.
+  const consultarCaso = async (codigo, telefono4) => {
+    try {
+      return await postJson('/api/casos/' + encodeURIComponent(codigo) + '/consulta', { telefono4 })
+    } catch {
+      return { error: 'No se pudo consultar. Revisa la conexión e intenta de nuevo.' }
+    }
+  }
+  // El funcionario aprueba o modifica la orientación; la familia la ve con su código.
+  const orientarCaso = async (codigo, orientacion) => {
+    try {
+      const r = await postJson('/api/casos/' + encodeURIComponent(codigo) + '/orientacion', { cut: est.current.cut, ...orientacion })
+      if (!r.error) await cargarRecibidos()
+      return r
+    } catch {
+      return { error: 'No se pudo guardar. Revisa la conexión e intenta de nuevo.' }
+    }
+  }
   useEffect(() => {
     if (vista === 'm-casos' && cut) cargarRecibidos()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -169,7 +187,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vista, recibidos])
   const oficial = async q => {
-    const id = decir({ quien: 'el', texto: 'Déjame revisar los textos oficiales…' })
+    const id = decir({ quien: 'el', texto: 'Déjame revisar los textos oficiales…', pensando: true })
     const cambiar = msj => setMensajes(m => m.map(x => (x.id === id ? { id, quien: 'el', ...msj } : x)))
     try {
       const r = await postJson('/api/chat', { q, hilo: HILO, cut: est.current.cut })
@@ -203,7 +221,7 @@ export default function App() {
   return (
     <AyudaCtx.Provider value={preguntarGlosario}>
       <div className="franja">
-        <span><b>Prototipo de interfaces.</b> Las cifras de la comuna son reales; los casos y hogares son de ejemplo.</span>
+        <span>Las cifras de la comuna son reales; los casos y hogares son de ejemplo.</span>
         <span className="acc">
           <span>Transparencia activa</span><span>Solicitud de información</span><span>Ley de Lobby</span>
           <button type="button" id="a-menos" aria-label="Reducir el tamaño del texto" onClick={() => escalar(-0.1)}>A−</button>
@@ -237,6 +255,7 @@ export default function App() {
         {/* ================= VECINO: una sola pestaña, información y recorrido guiado ================= */}
         <section id="v-diag" hidden={oculto('v-diag')}>
           {fase === 'preguntas' && <Intro comuna={comuna?.comuna} />}
+          {fase === 'preguntas' && <Consulta alConsultar={consultarCaso} />}
           <Guia etapa={fase !== 'resultado' ? 0 : enviado ? 3 : envio ? 2 : 1} />
           <div className="diag" id="diag" hidden={fase !== 'preguntas'}>
             <Paso key={pintado} pasoN={pasoN} hogar={hogar} alResponder={responder} alAtras={() => pintarPaso(pasoN - 1)} />
@@ -258,7 +277,7 @@ export default function App() {
         {/* ================= MUNICIPIO ================= */}
         <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} />}</section>
         <section id="m-casos" hidden={oculto('m-casos')}>
-          <Recibidos datos={recibidos} alActualizar={cargarRecibidos} alSeguir={seguirCaso} />
+          <Recibidos datos={recibidos} alActualizar={cargarRecibidos} alSeguir={seguirCaso} alOrientar={orientarCaso} />
           {/* Muestra de cómo se vería un catastro completo. Son hogares inventados: va plegado y rotulado. */}
           <details className="demo">
             <summary>Ver un catastro de ejemplo (hogares inventados)</summary>
@@ -282,19 +301,19 @@ export default function App() {
             {rol === 'muni' ? 'Te sugiero por dónde partir' : 'Tengo una recomendación para ti'}
           </button>
         )}
-        <button className="btn" id="abrir" type="button" onClick={abrir}>
+        <button className={'btn' + (aviso ? ' llama' : '')} id="abrir" type="button" onClick={abrir}>
           <span className="cara"><Robot /></span>¿Dudas? Habla con Adi{aviso && <i className="punto" aria-label="(hay una recomendación nueva)" />}
         </button>
       </div>
       <aside id="asistente" hidden={!abierto} aria-label="Adi, asistente de vivienda">
         <header>
-          <span className="adi-cab"><span className="cara"><Robot /></span><span><b>Adi</b><small>Tu guía de vivienda · no pide RUT ni claves</small></span></span>
+          <span className="adi-cab"><span className="cara"><Robot pensando={mensajes.some(m => m.pensando)} /></span><span><b>Adi</b><small>Tu guía de vivienda · no pide RUT ni claves</small></span></span>
           <button id="cerrar" type="button" aria-label="Cerrar" onClick={() => setAbierto(false)}>✕</button>
         </header>
         <div id="hilo" aria-live="polite" ref={refHilo}>
           {mensajes.map(m => (
             <div className={'fila ' + m.quien} key={m.id}>
-            {m.quien === 'el' && <span className="cara chica"><Robot /></span>}
+            {m.quien === 'el' && <span className="cara chica"><Robot pensando={m.pensando} /></span>}
             <div className={'msj ' + m.quien + (m.recomienda ? ' recomienda' : '')}>
               {m.recomienda && <b className="etq">Recomendación de Adi</b>}
               {m.texto}

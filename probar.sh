@@ -8,6 +8,7 @@ HABITA_CASOS="$CASOS_PRUEBA" DEMO_NO_ENV=1 "$PY" server.py --puerto $P >/dev/nul
 trap 'kill $S 2>/dev/null; rm -f "$CASOS_PRUEBA" "$CASOS_PRUEBA.tmp"' EXIT
 for _ in $(seq 1 30); do curl -s -o /dev/null "$U/api/comunas" && break; sleep 1; done
 ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; F=1; fi; }
+no() { if echo "$2" | grep -q "$3"; then echo "FALLA $1"; F=1; else echo "ok    $1"; fi; }
 ok "comunas"  "$(curl -s $U/api/comunas)" '"Maipú"'
 ok "chequeo"  "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false,"cut":"13119"}')" 'le faltan 18 UF'
 ok "comuna"   "$(curl -s "$U/api/comuna?cut=13119")" '"sin_usar": 2042'
@@ -43,6 +44,13 @@ ok "caso sin autorizacion" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","h
 ok "caso sin telefono" "$(curl -s -X POST $U/api/casos -d '{"cut":"13127","hogar":{},"contacto":{"nombre":"Prueba"},"autoriza":true}')" 'debe tener entre 8 y 12'
 ok "bandeja con el caso" "$(curl -s "$U/api/casos?cut=13127")" '"lista": "listo".*"telefono": "+56900000000"'
 ok "bandeja de otra comuna" "$(curl -s "$U/api/casos?cut=13101")" '"casos": \[\]'
+ok "consulta sin revisar" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')" '"orientacion": null'
+ok "consulta telefono incorrecto" "$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"1234"}')" 'no encontramos un caso'
+ok "orientacion sin motivo" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"","siguiente_paso":"x","responsable":"Prueba"}')" 'falta el motivo'
+ok "orientacion aprobada" "$(curl -s -X POST "$U/api/casos/$COD/orientacion" -d '{"cut":"13127","decision":"aprobada","ruta":"DS 49","motivo":"Ahorro revisado por telefono","siguiente_paso":"Llamar a la oficina el lunes","responsable":"Prueba"}')" '"tipo": "orientacion".*"decision": "aprobada"'
+R="$(curl -s -X POST "$U/api/casos/$COD/consulta" -d '{"telefono4":"0000"}')"
+ok "consulta con orientacion" "$R" '"siguiente_paso": "Llamar a la oficina el lunes"'
+no "consulta sin datos de contacto" "$R" '"telefono"\|"notas"\|"Prueba"'
 if [ ! -d ../../datos/vivienda ]; then echo "--    motor territorial: omitido, necesita los datos crudos (no están en este repositorio)"
 elif "$PY" territorio/probar_motor.py >/dev/null 2>&1; then echo "ok    motor territorial"; else echo "FALLA motor territorial"; F=1; fi
 exit ${F:-0}

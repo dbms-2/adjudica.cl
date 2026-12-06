@@ -32,7 +32,7 @@ El frontend son tres páginas independientes, cada una con su carpeta en `web/sr
 
 - Reales: cifras por comuna y unidad vecinal (MINVU, Censo 2024, Registro Social de Hogares), reglas de programas (ChileAtiende) y plazos con cita literal (BCN).
 - De ejemplo: los hogares del catastro (va plegado en la bandeja) y los costos iniciales del simulador (sin verificar contra la Circular N° 5).
-- Propios del sistema: los casos que los vecinos envían desde `/habita` y el seguimiento que la oficina anota (estado y notas). Se guardan en `datos_locales/casos.json`, que no se sube; para vaciar la bandeja antes de una demo, borra ese archivo.
+- Propios del sistema: los casos que los vecinos envían desde `/habita`, la orientación que la oficina aprueba o modifica (con motivo, responsable y versión de reglas) y el seguimiento que anota (estado y notas). La familia vuelve con su código y los 4 últimos dígitos del teléfono y ve la orientación revisada y su siguiente paso. El responsable es un rol de demo que se escribe en la bandeja; no hay inicio de sesión. Se guardan en `datos_locales/casos.json`, que no se sube; para vaciar la bandeja antes de una demo, borra ese archivo.
 - Sin probar: cualquier modelo de lenguaje real. La llave va en un `.env` junto a `server.py` (`INKLING_API_KEY`); nunca se sube.
 - `preparar_datos.py`, `territorio/construir.py` y `territorio/catastro.py` regeneran `datos_demo/` desde datos crudos que no están en este repositorio.
 
@@ -80,7 +80,7 @@ oficial, que traiga una cifra sin cita o que prometa elegibilidad. La página mu
 ```sh
 uv venv -p 3.12 .venv && uv pip install -p .venv -r requirements.txt
 .venv/bin/python server.py            # http://localhost:8000 (requiere web/dist: cd web && npm install && npm run build)
-./probar.sh                           # prueba de humo: 25 chequeos (P=8941 ./probar.sh para otro puerto)
+./probar.sh                           # prueba de humo: 40 chequeos (P=8941 ./probar.sh para otro puerto)
 .venv/bin/python motor/plazos.py      # plazos: citas literales contra el corpus y casos vigente, por vencer, vencido
 .venv/bin/python motor/plazos.py ds01 2025-03-10   # un cálculo suelto por terminal
 ```
@@ -91,7 +91,11 @@ Plazos por API: `curl -X POST localhost:8000/api/plazo -d '{"programa":"ds01","f
 
 Bandeja por API: `POST /api/casos` recibe el caso del vecino (contacto y autorización) y devuelve un código `HAB-…`;
 `GET /api/casos?cut=13127` lista los de la comuna; `POST /api/casos/{codigo}` con `{"cut", "estado", "nota"}` registra el avance
-(estados: recibido, contactado, derivado, cerrado).
+(estados: recibido, contactado, derivado, cerrado; acepta `responsable`).
+`POST /api/casos/{codigo}/orientacion` con `{"cut", "decision": "aprobada"|"modificada", "ruta", "motivo", "siguiente_paso", "responsable"}`
+deja la orientación revisada y la anota en el historial. `POST /api/casos/{codigo}/consulta` con `{"telefono4"}` es la vista
+de la familia: estado, diagnóstico preliminar y orientación, sin datos de contacto ni notas internas.
+Una orientación no es una adjudicación: la postulación y la selección las hace el SERVIU.
 
 Para dejar la demo armada al abrir: `http://localhost:8000/?ej=maria&q=¿Puedo vender la casa del DS49?`.
 También `plazo=ds01:2025-03-10` (calcula el paso 3) y `ficha=1` (abre la ficha). La ficha en PDF, sin tocar nada:

@@ -34,6 +34,63 @@ export function Intro({ comuna }) {
   )
 }
 
+// La familia vuelve con su código y los 4 últimos dígitos del teléfono: ve el estado de su caso,
+// el diagnóstico preliminar y, si la oficina ya lo revisó, la orientación aprobada y el siguiente paso.
+export function Consulta({ alConsultar }) {
+  const [abierta, setAbierta] = useState(false)
+  const [codigo, setCodigo] = useState('')
+  const [tel4, setTel4] = useState('')
+  const [buscando, setBuscando] = useState(false)
+  const [error, setError] = useState('')
+  const [caso, setCaso] = useState(null)
+  const consultar = async ev => {
+    ev.preventDefault()
+    setBuscando(true); setError('')
+    const r = await alConsultar(codigo.trim(), tel4.trim())
+    setBuscando(false)
+    if (r?.error) { setCaso(null); setError(r.error.replace('datos no válidos: ', '')) } else setCaso(r)
+  }
+  const o = caso?.orientacion
+  return (
+    <section className="consulta" aria-labelledby="consulta-t">
+      <button type="button" className="consulta-abrir" aria-expanded={abierta} onClick={() => setAbierta(!abierta)} id="consulta-t">
+        <b>¿Ya enviaste tu caso?</b> Revisa aquí la orientación de la Oficina de Vivienda
+      </button>
+      {abierta && (
+        <div className="consulta-cuerpo">
+          <form onSubmit={consultar} className="consulta-form">
+            <label>Código de tu caso<input type="text" value={codigo} onChange={ev => setCodigo(ev.target.value.toUpperCase())} placeholder="Ej.: HAB-127-4821" maxLength={20} required /></label>
+            <label>4 últimos dígitos de tu teléfono<input type="text" inputMode="numeric" value={tel4} onChange={ev => setTel4(ev.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0000" required /></label>
+            <button className="btn" disabled={buscando || !codigo.trim() || tel4.length !== 4}>{buscando ? 'Buscando…' : 'Ver mi caso'}</button>
+          </form>
+          {error && <p className="error" role="alert">{error}</p>}
+          {caso && (
+            <div className="mi-caso" aria-live="polite">
+              <p className="nota">Caso <b>{caso.codigo}</b> · {caso.comuna} · <span className="sello az">{caso.estado}</span></p>
+              {o ? (
+                <div className="oficial">
+                  <span className="sello ok">Orientación revisada por la Oficina de Vivienda</span>
+                  {o.ruta && <h3>{o.ruta}</h3>}
+                  <p>{o.motivo}</p>
+                  <p className="sig-paso"><b>Tu siguiente paso:</b> {o.siguiente_paso}</p>
+                  <p className="nota">Revisado el {new Date(o.fecha).toLocaleDateString('es-CL')} con las reglas {o.version_reglas}.</p>
+                </div>
+              ) : (
+                <p className="espera">La oficina todavía no revisa tu caso. Mientras, esto es lo que dice el diagnóstico preliminar:</p>
+              )}
+              <details open={!o}>
+                <summary>Diagnóstico preliminar: {caso.preliminar?.titulo}</summary>
+                <p>{caso.preliminar?.detalle}</p>
+              </details>
+              <p className="aviso">{caso.aviso}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // Las tres etapas del recorrido; `etapa` es la actual (0, 1 o 2) y 3 significa que terminó.
 export function Guia({ etapa }) {
   return (
@@ -245,6 +302,7 @@ export function Resultado({ r, hogar, comuna, envio, enviado, errorEnvio, alCamb
               <span className="sello ok">Recibido por la Oficina de Vivienda</span>
               <strong>{enviado.codigo}</strong>
               <p>La Oficina de Vivienda de {enviado.comuna} te llamará al teléfono que dejaste. Guarda este código: si llamas o vas a la oficina, con él encuentran tu caso.</p>
+              <p><b>Vuelve en unos días</b> y escribe este código en «¿Ya enviaste tu caso?», al inicio de esta página: ahí verás la orientación que revisó la oficina y tu siguiente paso.</p>
             </div>
           </div>
         )}

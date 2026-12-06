@@ -11,6 +11,9 @@ Tres piezas, separadas a propósito:
                  guardadas como datos (motor/plazos.json) y la cita literal de cada plazo.
   /api/casos     casos que los vecinos envían desde su diagnóstico (POST) y bandeja de la oficina (GET).
                  Se guardan en datos_locales/casos.json, que no se sube al repositorio.
+  /api/casos/{codigo}             la oficina anota estado y notas.
+  /api/casos/{codigo}/orientacion la oficina aprueba o modifica la orientación, con motivo y responsable.
+  /api/casos/{codigo}/consulta    la familia ve su orientación con el código y los 4 últimos dígitos del teléfono.
 
 Uso: python server.py [--puerto 8000]   (o: uvicorn server:app --reload)
 Documentación interactiva de la API en /docs.
@@ -276,6 +279,10 @@ LISTAS_CASO = {
 }
 # Seguimiento interno de la oficina: lo registra el funcionario, no viene del SERVIU.
 ESTADOS_CASO = ("recibido", "contactado", "derivado", "cerrado")
+ESTADO_FAMILIA = {"recibido": "Recibido, la oficina aún no te contacta", "contactado": "La oficina ya te contactó",
+                  "derivado": "Tu caso fue derivado", "cerrado": "Caso cerrado"}
+# Versión de las reglas con que se evaluó cada caso: la fecha de ficha más reciente de ChileAtiende.
+VERSION_REGLAS = "chileatiende-" + max(p["valid_as_of"] for p in rules.PROGRAMS.values())
 
 
 def leer_casos():
@@ -334,7 +341,8 @@ async def api_caso_nuevo(request: Request):
     if datos.get("autoriza") is not True:
         raise ValueError("falta tu autorización para que la oficina te contacte")
     hogar = {k: v for k, v in (datos.get("hogar") or {}).items() if k in CAMPOS}
-    programas = [{k: p[k] for k in ("program", "status", "fails", "missing")}
+    # Se guarda lo justo para explicar el resultado: programa, estado, razones, fuente y fecha de la ficha.
+    programas = [{k: p[k] for k in ("program", "status", "fails", "missing", "source", "valid_as_of")}
                  for p in chequear({**hogar, "cut": cut})["programas"]]
     lista, detalle = clasificar_caso(programas)
     with CANDADO_CASOS:
@@ -347,7 +355,7 @@ async def api_caso_nuevo(request: Request):
                 "comuna": c["comuna"], "hogar": hogar, "programas": programas, "lista": lista,
                 "titulo": LISTAS_CASO[lista][0], "detalle": detalle, "accion": LISTAS_CASO[lista][1],
                 "contacto": {"nombre": nombre, "telefono": telefono, "correo": correo}, "estado": "recibido",
-                "notas": []}
+                "version_reglas": VERSION_REGLAS, "notas": []}
         casos.append(caso)
         guardar_casos(casos)
     return {"codigo": codigo, "recibido": caso["recibido"], "comuna": c["comuna"]}
@@ -369,6 +377,7 @@ async def api_caso_seguimiento(codigo: str, request: Request):
     cut = solo_digitos(str(datos.get("cut", "")))
     estado = str(datos.get("estado") or "").strip()
     nota = texto_limpio(datos.get("nota"), 400)
+    responsable = texto_limpio(datos.get("responsable"), 60) or "Oficina de Vivienda"
     if estado and estado not in ESTADOS_CASO:
         raise ValueError("el estado debe ser uno de: " + ", ".join(ESTADOS_CASO))
     if not estado and not nota:
@@ -381,12 +390,78 @@ async def api_caso_seguimiento(codigo: str, request: Request):
         notas = caso.setdefault("notas", [])
         if estado and estado != caso.get("estado"):
             caso["estado"] = estado
-            notas.append({"fecha": ahora(), "estado": estado, "texto": nota})
+            notas.append({"fecha": ahora(), "estado": estado, "texto": nota, "responsable": responsable})
         elif nota:
-            notas.append({"fecha": ahora(), "texto": nota})
+            notas.append({"fecha": ahora(), "texto": nota, "responsable": responsable})
         caso["actualizado"] = ahora()
         guardar_casos(casos)
     return caso
+
+
+@api.post("/casos/{codigo}/orientacion")
+async def api_caso_orientacion(codigo: str, request: Request):
+    """La oficina revisa el diagnóstico preliminar y deja la orientación que verá la familia:
+    la aprueba tal cual o la modifica (otra ruta o un siguiente paso distinto). El motivo es obligatorio.
+    El resultado preliminar del motor no se borra; cada revisión queda en el historial con responsable,
+    fecha y versión de las reglas. Es una orientación municipal, no la adjudicación de un subsidio."""
+    datos = await cuerpo_json(request)
+    cut = solo_digitos(str(datos.get("cut", "")))
+    decision = str(datos.get("decision") or "").strip()
+    ruta = texto_limpio(datos.get("ruta"), 120)
+    motivo = texto_limpio(datos.get("motivo"), 600)
+    paso = texto_limpio(datos.get("siguiente_paso"), 300)
+    responsable = texto_limpio(datos.get("responsable"), 60)
+    if decision not in ("aprobada", "modificada"):
+        raise ValueError("la decisión debe ser «aprobada» o «modificada»")
+    if not motivo:
+        raise ValueError("falta el motivo de la orientación")
+    if not paso:
+        raise ValueError("falta el siguiente paso para la familia")
+    if not responsable:
+        raise ValueError("falta quién revisa el caso")
+    with CANDADO_CASOS:
+        casos = leer_casos()
+        caso = next((x for x in casos if x["codigo"] == codigo and x["cut"] == cut), None)
+        if not caso:
+            raise ValueError("no hay un caso con ese código en esta comuna")
+        anterior = caso.get("orientacion")
+        caso["orientacion"] = {"decision": decision, "ruta": ruta, "motivo": motivo, "siguiente_paso": paso,
+                               "responsable": responsable, "fecha": ahora(),
+                               "version_reglas": caso.get("version_reglas", VERSION_REGLAS)}
+        texto = f"Orientación {decision}" + (f" ({ruta})" if ruta else "") + f": {motivo}"
+        if anterior:
+            texto += f" Reemplaza la orientación del {anterior['fecha'][:10]}."
+        caso.setdefault("notas", []).append({"fecha": ahora(), "tipo": "orientacion", "texto": texto,
+                                              "responsable": responsable})
+        caso["actualizado"] = ahora()
+        guardar_casos(casos)
+    return caso
+
+
+@api.post("/casos/{codigo}/consulta")
+async def api_caso_consulta(codigo: str, request: Request):
+    """Vista de la familia. Pide el código y los 4 últimos dígitos del teléfono que dejó, y devuelve
+    solo lo que le corresponde ver: su diagnóstico preliminar, la orientación de la oficina y el siguiente
+    paso. No devuelve el contacto ni las notas internas. Va por POST para no dejar el teléfono en la URL."""
+    datos = await cuerpo_json(request)
+    digitos = solo_digitos(str(datos.get("telefono4", "")))
+    codigo = codigo.strip().upper()
+    if len(digitos) != 4:
+        raise ValueError("escribe los 4 últimos dígitos del teléfono que dejaste")
+    caso = next((x for x in leer_casos() if x["codigo"] == codigo), None)
+    if not caso or not caso["contacto"]["telefono"].endswith(digitos):
+        raise ValueError("no encontramos un caso con ese código y ese teléfono")
+    o = caso.get("orientacion")
+    return {"codigo": caso["codigo"], "recibido": caso["recibido"], "comuna": caso["comuna"],
+            # Si la oficina ya dejó su orientación, «aún no te contacta» confundiría a la familia.
+            "estado": ("Tu caso ya fue revisado" if caso.get("orientacion") and caso.get("estado", "recibido") == "recibido"
+                       else ESTADO_FAMILIA.get(caso.get("estado", "recibido"))),
+            "preliminar": {"titulo": caso["titulo"], "detalle": caso["detalle"], "programas": caso["programas"],
+                           "version_reglas": caso.get("version_reglas")},
+            "orientacion": {k: o[k] for k in ("decision", "ruta", "motivo", "siguiente_paso", "fecha", "version_reglas")}
+            if o else None,
+            "aviso": "Esta es una orientación de la Oficina de Vivienda, no la adjudicación de un subsidio. "
+                     "La postulación y la selección las hace el SERVIU en cada llamado."}
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)

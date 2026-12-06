@@ -3,19 +3,28 @@
 // diagnóstico o la bandeja (nunca del modelo de lenguaje), así que no promete nada que no se pueda verificar.
 
 // El robot del equipo, redibujado en SVG para que se vea nítido en cualquier tamaño.
-export function Robot({ className = 'robot', titulo }) {
+// Las partes van en grupos para animarlas por CSS: flota, parpadea, mueve las antenas y
+// saluda al pasar el mouse. `pensando` lo hace mirar a los lados mientras busca una respuesta.
+export function Robot({ className = 'robot', titulo, pensando = false }) {
   return (
-    <svg className={className} viewBox="180 80 664 850" role={titulo ? 'img' : undefined} aria-hidden={titulo ? undefined : true}
-      fill="none" stroke="currentColor" strokeWidth="28" strokeLinecap="round" strokeLinejoin="round">
+    <svg className={className + (pensando ? ' pensando' : '')} viewBox="180 60 664 880" role={titulo ? 'img' : undefined}
+      aria-hidden={titulo ? undefined : true} fill="none" stroke="currentColor" strokeWidth="28" strokeLinecap="round" strokeLinejoin="round">
       {titulo && <title>{titulo}</title>}
-      <path d="M224 110 287 258M800 110 737 258" />
-      <path d="M380 600C310 650 275 760 272 850Q512 940 752 850C749 760 714 650 644 600Z" fill="#fff" />
-      <rect x="256" y="226" width="512" height="372" rx="130" fill="#fff" />
-      <circle cx="390" cy="412" r="67" strokeWidth="26" />
-      <circle cx="634" cy="412" r="67" strokeWidth="26" />
-      <circle cx="390" cy="412" r="36" fill="currentColor" stroke="none" />
-      <circle cx="634" cy="412" r="36" fill="currentColor" stroke="none" />
-      <path d="M458 412H566" />
+      <g className="r-todo">
+        <path className="r-cuerpo" d="M380 600C310 650 275 760 272 850Q512 940 752 850C749 760 714 650 644 600Z" fill="#fff" />
+        <g className="r-cabeza">
+          <path className="r-antena izq" d="M224 110 287 258" />
+          <path className="r-antena der" d="M800 110 737 258" />
+          <rect x="256" y="226" width="512" height="372" rx="130" fill="#fff" />
+          <circle cx="390" cy="412" r="67" strokeWidth="26" />
+          <circle cx="634" cy="412" r="67" strokeWidth="26" />
+          <path d="M458 412H566" />
+          <g className="r-ojos">
+            <circle cx="390" cy="412" r="36" fill="currentColor" stroke="none" />
+            <circle cx="634" cy="412" r="36" fill="currentColor" stroke="none" />
+          </g>
+        </g>
+      </g>
     </svg>
   )
 }
