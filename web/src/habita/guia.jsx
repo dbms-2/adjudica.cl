@@ -7,6 +7,7 @@ import { getJson } from '../lib/api.js'
 import { NOMBRE_RUTA, fechaLarga, llamadosDe, paraVecino, preguntasPara, textoCierre, valTxt } from './datos.js'
 import { documentos, programaObjetivo, recomendaciones } from './guia.js'
 import './guia.css'
+import { medir } from './medir.js'
 
 const sinProtocolo = url => String(url || '').replace(/^https?:\/\//, '')
 
@@ -20,7 +21,7 @@ export function BotonGuia({ r, hogar, comuna, enviado }) {
         <h3>Tu guía para postular</h3>
         <p>Una hoja hecha con tus respuestas: qué te falta, qué llevar y cómo postular paso a paso. Puedes imprimirla o guardarla en tu teléfono.</p>
       </div>
-      <button type="button" className="btn" id="ver-guia" ref={boton} onClick={() => setAbierta(true)}>Ver mi guía para postular</button>
+      <button type="button" className="btn" id="ver-guia" ref={boton} onClick={() => { medir('guia_abierta'); setAbierta(true) }}>Ver mi guía para postular</button>
       {abierta && createPortal(<Hoja r={r} hogar={hogar} comuna={comuna} enviado={enviado} alCerrar={cerrar} />, document.body)}
     </div>
   )
@@ -54,7 +55,7 @@ function Hoja({ r, hogar, comuna, enviado, alCerrar }) {
   return (
     <div className="guia-fondo" role="dialog" aria-modal="true" aria-labelledby="guia-titulo">
       <div className="guia-barra">
-        <button type="button" className="btn" onClick={() => window.print()}>Imprimir o guardar como PDF</button>
+        <button type="button" className="btn" onClick={() => { medir('guia_impresa'); window.print() }}>Imprimir o guardar como PDF</button>
         <button type="button" className="btn sec" onClick={alCerrar}>Cerrar</button>
       </div>
       <article className="guia-hoja" ref={hoja} tabIndex={-1}>

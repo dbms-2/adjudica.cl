@@ -1,0 +1,46 @@
+/* panel «Uso en vivo» (metricas.jsx). Todo va con el prefijo .met para no chocar con estilos.css */
+.met-estado{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 20px;font-size:15px;color:var(--suave)}
+.met-pulso{flex:none;width:10px;height:10px;border-radius:50%;background:var(--verde);animation:met-late 1.6s ease-in-out infinite}
+.met-pulso.off{background:var(--ambar);animation:none}
+@keyframes met-late{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.met-pulso{animation:none}.met-barra i,.met-trafico i{transition:none!important}}
+.met code{font-size:.92em;background:var(--azul-tenue,#f4f8fd);border:1px solid var(--linea-suave,#dfe4ec);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.met-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin:0 0 22px}
+.met-cifra{background:var(--hoja);border:1px solid var(--linea-suave,#dfe4ec);border-top:5px solid var(--azul);border-radius:var(--r);padding:18px 20px;display:grid;gap:4px;align-content:start;box-shadow:var(--sombra-1)}
+.met-cifra b{font-size:34px;line-height:1.1;color:var(--logo,var(--azul));font-variant-numeric:tabular-nums}
+.met-cifra span{font-size:16px}
+.met-cifra small{font-size:14px;color:var(--suave)}
+.met-cifra.alerta{border-top-color:var(--rojo)}.met-cifra.alerta b{color:var(--rojo)}
+.met-bloque{background:var(--hoja);border:1px solid var(--linea-suave,#dfe4ec);border-radius:var(--r);padding:20px 22px;margin:0 0 18px;box-shadow:var(--sombra-1)}
+.met-bloque h3{margin:0 0 4px;font-size:19px}
+.met-bloque .nota{margin:0 0 14px}
+.met-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 18px;align-items:start}
+/* barras horizontales: nombre, barra y número, siempre con el número escrito */
+.met-lista{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.met-lista li{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(80px,2fr) minmax(92px,auto);gap:12px;align-items:center;font-size:16px}
+.met-valor{text-align:right;color:var(--suave);font-variant-numeric:tabular-nums;white-space:nowrap}
+.met-valor b{color:var(--tinta);margin-right:4px}
+.met-barra{display:inline-block;vertical-align:middle;height:12px;border-radius:6px;background:#e8ebf1;overflow:hidden;width:100%}
+.met-barra i{display:block;height:100%;background:var(--azul);border-radius:6px;transition:width .5s ease}
+.met-barra.ambar i{background:var(--ambar)}
+/* tráfico: una barra vertical por tramo de 5 segundos */
+.met-trafico{display:flex;align-items:flex-end;gap:3px;height:96px;padding:6px 0 0;border-bottom:2px solid var(--borde,#868b94)}
+.met-trafico i{flex:1;min-width:2px;background:var(--azul);border-radius:3px 3px 0 0;transition:height .5s ease}
+.met-trafico i.cero{background:#d5dae3}
+.met-trafico i:last-child{background:var(--logo,var(--azul-osc))}
+.met-tabla{width:100%;border-collapse:collapse;font-size:15px}
+.met-tabla th,.met-tabla td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--linea-suave,#dfe4ec);vertical-align:middle;font-variant-numeric:tabular-nums}
+.met-tabla thead th{font-size:14px;color:var(--suave);font-weight:700}
+.met-tabla tbody th{font-weight:500}
+.met-tabla td .met-barra{width:min(110px,45%);margin-right:8px}
+.met-tabla tr.alerta td,.met-tabla tr.alerta th{color:var(--rojo)}
+.met-na{color:var(--suave);font-size:14px}
+.met-desborde{overflow-x:auto}
+.met-datos{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:16px}
+.met-datos li.sub{padding-left:16px;font-size:15px;color:var(--suave)}
+.met-datos.fila{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 18px;margin-bottom:14px}
+.met-datos b{font-variant-numeric:tabular-nums}
+.met-datos li.alerta,.met-datos li.alerta b{color:var(--rojo)}
+body.contraste .met-bloque,body.contraste .met-cifra{border:1.5px solid #1d1d1f}
+body.contraste .met-barra{background:#fff;border:1px solid #1d1d1f}
+@media (max-width:560px){.met-lista li{grid-template-columns:1fr auto}.met-lista li .met-barra{grid-column:1/-1;grid-row:2}}

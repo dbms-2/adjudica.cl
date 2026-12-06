@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { contador, ETAPAS_GUIA, ETI, GLOSARIO, leerNumero, llamadosDe, NOMBRE_RUTA, ORDEN, paraVecino, preguntasPara, TERM, valTxt } from './datos.js'
 import { LeerDocumento } from './documento.jsx'
 import { ConversorUF } from './uf.jsx'
+import { medir } from './medir.js'
 import { BotonGuia } from './guia.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
 
@@ -194,7 +195,7 @@ export function Paso({ pasoN, hogar, comunas = [], alResponder, alAtras }) {
           </div>
         )}
         {error && <p className="error-campo" id="error-campo" role="alert"><b>Revisa tu respuesta.</b> {error}</p>}
-        {/UF/.test(p.u || '') && <ConversorUF p={p} valor={valor} alUsar={texto => { escribir(texto); campo.current?.focus() }} />}
+        {/UF/.test(p.u || '') && <ConversorUF p={p} valor={valor} alUsar={texto => { medir('uf_conversor_usado', { campo: p.k }); escribir(texto); campo.current?.focus() }} />}
         {p.por && <p className="por"><b>Por qué te lo preguntamos.</b> {p.por}</p>}
         <div className="pie-paso">
           <button className="btn gris" type="button" id="atras" hidden={!pasoN} onClick={alAtras}>Atrás</button>
