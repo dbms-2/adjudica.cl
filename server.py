@@ -15,6 +15,8 @@ Tres piezas, separadas a propósito:
   /api/casos/{codigo}             la oficina anota estado y notas.
   /api/casos/{codigo}/orientacion la oficina aprueba o modifica la orientación, con motivo y responsable.
   /api/casos/{codigo}/consulta    la familia ve su orientación con el código y los 4 últimos dígitos del teléfono.
+  /api/evento    pasos del recorrido que cuenta el navegador; /api/metricas  agregados de uso para la oficina.
+                 Solo contadores y categorías de una lista cerrada, sin datos de personas (motor/metricas.py).
 
 Uso: python server.py [--puerto 8000]   (o: uvicorn server:app --reload)
 Documentación interactiva de la API en /docs.
@@ -45,6 +47,7 @@ sys.path.insert(0, str(AQUI / "motor"))
 import answer as A  # noqa: E402
 import catastro  # noqa: E402
 import llamados  # noqa: E402
+import metricas  # noqa: E402
 import modelo as M  # noqa: E402
 import plazos  # noqa: E402
 import retrieval as R  # noqa: E402
@@ -243,12 +246,14 @@ class Json(Response):
 
 app = FastAPI(title="adjudica.cl", description="Orientador de subsidios de vivienda y panel municipal.",
               default_response_class=Json)
+app.add_middleware(metricas.Middleware)  # cuenta, errores y tiempo por ruta; sin datos de personas (motor/metricas.py)
 api = APIRouter(prefix="/api")
 
 
 @app.exception_handler(ValueError)
 @app.exception_handler(TypeError)
 async def datos_no_validos(_: Request, exc: Exception):
+    metricas.validacion(exc)
     if isinstance(exc, TypeError):  # los TypeError los escribe Python, en inglés: no se muestran
         return Json({"error": "datos no válidos: revisa el formato de lo que enviaste"}, status_code=400)
     cuerpo = {"error": f"datos no válidos: {exc}"}
@@ -330,7 +335,10 @@ def valor_uf():
 
 @api.get("/uf")
 async def api_uf():
-    return (await run_in_threadpool(valor_uf)) or {"valor": None}
+    dato = await run_in_threadpool(valor_uf)
+    if not dato:
+        metricas.registrar("uf_sin_valor")
+    return dato or {"valor": None}
 
 
 @api.get("/comunas")
@@ -372,9 +380,11 @@ async def api_chequeo(request: Request):
     r = chequear(validar_hogar(datos))
     e = r["evaluacion"]  # se firma lo mismo que ve el vecino: el resumen en «tú» más el cierre de adi.jsx
     # Los llamados van en la raíz y no dentro de `evaluacion`: cambian con el calendario y no deben mover su id.
-    return {**r, "llamados": llamados.abiertos(hoy, [ruta["id"] for ruta in e["rutas"]],
-                                               zona=(e.get("situacion") or {}).get("zona"), grupos=False),
-            "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
+    salida = {**r, "llamados": llamados.abiertos(hoy, [ruta["id"] for ruta in e["rutas"]],
+                                                 zona=(e.get("situacion") or {}).get("zona"), grupos=False),
+              "lectura": lectura_firmada(f"{(e.get('vecino') or {}).get('resumen') or e['resumen']} {CIERRE_RECOMENDACION}")}
+    metricas.chequeo_hecho(salida)
+    return salida
 
 
 @api.post("/plazo")
@@ -391,8 +401,10 @@ MODOS_CON_LECTURA = ("respuesta_verificada", "seguimiento", "elegibilidad")  # n
 async def api_chat(request: Request):
     datos = await cuerpo_json(request)
     t0 = time.time()
+    metricas.registrar("chat_preguntado")
     r = await run_in_threadpool(grafo.conversar, GRAFO, str(datos.get("q", "")), str(datos.get("hilo", "demo")),
                                 datos.get("cut"))
+    metricas.chat_respondido(r)
     # Solo las respuestas con contenido se pueden oír: se firman aquí y /api/habla no lee nada sin firma.
     firma = M.firmar_habla(r.get("texto")) if r.get("modo") in MODOS_CON_LECTURA else ""
     return {**r, "firma_habla": firma, "ms": round((time.time() - t0) * 1000)}
@@ -545,6 +557,7 @@ async def api_caso_nuevo(request: Request):
                 "situacion": evaluacion["situacion"], "evaluacion": evaluacion}
         casos.append(caso)
         guardar_casos(casos)
+    metricas.caso_enviado(lista, evaluacion)
     return {"codigo": codigo, "recibido": caso["recibido"], "comuna": c["comuna"]}
 
 
@@ -643,6 +656,7 @@ async def api_caso_orientacion(codigo: str, request: Request):
                                               "responsable": responsable})
         caso["actualizado"] = ahora()
         guardar_casos(casos)
+    metricas.caso_orientado(decision, ruta_id, caso["revision"])
     return caso
 
 
@@ -725,6 +739,22 @@ async def api_habla(request: Request):
     except M.ModeloNoDisponible as exc:
         return Json({"error": f"no pudimos leer el mensaje: {exc}"}, status_code=502)
     return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+
+# ---------- medición de uso: solo contadores y categorías de una lista cerrada (motor/metricas.py) ----------
+@api.post("/evento")
+async def api_evento(request: Request):
+    """Pasos del recorrido que solo ve el navegador (inicio, pregunta respondida, guía abierta…). No guarda
+    textos ni identifica a nadie: lo que no calza exacto con la lista se rechaza sin guardarse."""
+    aceptado, estado = metricas.REGISTRO.del_navegador(await request.body())
+    return Json({"ok": aceptado}, status_code=estado)
+
+
+@api.get("/metricas")
+def api_metricas():
+    """Agregados para el panel «Uso en vivo» de la oficina. Igual que /api/casos, en un producto real esta
+    ruta exige que el funcionario inicie sesión; aquí solo salen números, sin datos de personas."""
+    return metricas.REGISTRO.resumen()
 
 
 @api.api_route("/{resto:path}", methods=["GET", "POST"], include_in_schema=False)

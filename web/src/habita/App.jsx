@@ -7,6 +7,8 @@ import { Robot, SALUDO_MUNI, SALUDO_VECINO, consejosAdi, recomendarMuni, recomen
 import { Casos, Login, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Consulta, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 import { BotonVoz, Escuchar } from './voz.jsx'
+import { medir } from './medir.js'
+import { Metricas } from './metricas.jsx'
 
 export default function App() {
   /* ---------- navegación y comuna ---------- */
@@ -115,6 +117,7 @@ export default function App() {
       await cargarComuna(est.current.sesion?.cut || CUENTA_DEMO.cut)
       const h = location.hash.slice(1)
       ir(VISTAS.includes(h) ? h : 'v-diag')
+      if (est.current.vista === 'v-diag') medir('inicio')
       // Si había un avance guardado, se retoma donde quedó; el resultado se vuelve a calcular.
       if (avance) {
         if (avance.hogar.cut !== undefined && !lista.some(x => x.cut === avance.hogar.cut)) {
@@ -190,6 +193,7 @@ export default function App() {
     }
     setRes({ r, hogar: h }); setEnviado(yaEnviado); setEnvio(null); setErrorEnvio('')
     setFase('resultado'); est.current.fase = 'resultado'
+    medir('resultado_visto')
     setControl(restaurado ? { tipo: 'restaurado' } : null)
     setSugeridas(SUG_RESULTADO)
     // Adi deja su recomendación en la conversación y avisa con una burbuja junto a su botón.
@@ -202,6 +206,7 @@ export default function App() {
   const responder = valor => {
     const k = preguntasPara(hogar)[pasoN].k
     const h = { ...hogar, [k]: valor }
+    medir('pregunta_respondida', { pregunta: k, ns: valor === null ? 'si' : 'no' })
     if (k === 'necesidad' && valor !== 'independencia') delete h.sitio_familiar
     setHogar(h)
     const preguntas = preguntasPara(h)
@@ -325,7 +330,7 @@ export default function App() {
     else oficial(q)
   }
   const abrirYPreguntar = q => { abrir(); preguntar(q) }
-  const preguntarGlosario = useCallback(t => abrirYPreguntar(GLOSARIO[t][0]), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const preguntarGlosario = useCallback(t => { medir('glosario_abierto', { termino: t }); abrirYPreguntar(GLOSARIO[t][0]) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Adi habla por momentos: un globo con una frase distinta cada vez, que aparece, dura unos
   // segundos y se va. Si tiene una recomendación nueva, esa es la primera frase que dice.
@@ -456,7 +461,7 @@ export default function App() {
           {fase === 'resultado' && res && (
             <Resultado r={res.r} hogar={res.hogar} comuna={NOMBRE_COMUNA[res.hogar.cut]} envio={envio} enviado={enviado} errorEnvio={errorEnvio}
               alCambiar={() => pintarPaso(0)}
-              alAbrirEnvio={() => { setEnvio('form'); setErrorEnvio('') }}
+              alAbrirEnvio={() => { medir('envio_abierto'); setEnvio('form'); setErrorEnvio('') }}
               alEnviar={enviar}
               alCancelarEnvio={() => { setEnvio(null); setErrorEnvio('') }}
               alOtra={borrarRespuestas} />
@@ -493,6 +498,7 @@ export default function App() {
         <section id="m-sim" hidden={oculto('m-sim')}>
           <Simulador comuna={comunaLista} catastro={comunaLista && catastroListo} sim={sim} setSim={setSim} costos={costos} setCostos={setCostos} />
         </section>
+        <section id="m-metricas" hidden={oculto('m-metricas')}><Metricas activo={enMuni && vista === 'm-metricas'} /></section>
         <section id="m-proy" hidden={oculto('m-proy')}>{comunaLista && <Proyectos comuna={comunaLista} />}</section>
       </main>
 
