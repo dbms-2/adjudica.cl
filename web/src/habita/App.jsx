@@ -177,7 +177,8 @@ export default function App() {
     setSugeridas(SUG_RESULTADO)
     // Adi deja su recomendación en la conversación y avisa con una burbuja junto a su botón.
     setMensajes(m => [...(m.length ? m : [{ id: ++nMsj.current, quien: 'el', texto: SALUDO_VECINO }]),
-      { id: ++nMsj.current, quien: 'el', texto: recomendarVecino(r), recomienda: true }])
+      { id: ++nMsj.current, quien: 'el', texto: recomendarVecino(r), recomienda: true,
+        firma: r.lectura?.texto === recomendarVecino(r) ? r.lectura.firma : '' }])
     setAviso(true)
     window.scrollTo(0, 0)
   }
@@ -236,7 +237,8 @@ export default function App() {
     try {
       const { vista: v, cutVecino, cut: cutMuni } = est.current
       const r = await postJson('/api/chat', { q, hilo: HILO, cut: (v?.[0] === 'v' && cutVecino) || cutMuni })
-      cambiar({ texto: r.texto || 'No encontré una respuesta en los documentos cargados.', fuentes: (r.fuentes || []).slice(0, 2) })
+      // firma: solo las respuestas con contenido que el servidor firmó llevan «Escuchar»
+      cambiar({ texto: r.texto || 'No encontré una respuesta en los documentos cargados.', fuentes: (r.fuentes || []).slice(0, 2), firma: r.texto && r.firma_habla })
     } catch {
       cambiar({ texto: 'No pude conectarme con el servidor. Intenta de nuevo.' })
     }
@@ -417,7 +419,7 @@ export default function App() {
                 <div className={'msj ' + m.quien + (m.recomienda ? ' recomienda' : '')}>
                   {m.recomienda && <b className="etq">Recomendación de Adi</b>}
                   {m.texto}
-                  {m.quien === 'el' && <Escuchar texto={m.texto} />}
+                  {m.quien === 'el' && m.firma && <Escuchar texto={m.texto} firma={m.firma} />}
                   {m.oficial && (
                     <cite>Explicación en simple de la Oficina de Vivienda. <a href="#" onClick={e => { e.preventDefault(); oficial(m.oficial) }}>Ver el texto oficial</a></cite>
                   )}

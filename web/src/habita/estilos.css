@@ -356,3 +356,8 @@ footer > span{max-width:calc(100% - 96px)}
 .opcion-ruta small{display:block;color:var(--suave)}
 .comparacion-rutas summary{cursor:pointer;font-size:14px}
 .evaluacion .opciones-ruta ul{display:block}
+
+/* habla: lectura en voz alta */
+.lectura{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
+.escuchar.ritmo{min-height:32px;padding:2px 10px;border:1px solid currentColor;border-radius:999px}
+.escuchar.ritmo[aria-pressed="true"]{background:var(--azul);color:#fff;border-color:var(--azul)}

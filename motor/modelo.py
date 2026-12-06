@@ -6,15 +6,18 @@ Proveedor según la llave que exista (en el entorno o en el .env de la raíz; nu
 
 Variables opcionales: LLM_BASE_URL, LLM_MODEL, OCR_MODEL, VOZ_MODEL, ASISTENTE_NOMBRE.
   ELEVENLABS_API_KEY                -> ElevenLabs: el asistente lee sus respuestas en voz alta (/api/habla)
-                                       opcionales ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, HABLA_PRESUPUESTO
+                                       opcionales ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL, HABLA_PRESUPUESTO, HABLA_SECRETO
 Con DEMO_NO_ENV=1 se ignora el .env (lo usan las pruebas para correr sin modelo).
 
 El modelo nunca decide elegibilidad: redacta sobre fragmentos oficiales (su salida pasa por answer.verify)
 y transcribe documentos (cada dato leído se comprueba contra el texto transcrito antes de mostrarse).
 """
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import threading
 import urllib.error
 import urllib.request
@@ -255,25 +258,72 @@ HABLA_VOZ = conf("ELEVENLABS_VOICE_ID", "EXAVITQu4vr4xnSDxMaL")       # «Sarah�
 HABLA_MODEL = conf("ELEVENLABS_MODEL", "eleven_multilingual_v2")
 MAX_HABLA = 900                                                       # caracteres por lectura: lo que mide una respuesta
 HABLA_PRESUPUESTO = int(conf("HABLA_PRESUPUESTO", "60000") or 0)      # caracteres por día para todo el servidor
+# Solo se lee lo que el servidor firmó. Sin HABLA_SECRETO la llave nace con el proceso: al reiniciar, las
+# firmas viejas dejan de valer (la página lo muestra como «no se pudo leer»). Con varios procesos, fijarla.
+_SECRETO_HABLA = (conf("HABLA_SECRETO") or secrets.token_hex(32)).encode()
 _habla = {"dia": "", "usados": 0, "cache": {}}
 _habla_candado = threading.Lock()
-# Siglas que una voz lee mal si se dejan tal cual.
-LECTURA = [(r"\bUF\b", "U F"), (r"\bDS\s*(\d+)", r"decreto supremo \1"), (r"\bRSH\b", "Registro Social de Hogares"),
-           (r"\bSERVIU\b", "Serviú"), (r"\bMINVU\b", "Minvu"), (r"\bOIRS\b", "oficina de informaciones"), (r"[«»*_#]", "")]
+# Siglas y abreviaturas que una voz lee mal si se dejan tal cual. El orden importa: «DS N° 49» antes que «N°».
+# Todas distinguen mayúsculas y van entre límites de palabra, para no tocar palabras normales.
+LECTURA = [
+    (r"\bD\.?\s?S\.?\s*(?:N\s?[°º]\s*)?(\d+)", r"decreto supremo \1"),
+    (r"\bDS\b", "decreto supremo"),
+    (r"\bDFL\s*(?:N\s?[°º]\s*)?(\d+)", r"decreto con fuerza de ley \1"),
+    (r"\bDL\s*(?:N\s?[°º]\s*)?(\d+)", r"decreto ley \1"),
+    (r"\bN\s?[°º]\s*", "número "),
+    (r"\b[Aa]rts\.\s*(?=\d)", "artículos "), (r"\b[Aa]rt\.\s*(?=\d)", "artículo "), (r"\binc\.\s*(?=\w)", "inciso "),
+    (r"(\d)\s?%", r"\1 por ciento"),
+    (r"(\d)\s?m(?:2\b|²)", r"\1 metros cuadrados"),
+    (r"\b1 UF\b", "1 unidad de fomento"), (r"\bUF\b", "unidades de fomento"),
+    (r"\bRSH\b", "Registro Social de Hogares"), (r"\bSERVIU\b", "Serviú"), (r"\bMINVU\b", "Minvu"),
+    (r"\bSEREMI\b", "Seremi"), (r"\bCONADI\b", "Conadi"), (r"\bOIRS\b", "oficina de informaciones"),
+    (r"\bDOM\b", "Dirección de Obras Municipales"), (r"\bCUT\b", "código de la comuna"),
+    (r"\bOGUC\b", "Ordenanza General de Urbanismo y Construcciones"),
+    (r"\bLGUC\b", "Ley General de Urbanismo y Construcciones"),
+    (r"\bSII\b", "Servicio de Impuestos Internos"), (r"\bRUT\b", "rut"), (r"\bRUN\b", "run"),
+    (r"[«»*_#]", ""), (r"\s+", " "),
+]
 
 
-def hablar(texto):
-    """Devuelve un MP3 con el texto leído en voz alta. El audio se pide a ElevenLabs y no se guarda en disco.
+def firmar_habla(texto):
+    """Firma (HMAC-SHA256) de un texto que el servidor entrega para ser leído. Vacía si no hay lectura activa."""
+    texto = str(texto or "")
+    if not HABLA or not texto.strip():
+        return ""
+    return hmac.new(_SECRETO_HABLA, b"habla:" + texto.encode("utf-8"), hashlib.sha256).hexdigest()
 
-    Para que nadie use el servidor como sintetizador gratis: tope de caracteres por lectura, presupuesto
-    diario global y caché en memoria (la misma respuesta leída dos veces se cobra una)."""
-    if not HABLA:
-        raise ModeloNoDisponible("la lectura en voz alta necesita ELEVENLABS_API_KEY")
-    texto = re.sub(r"\s+", " ", RUT_RE.sub("", str(texto or ""))).strip()[:MAX_HABLA]
-    if len(texto) < 2:
-        raise ValueError("no hay texto para leer")
+
+def firma_habla_valida(texto, firma):
+    esperada = firmar_habla(texto)
+    return bool(esperada) and isinstance(firma, str) and hmac.compare_digest(esperada.encode(), firma.encode())
+
+
+def texto_para_leer(texto, omitir=()):
+    """Lo que de verdad se manda a la voz: sin coletillas (`omitir`), sin RUT, cortado en un final de frase
+    antes del tope y con las siglas dichas en palabras."""
+    texto = str(texto or "")
+    for coletilla in omitir:
+        texto = texto.replace(coletilla, " ")
+    texto = re.sub(r"\s+", " ", RUT_RE.sub("", texto)).strip()
+    if len(texto) > MAX_HABLA:
+        texto = texto[:MAX_HABLA]
+        fin = max(texto.rfind(". "), texto.rfind("? "), texto.rfind("! "))
+        texto = texto[:fin + 1] if fin > MAX_HABLA // 2 else texto
     for patron, cambio in LECTURA:
         texto = re.sub(patron, cambio, texto)
+    return texto.strip()
+
+
+def hablar(texto, omitir=()):
+    """Devuelve un MP3 con el texto leído en voz alta. El audio se pide a ElevenLabs y no se guarda en disco.
+
+    Quien llama ya comprobó la firma del texto (firma_habla_valida). Además: tope de caracteres por lectura,
+    presupuesto diario global y caché en memoria (la misma respuesta leída dos veces se cobra una)."""
+    if not HABLA:
+        raise ModeloNoDisponible("la lectura en voz alta necesita ELEVENLABS_API_KEY")
+    texto = texto_para_leer(texto, omitir)
+    if len(texto) < 2:
+        raise ValueError("no hay texto para leer")
     hoy = date.today().isoformat()
     with _habla_candado:
         if _habla["dia"] != hoy:
@@ -289,9 +339,11 @@ def hablar(texto):
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             audio = resp.read()
-    except urllib.error.HTTPError as exc:
-        raise ModeloNoDisponible(f"el proveedor de voz respondió {exc.code}") from None
     except (urllib.error.URLError, TimeoutError) as exc:
+        with _habla_candado:  # lo que no se leyó no se descuenta del presupuesto
+            _habla["usados"] = max(0, _habla["usados"] - len(texto))
+        if isinstance(exc, urllib.error.HTTPError):
+            raise ModeloNoDisponible(f"el proveedor de voz respondió {exc.code}") from None
         raise ModeloNoDisponible(f"sin conexión con el proveedor de voz ({type(exc).__name__})") from None
     with _habla_candado:
         if len(_habla["cache"]) >= 200:
