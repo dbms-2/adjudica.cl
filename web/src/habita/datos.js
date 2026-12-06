@@ -89,4 +89,3 @@ export const SUG = {
   m: ['¿Qué es «hogares con perfil»?', '¿Qué es una entidad patrocinante?', '¿Un subsidio ganado se vence?'],
 }
 export const SUG_RESULTADO = ['¿Qué significa «cumples los requisitos básicos»?', '¿Qué es una UF?', '¿Un subsidio ganado se vence?']
-export const SALUDO = 'Hola. Puedo explicarte en simple cualquier palabra o paso de esta página. No pido RUT ni claves.'

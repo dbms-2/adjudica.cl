@@ -1,0 +1,70 @@
+// Adi: el asistente de adjudica.cl. Cercano, tutea, habla corto y en simple, y siempre termina
+// con algo concreto que hacer. Sus recomendaciones salen de reglas fijas sobre el resultado del
+// diagnóstico o la bandeja (nunca del modelo de lenguaje), así que no promete nada que no se pueda verificar.
+
+// El robot del equipo, redibujado en SVG para que se vea nítido en cualquier tamaño.
+export function Robot({ className = 'robot', titulo }) {
+  return (
+    <svg className={className} viewBox="180 80 664 850" role={titulo ? 'img' : undefined} aria-hidden={titulo ? undefined : true}
+      fill="none" stroke="currentColor" strokeWidth="28" strokeLinecap="round" strokeLinejoin="round">
+      {titulo && <title>{titulo}</title>}
+      <path d="M224 110 287 258M800 110 737 258" />
+      <path d="M380 600C310 650 275 760 272 850Q512 940 752 850C749 760 714 650 644 600Z" fill="#fff" />
+      <rect x="256" y="226" width="512" height="372" rx="130" fill="#fff" />
+      <circle cx="390" cy="412" r="67" strokeWidth="26" />
+      <circle cx="634" cy="412" r="67" strokeWidth="26" />
+      <circle cx="390" cy="412" r="36" fill="currentColor" stroke="none" />
+      <circle cx="634" cy="412" r="36" fill="currentColor" stroke="none" />
+      <path d="M458 412H566" />
+    </svg>
+  )
+}
+
+export const SALUDO_VECINO = '¡Hola! Soy Adi. Te explico en simple cada paso y, cuando termines las preguntas, te digo qué te conviene hacer. Nunca te pido RUT ni claves.'
+export const SALUDO_MUNI = 'Hola, soy Adi. Te ayudo a ordenar el trabajo de la oficina: a quién llamar primero y qué mirar en la comuna.'
+
+const faltanUF = f => Number((f.match(/le faltan ([\d.,]+) UF/) || [])[1]?.replace(/\./g, '').replace(',', '.'))
+const soloAhorro = p => p.fails.length > 0 && p.fails.every(f => /^(Ahorro mínimo|Cuenta de ahorro)/.test(f))
+const corto = nombre => nombre.split(',')[0]
+
+// Recomendación para el vecino según su resultado: una idea principal y, si hay, un «además».
+export function recomendarVecino(r) {
+  const ps = r?.programas || []
+  const si = ps.filter(p => p.status === 'cumple_requisitos_basicos')
+  const duda = ps.filter(p => p.status === 'falta_dato')
+  // El programa más cercano entre los que solo fallan por ahorro: el de menor brecha.
+  const cerca = ps.filter(p => p.status === 'no_cumple' && soloAhorro(p))
+    .map(p => ({ p, uf: Math.max(0, ...p.fails.map(faltanUF).filter(n => !Number.isNaN(n))) }))
+    .sort((a, b) => a.uf - b.uf)[0]
+  const ademas = cerca && cerca.uf > 0
+    ? ` Además, al ${corto(cerca.p.program)} solo te faltan ${cerca.uf} UF de ahorro: con 1 UF al mes llegas en unos ${Math.ceil(cerca.uf)} meses.`
+    : ''
+  if (si.length) {
+    const nombres = si.map(p => corto(p.program)).join(' y ')
+    return `Mi recomendación: calzas con ${nombres}. Envía tu caso a la Oficina de Vivienda con el botón «Enviar mi caso»; así te llaman cuando abra el próximo llamado. Mientras, no retires plata de tu cuenta de ahorro.${ademas}`
+  }
+  if (duda.length) {
+    const dato = [...new Set(duda.flatMap(p => p.missing))][0]
+    const cual = dato ? `: ${dato}${/[.?]$/.test(dato) ? '' : '.'}` : '.'
+    return `Estamos a un paso, nos falta un dato${cual} Consíguelo y vuelve a responder, toma dos minutos. Si no sabes cómo, pregúntame y te explico dónde sale.${ademas}`
+  }
+  if (cerca && cerca.uf > 0) {
+    return `Estás más cerca de lo que parece: al ${corto(cerca.p.program)} solo le falta ahorro, ${cerca.uf} UF. Te recomiendo depositar todos los meses en tu cuenta de ahorro para la vivienda; con 1 UF al mes llegas en unos ${Math.ceil(cerca.uf)} meses. Envía tu caso y la oficina te orienta.`
+  }
+  return 'Hoy no calzas con los programas que reviso, pero eso no cierra la puerta: envía tu caso y la Oficina de Vivienda revisa contigo otras opciones, como el arriendo o la ampliación.'
+}
+
+// Recomendación para el funcionario según la vista: la bandeja o la situación de la comuna.
+export function recomendarMuni({ vista, recibidos, comuna }) {
+  if (vista === 'm-casos') {
+    const casos = recibidos?.casos || []
+    const nuevos = casos.filter(c => (c.estado || 'recibido') === 'recibido')
+    if (!nuevos.length) return casos.length ? 'Todos los casos tienen seguimiento. Buen momento para revisar los «Contactados» que esperan respuesta.' : null
+    const listos = nuevos.filter(c => c.lista === 'listo').length
+    return `Tienes ${nuevos.length} ${nuevos.length === 1 ? 'caso' : 'casos'} sin contactar.` +
+      (listos ? ` Te recomiendo partir por ${listos === 1 ? 'el que cumple lo básico: puede' : `los ${listos} que cumplen lo básico: pueden`} postular en el próximo llamado.` : ' Parte por el más antiguo.') +
+      ' Después de llamar, anota cómo te fue para que el resto del equipo lo vea.'
+  }
+  const urgente = comuna?.hallazgos?.find(h => h.gravedad === 'alta') || comuna?.hallazgos?.[0]
+  return urgente ? `Lo primero que miraría en ${comuna.comuna}: ${urgente.titulo.charAt(0).toLowerCase() + urgente.titulo.slice(1)}. Mi recomendación: ${urgente.accion.charAt(0).toLowerCase() + urgente.accion.slice(1)}` : null
+}

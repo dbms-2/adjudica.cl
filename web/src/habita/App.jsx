@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getJson, postJson } from '../lib/api.js'
 import {
-  GLOSARIO, HILO, INST, NAV, PREGUNTAS, SALUDO, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
+  GLOSARIO, HILO, INST, NAV, PREGUNTAS, SIM_INICIAL, SUG, SUG_RESULTADO, VISTAS, plano,
 } from './datos.js'
+import { Robot, SALUDO_MUNI, SALUDO_VECINO, recomendarMuni, recomendarVecino } from './adi.jsx'
 import { Casos, Proyectos, Recibidos, Resumen, Simulador } from './municipio.jsx'
 import { Ayuda, AyudaCtx, Guia, Intro, Paso, Respuestas, Resultado } from './vecino.jsx'
 
@@ -40,11 +41,12 @@ export default function App() {
   const [sugeridas, setSugeridas] = useState(null) // null: las sugerencias por defecto de la vista
   const [pregunta, setPregunta] = useState('')
   const [contraste, setContraste] = useState(false)
-  const zoom = useRef(1), nMsj = useRef(0), refHilo = useRef(null), refPregunta = useRef(null)
+  const [aviso, setAviso] = useState(false) // Adi tiene una recomendación nueva sin leer
+  const zoom = useRef(1), nMsj = useRef(0), refHilo = useRef(null), refPregunta = useRef(null), dichos = useRef(new Set())
 
   // Valores vigentes para las funciones asíncronas y los manejadores que se llaman en cadena.
   const est = useRef({})
-  est.current = { ...est.current, vista, fase }
+  est.current = { ...est.current, vista, fase, recibidos, comuna }
 
   const pintarPaso = n => {
     if (n !== undefined) setPasoN(n)
@@ -115,6 +117,10 @@ export default function App() {
     setRes({ r, hogar: h }); setEnviado(null); setEnvio(null); setErrorEnvio('')
     setFase('resultado'); est.current.fase = 'resultado'
     setSugeridas(SUG_RESULTADO)
+    // Adi deja su recomendación en la conversación y avisa con una burbuja junto a su botón.
+    setMensajes(m => [...(m.length ? m : [{ id: ++nMsj.current, quien: 'el', texto: SALUDO_VECINO }]),
+      { id: ++nMsj.current, quien: 'el', texto: recomendarVecino(r), recomienda: true }])
+    setAviso(true)
     window.scrollTo(0, 0)
   }
   const responder = valor => {
@@ -145,12 +151,25 @@ export default function App() {
   /* ---------- asistente ---------- */
   const decir = msj => { const id = ++nMsj.current; setMensajes(m => [...m, { id, ...msj }]); return id }
   const abrir = () => {
-    setAbierto(true)
-    setMensajes(m => (m.length ? m : [{ id: ++nMsj.current, quien: 'el', texto: SALUDO }]))
+    setAbierto(true); setAviso(false)
+    const { vista: v, recibidos: rec, comuna: com } = est.current
+    const muni = v?.[0] === 'm'
+    const extra = muni ? recomendarMuni({ vista: v, recibidos: rec, comuna: com }) : null
+    const nueva = Boolean(extra) && !dichos.current.has(v + extra)
+    if (nueva) dichos.current.add(v + extra)
+    setMensajes(m => {
+      const base = m.length ? m : [{ id: ++nMsj.current, quien: 'el', texto: muni ? SALUDO_MUNI : SALUDO_VECINO }]
+      return nueva ? [...base, { id: ++nMsj.current, quien: 'el', texto: extra, recomienda: true }] : base
+    })
     setFoco(x => x + 1)
   }
+  // En la bandeja, si hay casos sin contactar, Adi avisa que tiene por dónde partir.
+  useEffect(() => {
+    if (vista === 'm-casos' && !abierto && recibidos?.casos?.some(c => (c.estado || 'recibido') === 'recibido')) setAviso(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vista, recibidos])
   const oficial = async q => {
-    const id = decir({ quien: 'el', texto: 'Buscando en los textos oficiales…' })
+    const id = decir({ quien: 'el', texto: 'Déjame revisar los textos oficiales…' })
     const cambiar = msj => setMensajes(m => m.map(x => (x.id === id ? { id, quien: 'el', ...msj } : x)))
     try {
       const r = await postJson('/api/chat', { q, hilo: HILO, cut: est.current.cut })
@@ -194,7 +213,7 @@ export default function App() {
       </div>
       <header>
         <div className="barra">
-          <div className="marca"><span><span className="logo" aria-label="adjudica.cl">adjudica<span>.cl</span></span><small id="muni">{comuna?.comuna ? 'Municipalidad de ' + comuna.comuna : 'Municipalidad'}</small></span></div>
+          <div className="marca"><span className="logo" aria-label="adjudica.cl">adjudica<span>.cl</span></span></div>
           <div className="rol" role="group" aria-label="Quién usa el sistema">
             <button type="button" aria-pressed={vista ? rol === 'vecino' : undefined} onClick={() => ir('v-diag')}>Soy vecino</button>
             <button type="button" aria-pressed={vista ? rol === 'muni' : undefined} onClick={() => ir('m-casos')}>Soy funcionario</button>
@@ -257,12 +276,27 @@ export default function App() {
         <span>adjudica.cl es un prototipo de hackathon. No reemplaza la postulación oficial ni la evaluación del SERVIU. Reglas de los programas leídas en ChileAtiende entre el 9 de octubre y el 3 de diciembre de 2026.</span>
       </footer>
 
-      <button className="btn" id="abrir" type="button" hidden={abierto} onClick={abrir}>¿No entendiste algo? Pregunta</button>
-      <aside id="asistente" hidden={!abierto} aria-label="Asistente">
-        <header><b>Asistente de la Oficina de Vivienda</b><button id="cerrar" type="button" aria-label="Cerrar" onClick={() => setAbierto(false)}>✕</button></header>
+      <div className="abrir-adi" hidden={abierto}>
+        {aviso && (
+          <button type="button" className="burbuja" onClick={abrir}>
+            {rol === 'muni' ? 'Te sugiero por dónde partir' : 'Tengo una recomendación para ti'}
+          </button>
+        )}
+        <button className="btn" id="abrir" type="button" onClick={abrir}>
+          <span className="cara"><Robot /></span>¿Dudas? Habla con Adi{aviso && <i className="punto" aria-label="(hay una recomendación nueva)" />}
+        </button>
+      </div>
+      <aside id="asistente" hidden={!abierto} aria-label="Adi, asistente de vivienda">
+        <header>
+          <span className="adi-cab"><span className="cara"><Robot /></span><span><b>Adi</b><small>Tu guía de vivienda · no pide RUT ni claves</small></span></span>
+          <button id="cerrar" type="button" aria-label="Cerrar" onClick={() => setAbierto(false)}>✕</button>
+        </header>
         <div id="hilo" aria-live="polite" ref={refHilo}>
           {mensajes.map(m => (
-            <div className={'msj ' + m.quien} key={m.id}>
+            <div className={'fila ' + m.quien} key={m.id}>
+            {m.quien === 'el' && <span className="cara chica"><Robot /></span>}
+            <div className={'msj ' + m.quien + (m.recomienda ? ' recomienda' : '')}>
+              {m.recomienda && <b className="etq">Recomendación de Adi</b>}
               {m.texto}
               {m.oficial && (
                 <cite>Explicación en simple de la Oficina de Vivienda. <a href="#" onClick={e => { e.preventDefault(); oficial(m.oficial) }}>Ver el texto oficial</a></cite>
@@ -270,6 +304,7 @@ export default function App() {
               {m.fuentes?.map((f, i) => (
                 <cite key={i}>«{(f.quote || '').slice(0, 220)}{(f.quote || '').length > 220 ? '…' : ''}»<br />{f.doc}, {f.article || ''} · <a href={f.url} target="_blank" rel="noopener">ver fuente</a></cite>
               ))}
+            </div>
             </div>
           ))}
         </div>
