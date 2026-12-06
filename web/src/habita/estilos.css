@@ -409,3 +409,24 @@ body.contraste .error-campo{background:#fff;color:#1d1d1f;border:1.5px solid #1d
 .control-caja{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin:16px 0;padding:14px 18px;border-radius:4px;border-left:5px solid var(--azul);background:var(--azul-claro);color:var(--tinta);font-size:16px;line-height:1.5}
 .control-caja p{margin:0;flex:1 1 280px}
 .control-caja .btn{flex:none}
+/* chat: posición del panel y la burbuja */
+/* En pantallas anchas, con el panel abierto, el contenido (y la barra, para que sigan alineados) se corre
+   a la izquierda y deja libre la columna del panel: así no tapa «Enviar mi caso» ni «Responder de nuevo».
+   Desde 1240px el contenido conserva más de 820px, el mismo mínimo que ya admite el diseño a dos columnas. */
+@media(min-width:1240px){body.adi-abierto :is(main,footer,.barra,nav){margin-left:auto;margin-right:max(420px,calc((100vw - 1180px)/2))}}
+/* En teléfonos 100vh incluye la barra del navegador: con dvh el borde superior y el botón de cerrar no se salen. */
+@supports (height:100dvh){#asistente{height:min(580px,calc(100dvh - 70px))}}
+#asistente #cerrar{width:40px;height:40px;top:-16px;right:-14px}
+/* botón para callar los globos de Adi, sobre la esquina del globo */
+.abrir-adi .calla{position:absolute;top:-12px;right:20px;width:32px;height:32px;padding:0;border:2px solid #fff;border-radius:50%;background:var(--marino);color:#fff;font-size:13px;line-height:1;cursor:pointer}
+.abrir-adi .calla:hover{background:var(--azul)}
+/* pantallas bajas: las preguntas sugeridas van en una fila deslizable para dejarle alto a la conversación */
+@media(max-height:560px){#asistente .sugeridas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}#asistente .sugeridas button{flex:none;white-space:nowrap}}
+/* teléfonos: el panel ocupa el ancho con márgenes parejos y el botón de cerrar queda dentro, grande y a mano */
+@media(max-width:520px){
+  #asistente{left:10px;right:10px;bottom:10px;width:auto;height:min(600px,calc(100vh - 30px))}
+  #asistente #cerrar{top:12px;right:12px;width:44px;height:44px}
+  #asistente .adi-cab{padding-right:52px}
+  .abrir-adi .burbuja{max-width:min(250px,calc(100vw - 130px))}
+}
+@supports (height:100dvh){@media(max-width:520px){#asistente{height:min(600px,calc(100dvh - 30px))}}}
