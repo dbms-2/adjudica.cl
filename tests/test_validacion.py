@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from fastapi.testclient import TestClient
 import server
+from ayuda import entrar_oficina
 
 HOGAR = {'age': 34, 'family_size': 3, 'rsh_percent': 40, 'savings_uf': 12,
          'savings_account_months': 14, 'monthly_income_uf': 14, 'owns_home': False}
@@ -52,6 +53,7 @@ class ValidacionTest(unittest.TestCase):
         self.original = server.CASOS
         server.CASOS = Path(self.tmp.name) / 'casos.json'
         self.client = TestClient(server.app)
+        entrar_oficina(self.client)  # la bandeja exige la sesión del funcionario
 
     def tearDown(self):
         self.client.close()

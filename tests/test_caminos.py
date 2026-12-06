@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import server
+from ayuda import entrar_oficina
 from motor import llamados, rules, rutas
 
 H = rules.Household
@@ -474,6 +475,7 @@ class ExpedientesAnterioresTest(unittest.TestCase):
         self.original = server.CASOS
         server.CASOS = Path(self.tmp.name) / 'casos.json'
         self.client = TestClient(server.app)
+        entrar_oficina(self.client)  # la bandeja exige la sesión del funcionario
 
     def tearDown(self):
         self.client.close()
