@@ -58,8 +58,8 @@ PERFILES = [
      "Sector medio: fuera del DS 49 y del arriendo por tramo; dentro del DS 1."),
     ("María sin saber su tramo", h(34, 3, None, 12, 14, 14, False), set(), "falta_dato", "dato",
      "«No lo sé todavía» en el Registro Social: nada se descarta, se pide el dato."),
-    ("Dueño de casa, 45 años, familia de 3, tramo 50 %", h(45, 3, 50, 50, 24, 15, True), {"DS52", "DS27", "BANCO"}, "listo", "calza",
-     "Ser propietario cierra la compra, pero el motor no lo revisa para el arriendo. Desde «rutas-3», declarar vivienda "
+    ("Dueño de casa, 45 años, familia de 3, tramo 50 %", h(45, 3, 50, 50, 24, 15, True), {"DS27", "BANCO"}, "listo", "calza",
+     "Ser propietario cierra la compra y también el arriendo (DS 52, artículo 21 b). Desde «rutas-3», declarar vivienda "
      "propia suma los dos programas para mejorarla (DS 27), que este hogar cumple."),
     ("Menor de edad (17)", h(17, 1, 40, 0, 0, 0, False), set(), "no_cumple", "no",
      "Bajo 18 años no cumple ningún programa."),

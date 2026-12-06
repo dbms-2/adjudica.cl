@@ -11,7 +11,7 @@ const VECINO = {
   estados: { por_verificar: 'La oficina debe revisarlo contigo', requiere_datos: 'Nos falta un dato', no_aplica: 'No va con lo que nos contaste' },
   sugerida: 'Te sugerimos partir por aquí', detalle: 'Qué falta revisar y dónde leer más', sinDato: 'No lo sabemos todavía',
   chequeo: (si, total) => `Con lo que nos contaste, cumples los requisitos básicos de ${si} de los ${total} subsidios de este camino. Eso no asegura que lo obtengas: la oficina tiene que revisarlo.`,
-  sinLlamado: 'Hoy no hay un llamado abierto para este camino; la oficina te avisa cuándo abre.', verLlamado: 'Ver el llamado en la página oficial',
+  sinLlamado: 'Hoy no hay un llamado abierto para este camino; pregunta en la oficina cuándo abre.', verLlamado: 'Ver el llamado en la página oficial',
   queEs: 'Un llamado es el período en que se puede postular.',
 }
 

@@ -31,7 +31,7 @@ GANO_RE = re.compile(r"\b(me )?gan(e|o|amos)\b|\bme (sali|adjudi|dieron|otorgaro
                      r"|\bmi (subsidio|certificado)|\bse (me|le|nos) venc")
 VENCE_RE = re.compile(r"venc|vigencia|vigente|caduc|prorroga|nuevo plazo|cuanto tiempo (tengo|me queda|le queda)|hasta cuando")
 CAMPO_POR_PREGUNTA = [("Qué edad", "age"), ("tramo", "rsh_percent"), ("cuenta de ahorro para", "savings_uf"),
-                      ("dueños", "owns_home"), ("componen", "family_size"), ("ingreso", "monthly_income_uf"),
+                      ("dueño", "owns_home"), ("componen", "family_size"), ("ingreso", "monthly_income_uf"),
                       ("antigüedad", "savings_account_months")]
 
 
@@ -153,7 +153,8 @@ def construir(dep):
     def elegibilidad(e: Estado):
         r = dep.chequear({**e["hogar"], "cut": e.get("cut")})
         faltan = [q for p in r["programas"] for q in p["missing"]]
-        siguiente = max(set(faltan), key=faltan.count) if faltan else ""
+        # La pregunta que más programas necesitan; el tramo del Registro va primero, porque es el dato que más decide.
+        siguiente = max(set(faltan), key=lambda q: ("tramo del Registro" in q, faltan.count(q))) if faltan else ""
         campo = next((c for clave, c in CAMPO_POR_PREGUNTA if clave in siguiente), "")
         salida = {"modo": "elegibilidad", "programas": r["programas"], "resumen": r["resumen"], "comuna": r["comuna"],
                   "hogar": e["hogar"], "texto": siguiente and f"Para afinar me falta un dato: {siguiente}", "fuentes": []}
