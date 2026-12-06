@@ -1,6 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { preguntasPara, separarRespuestas } from './datos.js'
+import { cuentaPara, preguntasPara, separarRespuestas, usuarioDe } from './datos.js'
+
+const COMUNAS = [{ cut: '13127', comuna: 'Recoleta' }, { cut: '13106', comuna: 'Estación Central' }, { cut: '13120', comuna: 'Ñuñoa' }]
+
+test('cada comuna tiene su cuenta funcionario.<comuna>, sin tildes ni espacios', () => {
+  assert.equal(usuarioDe('Estación Central'), 'funcionario.estacioncentral')
+  assert.equal(usuarioDe('Ñuñoa'), 'funcionario.nunoa')
+  assert.equal(cuentaPara('funcionario.recoleta', COMUNAS).cut, '13127')
+  assert.equal(cuentaPara(' Funcionario.Estación Central ', COMUNAS).cut, '13106')
+  assert.equal(cuentaPara('funcionario.ñuñoa', COMUNAS).comuna, 'Ñuñoa')
+})
+
+test('una cuenta que no es de una comuna no entra', () => {
+  for (const u of ['funcionario.', 'funcionario.maipu', 'recoleta', 'funcionaria.recoleta', 'xfuncionario.recoleta']) {
+    assert.equal(cuentaPara(u, COMUNAS), null, u)
+  }
+})
 
 test('el terreno solo se pregunta si se busca independencia', () => {
   for (const necesidad of ['mejorar', 'arriendo', null, undefined]) {

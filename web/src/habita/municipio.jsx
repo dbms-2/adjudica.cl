@@ -1,14 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, pc } from './datos.js'
+import { COLS_PROYECTOS, CUENTA_DEMO, INST, dec, fmt, pc, usuarioDe } from './datos.js'
 import { Ayuda } from './vecino.jsx'
 import { Rutas, Pendientes } from './rutas.jsx'
 
 /* ---------- ingreso de funcionarios (simulado) ---------- */
 
-// Las credenciales de demostración vienen escritas y el foco queda en «Ingresar»: basta con Enter.
-export function Login({ alEntrar, alVolver }) {
+// Una cuenta por comuna, sin clave. Viene escrita la de Recoleta y el foco queda en «Ingresar»: basta con Enter.
+export function Login({ comunas, alEntrar, alVolver }) {
   const [usuario, setUsuario] = useState(CUENTA_DEMO.usuario)
-  const [clave, setClave] = useState(CUENTA_DEMO.clave)
   const [error, setError] = useState('')
   const [entrando, setEntrando] = useState(false)
   const boton = useRef(null)
@@ -16,18 +15,18 @@ export function Login({ alEntrar, alVolver }) {
   const entrar = async ev => {
     ev.preventDefault()
     setEntrando(true); setError('')
-    const e = await alEntrar(usuario.trim(), clave)
+    const e = await alEntrar(usuario.trim())
     if (e) { setError(e); setEntrando(false) }
   }
   return (
     <div className="login">
       <form className="login-caja" onSubmit={entrar}>
         <div><h1>Ingreso de funcionarios</h1><p className="nota">Oficina de Vivienda municipal</p></div>
-        <label>Usuario<input type="text" autoComplete="username" value={usuario} onChange={ev => setUsuario(ev.target.value)} required /></label>
-        <label>Clave<input type="password" autoComplete="current-password" value={clave} onChange={ev => setClave(ev.target.value)} required /></label>
+        <label>Usuario<input type="text" autoComplete="username" list="cuentas-demo" value={usuario} onChange={ev => setUsuario(ev.target.value)} required /></label>
+        <datalist id="cuentas-demo">{comunas.map(c => <option key={c.cut} value={usuarioDe(c.comuna)}>{c.comuna}</option>)}</datalist>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn" ref={boton} disabled={entrando}>{entrando ? 'Ingresando…' : 'Ingresar'}</button>
-        <p className="nota">Acceso de demostración: el usuario y la clave ya vienen escritos, presiona Enter. En producción se ingresaría con la cuenta municipal.</p>
+        <p className="nota">Acceso de demostración, sin clave: cada comuna tiene su cuenta, funcionario. y el nombre de la comuna sin tildes ni espacios (funcionario.maipu, funcionario.estacioncentral). En producción se ingresaría con la cuenta municipal.</p>
         <button type="button" className="btn sec" onClick={alVolver}>Volver a la vista del vecino</button>
       </form>
     </div>
