@@ -62,7 +62,7 @@ flowchart LR
 Necesitas Python 3.12 y Node 20.
 
 ```bash
-git clone https://github.com/dbms-2/habita-plus.git && cd habita-plus
+git clone https://github.com/dbms-2/adjudica.cl.git && cd adjudica.cl
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 (cd web && npm install && npm run build)
 .venv/bin/python server.py            # abre http://127.0.0.1:8000/
