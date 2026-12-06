@@ -16,8 +16,9 @@ for _ in $(seq 1 60); do
   kill -0 $S 2>/dev/null || { echo "FALLA el servidor no arrancó:"; cat "$REGISTRO"; exit 1; }
   curl -s -o /dev/null "$U/api/comunas" && break; sleep 0.5
 done
-# La bandeja de la oficina exige la sesión del funcionario (cuenta de demostración).
-TOKEN="$(curl -s -X POST $U/api/oficina/sesion -d '{"usuario":"funcionaria.recoleta","clave":"demo2026"}' | grep -o '"token": "[^"]*"' | cut -d'"' -f4)"
+# La bandeja de la oficina exige la sesión del funcionario. El servidor de la prueba arranca sin OFICINA_CLAVE
+# (modo demostración): hay una cuenta por comuna y se entra solo con el usuario.
+TOKEN="$(curl -s -X POST $U/api/oficina/sesion -d '{"usuario":"funcionario.recoleta"}' | grep -o '"token": "[^"]*"' | cut -d'"' -f4)"
 AUT="Authorization: Bearer $TOKEN"
 ok() { if echo "$2" | grep -q "$3"; then echo "ok    $1"; else echo "FALLA $1"; F=1; fi; }
 no() { if echo "$2" | grep -q "$3"; then echo "FALLA $1"; F=1; else echo "ok    $1"; fi; }
@@ -26,6 +27,13 @@ R="$(curl -s $U/api/salud)"
 ok "salud: flujo de demo listo" "$R" '"listo": true'
 ok "salud: llamados, corpus y casos" "$R" '"cargados": [1-9].*"fragmentos": [1-9].*"se_puede_guardar": true'
 ok "salud: sin modelo se avisa" "$R" 'Sin llave de modelo'
+ok "salud: avisa que la bandeja está en modo demostración, sin clave" "$R" 'modo demostración, sin clave: no usar con datos reales'
+ok "comunas: la página sabe que no se pide clave" "$(curl -s $U/api/comunas)" '"oficina_con_clave": false'
+ok "sesión: el token salió del servidor" "$TOKEN" '^[A-Za-z0-9_-]\{40,\}$'
+ok "sesión: cuenta que no es de una comuna" "$(curl -s -X POST $U/api/oficina/sesion -d '{"usuario":"funcionario.atlantida"}')" 'No existe la cuenta'
+MAIPU="$(curl -s -X POST $U/api/oficina/sesion -d '{"usuario":"Funcionario.Maipú"}' | grep -o '"token": "[^"]*"' | cut -d'"' -f4)"
+ok "sesión: la cuenta de Maipú no lee la bandeja de Recoleta" "$(curl -s -H "Authorization: Bearer $MAIPU" "$U/api/casos?cut=13127")" 'solo puede ver los casos de su comuna'
+ok "sesión: la cuenta de Maipú lee la suya" "$(curl -s -H "Authorization: Bearer $MAIPU" "$U/api/casos?cut=13119")" '"casos": \[\]'
 ok "revisar por terminal" "$(HABITA_CASOS="$CASOS_PRUEBA" UF_URL=http://127.0.0.1:9/uf DEMO_NO_ENV=1 "$PY" server.py --revisar --puerto $P)" "Puerto $P *OCUPADO"
 ok "puerto ocupado: mensaje claro" "$(HABITA_CASOS="$CASOS_PRUEBA" UF_URL=http://127.0.0.1:9/uf DEMO_NO_ENV=1 "$PY" server.py --puerto $P 2>&1)" "el puerto $P ya está en uso"
 ok "chequeo"  "$(curl -s -X POST $U/api/chequeo -d '{"age":34,"family_size":3,"rsh_percent":40,"savings_uf":12,"savings_account_months":14,"monthly_income_uf":14,"owns_home":false,"cut":"13119"}')" 'le faltan 18 UF'

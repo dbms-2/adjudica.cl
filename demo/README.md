@@ -21,8 +21,9 @@ Todo lo que se muestra tiene su script aquí:
 | 2 | **Rosa**, dueña que quiere ampliar | Recoleta · mejorar o ampliar · ciudad · 52 años · 3 personas · tramo 50 % · 6 UF · con vivienda | Camino «Mejorar o ampliar tu vivienda». Cumple DS 27 y Banco de Materiales. **Llamado abierto: Tarjeta Banco de Materiales, cierra el 9-dic-2026.** |
 | 3 | **Juan**, familia rural con terreno propio | Paine · vivienda independiente · terreno a mi nombre · campo o pueblo chico · 45 años · 4 personas · tramo 40 % · 12 UF · sin vivienda | Camino «Construir en tu terreno». Aparecen DS 49 sitio propio y DS 10 (rural). Llamado de sitio propio abierto hasta el 15-dic-2026. |
 
-La cuenta de demostración del funcionario es de Recoleta: la bandeja se muestra con Camila o Rosa. El caso de Juan
-termina, en pantalla, en la guía y el código.
+Cada comuna tiene su cuenta de funcionario, `funcionario.<comuna>` sin tildes ni espacios. Camila y Rosa se revisan con
+`funcionario.recoleta` (viene escrita) y Juan con `funcionario.paine`: cada oficina ve solo los casos de su comuna.
+En modo demostración no hay clave; si el servidor define `OFICINA_CLAVE`, la pantalla de ingreso la pide.
 
 ## Guion (4 minutos)
 
@@ -39,7 +40,7 @@ Antes de subir: servidor encendido, el portal (`/`) abierto, zoom del navegador 
 4. **Guía para postular (30 s).** Botón «Guía para postular»: hoja imprimible con pasos, documentos y el llamado.
    «Esto es lo que Rosa se lleva en la mano. Se arma en su navegador; no guardamos nada.»
 5. **Envío y oficina (60 s).** «Enviar mi caso» → nombre «Rosa (ficticia)», teléfono `900000202`, autorizar → anotar el
-   código. «Soy funcionario» → Enter (cuenta demo). Abrir el caso: mismas respuestas, misma evaluación. Aprobar la
+   código. «Soy funcionario» → Enter (viene escrita `funcionario.recoleta`, sin clave). Abrir el caso: mismas respuestas, misma evaluación. Aprobar la
    orientación con un motivo y un siguiente paso. «La decisión es de una persona, queda con responsable, fecha y
    versión de las reglas.»
 6. **La familia vuelve (20 s).** Salir → «Revisar mi caso» → código y `0202`. Mostrar el siguiente paso.
@@ -78,6 +79,6 @@ oficial). Si falta tiempo: se corta el paso 6 y después el asistente; nunca el 
 
 ## Límites que conviene decir antes de que los pregunten
 
-- El funcionario entra con una cuenta de demostración (la bandeja exige esa sesión en el servidor); no es una autenticación de producción: solo datos ficticios.
+- El funcionario entra con la cuenta de su comuna y, en la demo, sin clave (la bandeja exige esa sesión en el servidor y cada cuenta ve solo su comuna); no es una autenticación de producción: solo datos ficticios. Con `OFICINA_CLAVE` definida el servidor exige clave.
 - Los llamados se cargaron a mano el 6-dic-2026 desde minvu.gob.cl; no se actualizan solos.
 - El camino sugerido es una política del prototipo, no una regla del MINVU, y nada aquí adjudica un subsidio.

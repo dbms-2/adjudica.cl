@@ -13,6 +13,8 @@ services:
       - "172.17.0.1:8086:8000"
     env_file:
       - ../.env            # llaves del modelo y de la voz, y la cuenta de la oficina; nunca en git
+      # OFICINA_CLAVE en ese .env activa la clave de la oficina (la misma para todas las cuentas funcionario.<comuna>).
+      # Sin ella el servidor queda en modo demostración, sin clave: no usar con datos reales.
     environment:
       HABITA_PROXY: "1"    # detrás del nginx central: la IP del visitante viene en X-Forwarded-For
       TZ: America/Santiago

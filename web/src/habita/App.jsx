@@ -21,6 +21,7 @@ export default function App() {
   /* ---------- navegación y comuna ---------- */
   const [vista, setVista] = useState(null) // null hasta que cargan las comunas: no se muestra ninguna sección
   const [comunas, setComunas] = useState([])
+  const [conClave, setConClave] = useState(false) // el servidor exige clave al funcionario: tiene OFICINA_CLAVE
   const [cut, setCut] = useState('')
   const [comuna, setComuna] = useState(null)
   const [catastro, setCatastro] = useState(null)
@@ -96,10 +97,11 @@ export default function App() {
 
   /* ---------- ingreso del funcionario: lo valida el servidor y la comuna viene con la cuenta ---------- */
   const entrar = async (usuario, clave) => {
-    // El servidor comprueba la clave y entrega el token de la sesión; la bandeja no responde sin él.
+    // El servidor reconoce la cuenta (una por comuna), comprueba la clave si la exige y entrega el token de la
+    // sesión; la bandeja no responde sin él. Un 401 (cuenta o clave) o un 429 (muchos intentos) traen su mensaje.
     let s
-    try { s = await postJson('/api/oficina/sesion', { usuario, clave }) } catch { return 'No se pudo ingresar. Revisa la conexión e intenta de nuevo.' }
-    if (!s?.token) return s?.error || 'Usuario o clave incorrectos.'
+    try { s = await postJson('/api/oficina/sesion', conClave ? { usuario, clave } : { usuario }) } catch { return 'No se pudo ingresar. Revisa la conexión e intenta de nuevo.' }
+    if (!s?.token) return s?.error || (conClave ? 'Usuario o clave incorrectos.' : 'No se pudo ingresar con esa cuenta.')
     sessionStorage.setItem('adjudica-sesion', JSON.stringify(s))
     setSesion(s); est.current.sesion = s
     setRecibidos(null); setMensajes([]); dichos.current = new Set()
@@ -121,7 +123,7 @@ export default function App() {
       const c = await getJson('/api/comunas')
       const lista = [...c.comunas].sort((a, b) => a.comuna.localeCompare(b.comuna, 'es'))
       lista.forEach(x => { NOMBRE_COMUNA[x.cut] = x.comuna })
-      setComunas(lista)
+      setComunas(lista); setConClave(Boolean(c.oficina_con_clave))
       await cargarComuna(est.current.sesion?.cut || CUENTA_DEMO.cut)
       const h = location.hash.slice(1)
       ir(VISTAS.includes(h) ? h : 'v-diag')
@@ -518,7 +520,7 @@ export default function App() {
         <Suspense fallback={<p className="nota" role="status">Cargando…</p>}>
         {rol === 'muni' && <>
         <section id="m-login" hidden={oculto('m-login')}>
-          {vista === 'm-login' && <Login alEntrar={entrar} alVolver={() => ir('v-diag')} />}
+          {vista === 'm-login' && <Login comunas={comunas} conClave={conClave} alEntrar={entrar} alVolver={() => ir('v-diag')} />}
         </section>
         <section id="m-resumen" hidden={oculto('m-resumen')}>{comunaLista && <Resumen comuna={comunaLista} casos={recibidos?.casos || []} />}</section>
         <section id="m-casos" hidden={oculto('m-casos')}>

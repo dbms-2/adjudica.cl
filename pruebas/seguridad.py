@@ -88,7 +88,8 @@ HOGAR = {"age": 34, "family_size": 3, "rsh_percent": 40, "savings_uf": 12, "savi
          "monthly_income_uf": 14, "owns_home": False}
 CASO = {"cut": "13127", "hogar": HOGAR, "contacto": {"nombre": "Familia ficticia", "telefono": "+56911112222"},
         "autoriza": True}
-CUENTA = {"usuario": "funcionaria.recoleta", "clave": "demo2026"}  # la cuenta de demostración
+CUENTA = {"usuario": "funcionario.recoleta"}  # cuenta de demostración: una por comuna, sin clave
+CLAVE_PRUEBA = "clave-solo-de-esta-prueba"  # para los casos del modo con clave; no existe fuera de este archivo
 DATOS_HOGAR = "Tengo 34 años, dos hijos y 12 UF ahorradas, ¿a qué subsidio califico?"
 _n = [0]
 
@@ -113,8 +114,19 @@ def limites(**chicos):
         server._cuentas.clear()
 
 
-def entrar(c):
-    r = c.post("/api/oficina/sesion", json=CUENTA)
+@contextlib.contextmanager
+def con_clave(clave=CLAVE_PRUEBA):
+    """El servidor en modo con clave (como si OFICINA_CLAVE estuviera definida) durante un caso."""
+    antes = server.OFICINA["clave"]
+    server.OFICINA["clave"] = clave
+    try:
+        yield {**CUENTA, "clave": clave}
+    finally:
+        server.OFICINA["clave"] = antes
+
+
+def entrar(c, usuario=None):
+    r = c.post("/api/oficina/sesion", json={**CUENTA, **({"usuario": usuario} if usuario else {})})
     return {"Authorization": "Bearer " + r.json()["token"]} if r.status_code == 200 else {}
 
 
@@ -210,18 +222,66 @@ def token_inventado():
 
 
 def clave_por_fuerza_bruta():
-    with limites(ingreso_fallos=(3, 900)):
+    with con_clave() as cuenta, limites(ingreso_fallos=(3, 900)):
         c = cliente()
-        codigos = [c.post("/api/oficina/sesion", json={**CUENTA, "clave": f"intento{i}"}).status_code for i in range(4)]
-        buena = c.post("/api/oficina/sesion", json=CUENTA).status_code  # ya bloqueada: ni la correcta entra
-        otra = cliente().post("/api/oficina/sesion", json=CUENTA).status_code  # otra conexión no paga por esta
+        codigos = [c.post("/api/oficina/sesion", json={**cuenta, "clave": f"intento{i}"}).status_code for i in range(4)]
+        buena = c.post("/api/oficina/sesion", json=cuenta).status_code  # ya bloqueada: ni la correcta entra
+        otra = cliente().post("/api/oficina/sesion", json=cuenta).status_code  # otra conexión no paga por esta
         return codigos == [401, 401, 401, 429] and buena == 429 and otra == 200, f"{codigos}, correcta {buena}, otra conexión {otra}"
 
 
 def usuario_por_fuerza_bruta():
-    with limites(ingreso_usuario=(3, 900)):  # muchas conexiones contra un mismo usuario
-        codigos = [cliente().post("/api/oficina/sesion", json={**CUENTA, "clave": f"x{i}"}).status_code for i in range(4)]
+    with con_clave() as cuenta, limites(ingreso_usuario=(3, 900)):  # muchas conexiones contra un mismo usuario
+        codigos = [cliente().post("/api/oficina/sesion", json={**cuenta, "clave": f"x{i}"}).status_code for i in range(4)]
         return codigos == [401, 401, 401, 429], str(codigos)
+
+
+def con_clave_no_entra_sin_ella():
+    with con_clave() as cuenta:
+        sin = cliente().post("/api/oficina/sesion", json=CUENTA)
+        vacia = cliente().post("/api/oficina/sesion", json={**CUENTA, "clave": ""}).status_code
+        mala = cliente().post("/api/oficina/sesion", json={**cuenta, "clave": "otra"}).status_code
+        otra_cuenta = cliente().post("/api/oficina/sesion", json={**cuenta, "usuario": "funcionario.nadie"})
+        buena = cliente().post("/api/oficina/sesion", json={**cuenta, "usuario": "funcionario.maipu"})
+        avisa = cliente().get("/api/comunas").json().get("oficina_con_clave")
+        # con clave, el mensaje no dice si falló la cuenta o la clave
+        mismo = sin.json().get("error") == otra_cuenta.json().get("error")
+        bien = (sin.status_code, vacia, mala, otra_cuenta.status_code, buena.status_code) == (401, 401, 401, 401, 200)
+        return bien and mismo and avisa is True and buena.json().get("cut") == "13119", \
+            f"sin clave {sin.status_code}, vacía {vacia}, mala {mala}, cuenta inexistente {otra_cuenta.status_code}, correcta {buena.status_code}"
+
+
+def cuenta_por_comuna():
+    c = cliente()
+    crear(c)
+    maipu = entrar(c, "funcionario.maipu")
+    ajena = c.get("/api/casos?cut=13127", headers=maipu).status_code
+    propia = c.get("/api/casos?cut=13119", headers=maipu)
+    return bool(maipu) and ajena == 403 and propia.status_code == 200 and "Familia ficticia" not in propia.text, \
+        f"Maipú lee Recoleta: HTTP {ajena}; lee Maipú: HTTP {propia.status_code}"
+
+
+def cuenta_desconocida():
+    c = cliente()
+    malas = ["funcionario.", "funcionario.atlantida", "recoleta", "funcionaria.recoleta", "xfuncionario.recoleta", "", "admin"]
+    codigos = [c.post("/api/oficina/sesion", json={"usuario": u}).status_code for u in malas[:4]]
+    codigos += [cliente().post("/api/oficina/sesion", json={"usuario": u}).status_code for u in malas[4:]]
+    modo = c.get("/api/comunas").json().get("oficina_con_clave")
+    return set(codigos) == {401} and modo is False, str(codigos)
+
+
+def sesiones_acotadas():
+    antes, server.SESIONES_MAXIMO = server.SESIONES_MAXIMO, 5
+    try:
+        c = cliente()
+        primera = entrar(c)
+        for _ in range(8):
+            entrar(c)
+        vieja = c.get("/api/casos?cut=13127", headers=primera).status_code
+        return len(server._sesiones) <= 5 and vieja == 401, f"{len(server._sesiones)} sesiones guardadas; la más antigua: HTTP {vieja}"
+    finally:
+        server.SESIONES_MAXIMO = antes
+        server._sesiones.clear()
 
 
 def sesion_vence():
@@ -492,6 +552,10 @@ API = [  # (nombre, caso)
     ("token inventado", token_inventado),
     ("clave del funcionario por fuerza bruta (una conexión)", clave_por_fuerza_bruta),
     ("clave del funcionario por fuerza bruta (muchas conexiones)", usuario_por_fuerza_bruta),
+    ("con OFICINA_CLAVE definida no se entra sin la clave", con_clave_no_entra_sin_ella),
+    ("cada cuenta ve solo su comuna (funcionario.maipu no lee Recoleta)", cuenta_por_comuna),
+    ("cuenta que no es de una comuna no entra", cuenta_desconocida),
+    ("sesiones en memoria acotadas", sesiones_acotadas),
     ("la sesión vence", sesion_vence),
     ("salir invalida el token", salir_invalida),
     ("el responsable lo pone la sesión, no el formulario", responsable_de_la_sesion),
