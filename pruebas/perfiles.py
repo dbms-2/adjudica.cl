@@ -27,15 +27,19 @@ sys.path.insert(0, str(RAIZ))
 import server  # noqa: E402
 
 CORTO = {"ds49_compra_individual": "DS49", "ds1_tramo1": "DS1-T1", "ds1_tramo2": "DS1-T2", "ds1_tramo3": "DS1-T3",
-         "ds52_arriendo": "DS52", "ds52_arriendo_mayores": "DS52-M"}
-POR_NOMBRE = {p["name"]: CORTO[k] for k, p in server.rules.PROGRAMS.items()}
+         "ds52_arriendo": "DS52", "ds52_arriendo_mayores": "DS52-M",
+         # Solo se evalúan cuando aplican al caso (terreno, zona rural, vivienda propia o querer mejorar): «-» si no.
+         "ds49_sitio_propio": "DS49-SP", "ds10_sitio_residente": "DS10-SR", "ds27_mejoramiento": "DS27",
+         "ds27_banco_materiales": "BANCO", "ds10_mejoramiento": "DS10-M"}
 SIGNO = {"cumple_requisitos_basicos": "SI", "falta_dato": "?", "no_cumple": "no"}
 
 
-def h(age, family_size, rsh_percent, savings_uf, savings_account_months, monthly_income_uf, owns_home):
-    """Las siete respuestas del portal, en el orden en que se preguntan. None = «No lo sé todavía»."""
-    return dict(age=age, family_size=family_size, rsh_percent=rsh_percent, savings_uf=savings_uf,
-                savings_account_months=savings_account_months, monthly_income_uf=monthly_income_uf, owns_home=owns_home)
+def h(age, family_size, rsh_percent, savings_uf, savings_account_months, monthly_income_uf, owns_home, **situacion):
+    """Las siete respuestas del portal, en el orden en que se preguntan. None = «No lo sé todavía».
+    Lo que venga con nombre (necesidad, sitio_familiar, zona, prioridad) es la situación declarada."""
+    hogar = dict(age=age, family_size=family_size, rsh_percent=rsh_percent, savings_uf=savings_uf,
+                 savings_account_months=savings_account_months, monthly_income_uf=monthly_income_uf, owns_home=owns_home)
+    return {**hogar, "situacion": situacion} if situacion else hogar
 
 
 # (nombre, hogar, programas que debe cumplir, lista esperada en la bandeja, tono esperado del asistente, por qué importa)
@@ -54,8 +58,9 @@ PERFILES = [
      "Sector medio: fuera del DS 49 y del arriendo por tramo; dentro del DS 1."),
     ("María sin saber su tramo", h(34, 3, None, 12, 14, 14, False), set(), "falta_dato", "dato",
      "«No lo sé todavía» en el Registro Social: nada se descarta, se pide el dato."),
-    ("Dueño de casa, 45 años, familia de 3, tramo 50 %", h(45, 3, 50, 50, 24, 15, True), {"DS52"}, "listo", "calza",
-     "Ser propietario cierra la compra, pero el motor no lo revisa para el arriendo."),
+    ("Dueño de casa, 45 años, familia de 3, tramo 50 %", h(45, 3, 50, 50, 24, 15, True), {"DS52", "DS27", "BANCO"}, "listo", "calza",
+     "Ser propietario cierra la compra, pero el motor no lo revisa para el arriendo. Desde «rutas-3», declarar vivienda "
+     "propia suma los dos programas para mejorarla (DS 27), que este hogar cumple."),
     ("Menor de edad (17)", h(17, 1, 40, 0, 0, 0, False), set(), "no_cumple", "no",
      "Bajo 18 años no cumple ningún programa."),
     ("Familia de 5 con ingreso de 40 UF, tramo 70 %", h(38, 5, 70, 4, 0, 40, False), {"DS52"}, "listo", "calza",
@@ -73,8 +78,26 @@ PERFILES = [
      "La bandeja dice «le falta ahorro o antigüedad», pero el asistente responde «hoy no calzas»."),
     ("DIVERGE · ahorro con decimales: 7,5 UF", h(34, 3, 40, 7.5, 14, 5, False), set(), "falta_poco", "cerca",
      "Al DS 49 le faltan 2,5 UF, pero el asistente borra el punto decimal y le dice al vecino que le faltan 25 UF."),
-    ("DIVERGE · no sabe su tramo y además falla en todo", h(30, 1, None, 0, 0, 3, True), set(), "falta_dato", "no",
-     "La bandeja lo deja en «falta un dato» aunque saber el tramo no cambiaría nada; el asistente dice «hoy no calzas»."),
+    ("DIVERGE · dueño que no sabe su tramo y falla en compra y arriendo", h(30, 1, None, 0, 0, 3, True), set(), "falta_dato", "cerca",
+     "La bandeja lo deja en «falta un dato». Hasta «rutas-2» el asistente decía «hoy no calzas»; desde «rutas-3», por ser "
+     "dueño se evalúan los programas para mejorar su vivienda y el respaldo del asistente dice «estás más cerca»: "
+     "a la tarjeta Banco de Materiales del DS 27 solo le falta 1 UF de ahorro (el tramo sigue sin saberse)."),
+    # --- Caminos nuevos: mejorar la vivienda, zona rural y construir en un terreno ---
+    ("Dueña de 52 que quiere ampliar, tramo 50 %, 6 UF", h(52, 3, 50, 6, 20, 40, True, necesidad="mejorar", zona="urbana"),
+     {"DS27", "BANCO"}, "listo", "calza",
+     "Quiere ampliar su casa: cumple el DS 27 (hasta 60 %, 5 UF para ampliar) y el Banco de Materiales. Con ingreso "
+     "de 40 UF queda fuera del arriendo, y eso no importa: la bandeja la clasifica por los programas de mejoramiento."),
+    ("Familia rural con terreno propio, tramo 40 %, 12 UF", h(38, 4, 40, 12, 14, 12, False, necesidad="independencia",
+                                                              sitio_familiar="propio", zona="rural"),
+     {"DS49", "DS52", "DS49-SP", "DS10-SR"}, "listo", "calza",
+     "Terreno a su nombre en zona rural: se abren el DS 49 en sitio propio y el DS 10 en sitio del residente (10 UF)."),
+    ("Persona mayor rural de 72, sola, sin ahorro, quiere mejorar", h(72, 1, 40, 0, 0, 4, True, necesidad="mejorar", zona="rural"),
+     {"DS10-M"}, "listo", "calza",
+     "En zona rural corresponde el DS 10, no el DS 27. Desde los 60 años no se exige ahorro. Con 4 UF de ingreso "
+     "no alcanza el arriendo para mayores (5 UF)."),
+    ("Dueño urbano en tramo 100 % que quiere mejorar", h(41, 3, 100, 4, 24, 20, True, necesidad="mejorar", zona="urbana"),
+     set(), "no_cumple", "no",
+     "El DS 27 llega al 60 % y el Banco de Materiales al 90 %: sobre eso no hay programa de mejoramiento cargado."),
 ]
 TONOS = {"calza": "Mi recomendación: calzas", "dato": "nos falta un dato", "cerca": "Estás más cerca", "no": "Hoy no calzas"}
 
@@ -99,8 +122,8 @@ def recomendaciones(resultados):
 
 def evaluar(hogar):
     r = server.chequear(hogar)
-    lista, detalle = server.clasificar_caso(r["programas"])
-    return {"respuesta": r, "programas": {POR_NOMBRE[p["program"]]: p for p in r["programas"]}, "lista": lista, "detalle": detalle}
+    lista, detalle = server.clasificar_caso(r["programas"], r["evaluacion"]["situacion"])
+    return {"respuesta": r, "programas": {CORTO[p["key"]]: p for p in r["programas"]}, "lista": lista, "detalle": detalle}
 
 
 def main():
@@ -112,8 +135,7 @@ def main():
             hogar[k] = {"true": True, "false": False}.get(v.lower(), v)
         e = evaluar(hogar)
         e["asistente"] = recomendaciones([e["respuesta"]])[0]
-        for corto in CORTO.values():
-            p = e["programas"][corto]
+        for corto, p in e["programas"].items():
             print(f"  {corto:7s} {p['status']:26s} {'; '.join(p['fails'] or p['missing'])}")
         print(f"\n  Bandeja:   {e['lista']} · {e['detalle']}\n  Asistente: {e['asistente']}")
         return 0
@@ -138,7 +160,7 @@ def main():
     else:
         print(f"{'':5s} {'perfil':58s} " + " ".join(f"{c:7s}" for c in CORTO.values()) + " bandeja      asistente")
         for f in filas:
-            celdas = " ".join(f"{SIGNO[f['programas'][c]['status']]:7s}" for c in CORTO.values())
+            celdas = " ".join(f"{SIGNO[f['programas'][c]['status']] if c in f['programas'] else '-':7s}" for c in CORTO.values())
             print(f"{'ok' if f['ok'] else 'FALLA':5s} {f['nombre'][:58]:58s} {celdas} {f['lista']:12s} {f['tono'] or 'sin node'}")
         print(f"\n{sum(f['ok'] for f in filas)} de {len(filas)} perfiles responden lo esperado.")
     return 0 if all(f["ok"] for f in filas) else 1

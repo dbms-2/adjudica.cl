@@ -48,13 +48,15 @@ class CasosRutasTest(unittest.TestCase):
     def test_chequeo_separa_requisitos_de_necesidad(self):
         a = self.client.post('/api/chequeo', json={**HOGAR,'situacion':SITUACION}).json()
         b = self.client.post('/api/chequeo', json={**HOGAR,'situacion':{'necesidad':'arriendo'}}).json()
-        self.assertEqual(a['programas'], b['programas'])
+        # el terreno declarado suma el programa para construir en él; los seis de compra y arriendo no cambian
+        self.assertEqual([p for p in a['programas'] if p['ruta'] != 'sitio_familiar'], b['programas'])
+        self.assertEqual([p['key'] for p in a['programas'] if p['ruta'] == 'sitio_familiar'], ['ds49_sitio_propio'])
         self.assertNotEqual(a['evaluacion']['sugerida'], b['evaluacion']['sugerida'])
 
     def test_expediente_persiste_y_consulta_no_expone_contacto(self):
         codigo = self.crear()
         c = self.caso()
-        self.assertEqual(c['situacion'], SITUACION)
+        self.assertEqual(c['situacion'], {**SITUACION, 'zona': None})
         self.assertEqual(server.leer_casos()[0]['evaluacion'], c['evaluacion'])
         self.assertEqual(self.orientar(codigo, self.decision(c)).status_code, 200)
         r = self.client.post(f'/api/casos/{codigo}/consulta', json={'telefono4':'0000'}).json()
@@ -85,6 +87,7 @@ class CasosRutasTest(unittest.TestCase):
 
     def test_mejoramiento_no_fuerza_una_ruta_y_exige_datos_de_revision(self):
         codigo = self.crear({'necesidad':'mejorar'}); c = self.caso()
+        self.assertEqual(c['evaluacion']['sugerida'], 'mejorar')
         for ruta in ['sitio_familiar','otra_vivienda','arriendo']:
             self.assertEqual(self.orientar(codigo,self.decision(c,ruta_id=ruta,decision='modificada')).status_code,400)
         for campo in ['responsable','siguiente_paso']:
